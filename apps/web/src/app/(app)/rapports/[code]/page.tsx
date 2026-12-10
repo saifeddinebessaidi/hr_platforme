@@ -1,6 +1,7 @@
 import { codeIndicateurSchema } from '@hrp/shared';
 import { notFound } from 'next/navigation';
 import type * as React from 'react';
+import { Suspense } from 'react';
 import { DetailIndicateur } from '@/components/rapports/detail-indicateur';
 
 /**
@@ -19,5 +20,9 @@ export default async function DetailIndicateurPage({
   const connu = codeIndicateurSchema.safeParse(code);
   if (!connu.success) notFound();
 
-  return <DetailIndicateur code={connu.data} />;
+  return (
+    <Suspense>
+      <DetailIndicateur code={connu.data} />
+    </Suspense>
+  );
 }
