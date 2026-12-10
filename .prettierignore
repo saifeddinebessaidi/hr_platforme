@@ -1,0 +1,21 @@
+node_modules
+dist
+.next
+coverage
+pnpm-lock.yaml
+apps/api/src/generated
+apps/api/prisma/migrations
+index.html
+hr_platform_documentation_guide.html
+
+# Fichier généré par Next.js
+apps/web/next-env.d.ts
+
+# Fichier généré par scripts/progress.mjs
+docs/PROGRESS.html
+
+# Fichier généré par la suite de sécurité (apps/api/src/authz/securite.int.spec.ts)
+docs/SECURITE.md
+
+# Fichier généré par scripts/conformite.mjs depuis packages/shared/src/conformite/
+docs/conformite/registre-traitements.md
