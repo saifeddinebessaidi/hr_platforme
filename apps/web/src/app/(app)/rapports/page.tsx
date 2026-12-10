@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { Suspense } from 'react';
 import { TableauDeBordRapports } from '@/components/rapports/tableau-de-bord';
 
 /**
@@ -10,5 +11,10 @@ import { TableauDeBordRapports } from '@/components/rapports/tableau-de-bord';
  * et c'est l'écran qui les lit (`HRP-041`, `HRP-065`).
  */
 export default function RapportsPage(): React.JSX.Element {
-  return <TableauDeBordRapports />;
+  // Lit l'URL (`useSearchParams`) : sans `Suspense`, le prérendu échoue.
+  return (
+    <Suspense>
+      <TableauDeBordRapports />
+    </Suspense>
+  );
 }
