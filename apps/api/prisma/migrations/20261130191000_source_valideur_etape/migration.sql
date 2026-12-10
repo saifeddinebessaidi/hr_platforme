@@ -1,0 +1,12 @@
+-- HRP-067 — Une origine de valideur de plus : « désignée par une étape ».
+--
+-- `HRP-063` connaissait trois origines — le manager, le délégué, les RH. Une
+-- étape de circuit peut désigner un **rôle** ou une **personne nommée**, qui
+-- n'est ni l'un ni l'autre : les faire passer pour un manager aurait menti à
+-- l'écran, qui affiche « confiée à » d'après cette colonne.
+--
+-- Migration **séparée** de celle qui crée les circuits : PostgreSQL refuse
+-- d'utiliser une valeur d'énumération ajoutée dans la même transaction, et
+-- Prisma applique un fichier de migration en une transaction. Les séparer est
+-- la seule façon d'ajouter la valeur puis de s'en servir.
+ALTER TYPE "leave_approver_source" ADD VALUE IF NOT EXISTS 'ETAPE';
