@@ -1,24 +1,20 @@
+import type * as React from 'react';
 import { Suspense } from 'react';
-import { getTranslations } from 'next-intl/server';
-import type { Metadata } from 'next';
-import { ListePostes } from '@/components/postes/liste-postes';
+import { TableauDeBordRapports } from '@/components/rapports/tableau-de-bord';
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('postes');
-  return { title: t('titre') };
-}
-
-/** `POS-LST-001` — suivi de tous les postes et de leur état (`HRP-108`). */
-export default async function PostesPage(): Promise<React.JSX.Element> {
-  const t = await getTranslations('postes');
-
+/**
+ * Écran `REP-DSH-001` — tableau de bord analytique RH (HRP-096,
+ * `EXI-REP-01`).
+ *
+ * Destination de l'entrée de menu « Rapports » (`HRP-031`), et sans
+ * paramètre d'URL propre : la période et le périmètre vivent dans la requête,
+ * et c'est l'écran qui les lit (`HRP-041`, `HRP-065`).
+ */
+export default function RapportsPage(): React.JSX.Element {
+  // Lit l'URL (`useSearchParams`) : sans `Suspense`, le prérendu échoue.
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-8">
-      <h1 className="text-2xl font-semibold">{t('titre')}</h1>
-      {/* `ListePostes` lit l'URL (`useSearchParams`) : sans `Suspense`, le prérendu échoue. */}
-      <Suspense>
-        <ListePostes />
-      </Suspense>
-    </main>
+    <Suspense>
+      <TableauDeBordRapports />
+    </Suspense>
   );
 }
