@@ -1,0 +1,4 @@
+{
+  "*.{ts,tsx,mjs,js}": ["eslint --fix --max-warnings=0", "prettier --write"],
+  "*.{json,md,css,yaml,yml}": ["prettier --write"]
+}
