@@ -1,0 +1,121 @@
+{
+  "name": "@hrp/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "API NestJS de la plateforme RH",
+  "scripts": {
+    "dev": "nest start --watch",
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage",
+    "test:e2e": "jest --config ./test/jest-e2e.json --runInBand",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev && prisma generate",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:test": "node scripts/migrate-test.mjs",
+    "db:migrate:bases": "node scripts/migrer-bases.mjs",
+    "db:basculer": "node scripts/basculer-entreprise.mjs",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:reset": "prisma migrate reset --force && tsx prisma/seed.ts",
+    "db:studio": "prisma studio",
+    "test:unit": "jest --testPathIgnorePatterns '\\\\.int\\\\.spec\\\\.ts$'",
+    "test:perf": "node scripts/migrate-test.mjs && jest --config ./test/jest-perf.json --runInBand"
+  },
+  "dependencies": {
+    "@hrp/shared": "workspace:*",
+    "@nestjs/common": "11.2.9",
+    "@nestjs/core": "11.2.9",
+    "@nestjs/platform-express": "11.2.9",
+    "@node-rs/argon2": "2.2.2",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "dotenv": "18.0.10",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "11.0.24",
+    "@nestjs/schematics": "11.1.0",
+    "@nestjs/testing": "11.2.9",
+    "@types/express": "5.0.6",
+    "@types/jest": "30.0.0",
+    "@types/node": "26.6.6",
+    "@types/pg": "8.23.1",
+    "@types/supertest": "7.2.1",
+    "jest": "30.5.2",
+    "pino-pretty": "13.2.0",
+    "prisma": "7.10.1",
+    "supertest": "7.3.2",
+    "ts-jest": "29.4.15",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  },
+  "jest": {
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "rootDir": ".",
+    "testRegex": ".*\\.spec\\.ts$",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/dist/",
+      "/src/generated/",
+      "\\.perf\\.spec\\.ts$"
+    ],
+    "transform": {
+      "^.+\\.(t|j)s$": [
+        "ts-jest",
+        {
+          "tsconfig": "<rootDir>/tsconfig.json"
+        }
+      ]
+    },
+    "collectCoverageFrom": [
+      "src/**/*.(t|j)s",
+      "prisma/**/*.ts",
+      "!**/*.spec.ts",
+      "!**/generated/**"
+    ],
+    "coverageDirectory": "coverage",
+    "testEnvironment": "node",
+    "moduleNameMapper": {
+      "^@hrp/shared$": "<rootDir>/../../packages/shared/src/index.ts",
+      "^src/(.*)$": "<rootDir>/src/$1"
+    },
+    "setupFiles": [
+      "<rootDir>/test/jest-setup.ts"
+    ],
+    "maxWorkers": 4,
+    "globalSetup": "<rootDir>/test/jest-global-setup.ts",
+    "globalTeardown": "<rootDir>/test/jest-global-teardown.ts",
+    "coverageThreshold": {
+      "global": {
+        "branches": 70
+      },
+      "./src/conges/": {
+        "branches": 70
+      },
+      "./src/performance/": {
+        "branches": 70
+      },
+      "./src/authz/": {
+        "branches": 70
+      },
+      "./src/auth/": {
+        "branches": 70
+      },
+      "./src/rapports/": {
+        "branches": 70
+      }
+    }
+  }
+}

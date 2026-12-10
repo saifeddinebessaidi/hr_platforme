@@ -1,0 +1,23 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": "..",
+  "testRegex": ".*\\.perf\\.spec\\.ts$",
+  "testPathIgnorePatterns": ["/node_modules/", "/dist/", "/src/generated/"],
+  "transform": {
+    "^.+\\.(t|j)s$": [
+      "ts-jest",
+      {
+        "tsconfig": "<rootDir>/tsconfig.json"
+      }
+    ]
+  },
+  "testEnvironment": "node",
+  "moduleNameMapper": {
+    "^@hrp/shared$": "<rootDir>/../../packages/shared/src/index.ts",
+    "^src/(.*)$": "<rootDir>/src/$1"
+  },
+  "setupFiles": ["<rootDir>/test/jest-setup.ts"],
+  "maxWorkers": 1,
+  "globalSetup": "<rootDir>/test/jest-global-setup.ts",
+  "globalTeardown": "<rootDir>/test/jest-global-teardown.ts"
+}
