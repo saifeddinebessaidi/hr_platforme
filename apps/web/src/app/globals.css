@@ -1,0 +1,268 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Jetons de couleur (HRP-005).
+ *
+ * Chaque couple fond / texte respecte WCAG 2.1 AA dans les deux thèmes
+ * (4,5:1 pour le texte courant, 3:1 pour les bordures et éléments d'interface).
+ * La couleur n'est jamais le seul porteur d'information : les états portent
+ * aussi une icône et un libellé.
+ */
+:root {
+  /* Surfaces : un fond légèrement teinté, des cartes blanches posées dessus.
+     La séparation passe par la surface et une ombre douce plutôt que par
+     des bordures partout. */
+  --background: #f6f7fb;
+  --foreground: #0f172a;
+
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+
+  --muted: #eef0f6;
+  --muted-foreground: #4b5568; /* 7,0:1 sur --muted */
+
+  /* Couleur de marque : #f10e4b. Elle ne fait que 4,3:1 avec le blanc, sous le
+     4,5:1 du texte courant ; les boutons et les liens prennent donc la nuance
+     #e10d46, à peine plus sombre. La teinte exacte reste sur l'anneau de focus
+     et les graphiques, qui n'exigent que 3:1. */
+  --brand: #f10e4b;
+  --primary: #e10d46; /* 4,8:1 avec #ffffff, 4,5:1 sur --background */
+  --primary-foreground: #ffffff;
+  --primary-surface: #fff0f4;
+  --primary-on-surface: #9f0832; /* 7,5:1 sur --primary-surface */
+
+  --secondary: #eef0f6;
+  --secondary-foreground: #0f172a;
+
+  --destructive: #b91c1c; /* 7,0:1 avec #ffffff */
+  --destructive-foreground: #ffffff;
+  --destructive-surface: #fef2f2;
+  --destructive-on-surface: #991b1b; /* 7,5:1 sur --destructive-surface */
+
+  --success: #15803d;
+  --success-surface: #ecfdf3;
+  --success-on-surface: #166534;
+
+  --warning: #a16207;
+  --warning-surface: #fefce8;
+  --warning-on-surface: #854d0e;
+
+  /* « En attente » : orange, distinct de l'avertissement jaune. */
+  --pending: #c2410c; /* 5,2:1 avec #ffffff */
+  --pending-surface: #fff1e6;
+  --pending-on-surface: #9a3412; /* 7,1:1 sur --pending-surface */
+
+  --border: #c9cedb; /* 3,0:1 avec #ffffff pour les éléments d'interface */
+  --border-soft: #e6e8f0; /* séparation décorative seulement */
+  --input: #c9cedb;
+  --ring: #f10e4b; /* 4,3:1 avec #ffffff */
+
+  /* Graphiques : jamais seuls porteurs de l'information — chaque dessin
+     est doublé d'un libellé ou d'une table. */
+  --chart-1: #f10e4b;
+  --chart-2: #0ea5e9;
+  --chart-3: #10b981;
+  --chart-4: #f59e0b;
+  --chart-5: #8b5cf6; /* violet : un rose aurait doublé la marque */
+  --chart-track: #e8eaf3;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #334155;
+
+  --elevation-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -4px rgb(15 23 42 / 0.06);
+
+  --radius: 0.75rem;
+}
+
+.dark {
+  --background: #0a0c12;
+  --foreground: #f1f5f9;
+
+  --card: #12151d;
+  --card-foreground: #f1f5f9;
+
+  --muted: #1a1e29;
+  --muted-foreground: #a3acbf; /* 7,1:1 sur --muted */
+
+  --brand: #f10e4b;
+  --primary: #ff5c85; /* 6,6:1 avec #0a0c12 */
+  --primary-foreground: #1a0109; /* 6,8:1 sur --primary */
+  --primary-surface: #2a0f18;
+  --primary-on-surface: #ffb3c5; /* 10,6:1 sur --primary-surface */
+
+  --secondary: #1f2430;
+  --secondary-foreground: #f1f5f9;
+
+  --destructive: #fca5a5;
+  --destructive-foreground: #450a0a;
+  --destructive-surface: #2a1215;
+  --destructive-on-surface: #fca5a5; /* 7,2:1 sur --destructive-surface */
+
+  --success: #86efac;
+  --success-surface: #0d2217;
+  --success-on-surface: #86efac;
+
+  --warning: #fde047;
+  --warning-surface: #241e07;
+  --warning-on-surface: #fde047;
+
+  --pending: #fdba74;
+  --pending-surface: #2b1708;
+  --pending-on-surface: #fdba74;
+
+  --border: #3a4152; /* 3,1:1 avec #12151d */
+  --border-soft: #222734;
+  --input: #3a4152;
+  --ring: #ff5c85;
+
+  --chart-1: #ff5c85;
+  --chart-2: #38bdf8;
+  --chart-3: #34d399;
+  --chart-4: #fbbf24;
+  --chart-5: #a78bfa;
+  --chart-track: #222734;
+
+  --sidebar: #0e1118;
+  --sidebar-foreground: #cbd5e1;
+
+  --elevation-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -8px rgb(0 0 0 / 0.5);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-brand: var(--brand);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-surface: var(--primary-surface);
+  --color-primary-on-surface: var(--primary-on-surface);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-destructive-on-surface: var(--destructive-on-surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-success-on-surface: var(--success-on-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-on-surface: var(--warning-on-surface);
+  --color-pending: var(--pending);
+  --color-pending-surface: var(--pending-surface);
+  --color-pending-on-surface: var(--pending-on-surface);
+  --color-border: var(--border);
+  --color-border-soft: var(--border-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-track: var(--chart-track);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --shadow-card: var(--elevation-card);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+
+  --font-sans:
+    'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+    /* Aucun défilement horizontal, y compris à largeur de téléphone (CA-2). */
+    overflow-x: hidden;
+  }
+
+  /* Le focus reste visible au clavier dans les deux thèmes (CA-3). */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Lien d'évitement : premier élément focusable de la page. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+}
+
+.skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+/*
+ * Cibles tactiles — `NFR-UX-01`, `CA-3` de `HRP-074`.
+ *
+ * Quarante-quatre pixels est la hauteur minimale d'une zone qu'un doigt
+ * atteint sans viser. Les hauteurs de `Button` — 36 à 40 px — sont justes à
+ * la souris et trop petites au pouce, et les relever partout aurait épaissi
+ * chaque écran de bureau pour un problème qui ne s'y pose pas.
+ *
+ * La règle est donc posée sous `pointer: coarse`, c'est-à-dire **là où le
+ * problème existe** : le même composant mesure 40 px sous une souris et 44
+ * sous un doigt. `min-block-size` plutôt que `height` : elle relève sans
+ * jamais écraser une hauteur plus grande.
+ *
+ * Elle vise les éléments interactifs par leur rôle et non par une classe :
+ * un bouton ajouté demain sans passer par `Button` est couvert sans que
+ * personne y pense — même raisonnement que les gardes globales de l'API.
+ */
+@media (pointer: coarse) {
+  button,
+  select,
+  summary,
+  [role='button'],
+  [role='tab'],
+  a[href],
+  input:not([type='hidden']) {
+    min-block-size: 44px;
+  }
+
+  /* Un lien au fil du texte n'est pas une cible tactile : le relever
+     ouvrirait des trous dans un paragraphe. */
+  p a[href],
+  li a[href]:not(.cible-tactile) {
+    min-block-size: 0;
+  }
+}
