@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import type { Metadata } from 'next';
 import { ListePostes } from '@/components/postes/liste-postes';
@@ -14,7 +15,10 @@ export default async function PostesPage(): Promise<React.JSX.Element> {
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-8">
       <h1 className="text-2xl font-semibold">{t('titre')}</h1>
-      <ListePostes />
+      {/* `ListePostes` lit l'URL (`useSearchParams`) : sans `Suspense`, le prérendu échoue. */}
+      <Suspense>
+        <ListePostes />
+      </Suspense>
     </main>
   );
 }
