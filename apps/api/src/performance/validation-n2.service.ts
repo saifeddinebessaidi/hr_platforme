@@ -95,13 +95,24 @@ export class ValidationN2Service {
     if (!evaluation.campaign.secondLevelReview) return null;
 
     const n2Id = evaluation.evaluator?.managerId ?? null;
+    // **Hors portée** : la soumission s'exécute sous celle de l'évaluateur,
+    // son équipe directe, où son propre manager ne figure jamais — lu sous
+    // elle, le N+2 était introuvable et toute copie partait aux RH (`CA-1`).
     const n2 =
       n2Id === null
         ? null
-        : await tx.employee.findFirst({
-            where: { id: n2Id },
-            select: { id: true, status: true, userId: true, user: { select: { status: true } } },
-          });
+        : await runWithoutAuthzScope(
+            async () =>
+              await tx.employee.findFirst({
+                where: { id: n2Id },
+                select: {
+                  id: true,
+                  status: true,
+                  userId: true,
+                  user: { select: { status: true } },
+                },
+              }),
+          );
 
     const valideur = resoudreValideurN2(
       n2 === null
