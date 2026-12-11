@@ -140,9 +140,13 @@ export interface TexteMinimise {
  * Les lignes qui ne disent rien d'une compétence et tout d'une personne.
  * Retirées **entières** : une adresse ne se reconnaît pas à sa forme, mais à
  * l'étiquette qui la précède.
+ *
+ * La fin d'étiquette est un **regard en avant sur les lettres Unicode** et non
+ * `\b` : en JavaScript `\b` ne connaît que l'ASCII, si bien que
+ * « Nationalité : … » — l'étiquette finissant par « é » — passait intacte.
  */
 const ETIQUETTES_PERSONNELLES =
-  /^\s*(adresse|domicile|n[ée]e? le|date de naissance|lieu de naissance|nationalit[ée]|situation (familiale|matrimoniale)|[ée]tat civil|permis de conduire|num[ée]ro de s[ée]curit[ée] sociale|s[ée]curit[ée] sociale|nir|[âa]ge)\b.*$/gimu;
+  /^\s*(adresse|domicile|n[ée]e? le|date de naissance|lieu de naissance|nationalit[ée]|situation (familiale|matrimoniale)|[ée]tat civil|permis de conduire|num[ée]ro de s[ée]curit[ée] sociale|s[ée]curit[ée] sociale|nir|[âa]ge)(?![\p{L}\p{N}]).*$/gimu;
 
 /**
  * Ordre déclaré : du plus structuré au plus vague. Un IBAN contient des
