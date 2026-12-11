@@ -91,6 +91,7 @@ export class DemandesPosteController {
    * pour un `:id` — Nest résout dans l'ordre de déclaration.
    */
   @Post('previsualiser-candidats')
+  @HttpCode(200)
   @RequierePermission(PERMISSIONS.POSTES_DEMANDE_CREER)
   async previsualiserCandidats(
     @Body(zodPipe(previsualiserCandidatsSchema)) corps: PrevisualiserCandidatsInput,
