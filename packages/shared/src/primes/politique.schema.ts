@@ -136,12 +136,21 @@ const baremeSansTrou = (politique: ContenuControle): boolean =>
 export const simulerPrimeSchema = z
   .object(contenuPolitiqueShape)
   .strict()
-  .refine(baseCoherente, { message: REFUS_POLITIQUE_PRIME.BASE_INCOHERENTE, path: ['montantFixe'] })
+  .refine(baseCoherente, {
+    message: REFUS_POLITIQUE_PRIME.BASE_INCOHERENTE,
+    params: { rule: REFUS_POLITIQUE_PRIME.BASE_INCOHERENTE },
+    path: ['montantFixe'],
+  })
   .refine(baremeSansRecouvrement, {
     message: REFUS_POLITIQUE_PRIME.BAREME_RECOUVREMENT,
+    params: { rule: REFUS_POLITIQUE_PRIME.BAREME_RECOUVREMENT },
     path: ['tranches'],
   })
-  .refine(baremeSansTrou, { message: REFUS_POLITIQUE_PRIME.BAREME_TROU, path: ['tranches'] });
+  .refine(baremeSansTrou, {
+    message: REFUS_POLITIQUE_PRIME.BAREME_TROU,
+    params: { rule: REFUS_POLITIQUE_PRIME.BAREME_TROU },
+    path: ['tranches'],
+  });
 
 export type SimulerPrimeInput = z.infer<typeof simulerPrimeSchema>;
 
@@ -151,12 +160,21 @@ export const enregistrerPolitiquePrimeSchema = z
     ...contenuPolitiqueShape,
   })
   .strict()
-  .refine(baseCoherente, { message: REFUS_POLITIQUE_PRIME.BASE_INCOHERENTE, path: ['montantFixe'] })
+  .refine(baseCoherente, {
+    message: REFUS_POLITIQUE_PRIME.BASE_INCOHERENTE,
+    params: { rule: REFUS_POLITIQUE_PRIME.BASE_INCOHERENTE },
+    path: ['montantFixe'],
+  })
   .refine(baremeSansRecouvrement, {
     message: REFUS_POLITIQUE_PRIME.BAREME_RECOUVREMENT,
+    params: { rule: REFUS_POLITIQUE_PRIME.BAREME_RECOUVREMENT },
     path: ['tranches'],
   })
-  .refine(baremeSansTrou, { message: REFUS_POLITIQUE_PRIME.BAREME_TROU, path: ['tranches'] });
+  .refine(baremeSansTrou, {
+    message: REFUS_POLITIQUE_PRIME.BAREME_TROU,
+    params: { rule: REFUS_POLITIQUE_PRIME.BAREME_TROU },
+    path: ['tranches'],
+  });
 
 export type EnregistrerPolitiquePrimeInput = z.infer<typeof enregistrerPolitiquePrimeSchema>;
 
