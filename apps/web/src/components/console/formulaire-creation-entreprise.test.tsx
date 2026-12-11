@@ -22,9 +22,8 @@ const SAISIE = {
   'Raison sociale': 'Medina Textile',
   'Identifiant d’URL': 'medina-textile',
   'Identifiant légal': 'TN-123456',
+  // Le pays pré-remplit la devise et le fuseau : ils ne se saisissent pas.
   Pays: 'tn',
-  'Fuseau horaire': 'Africa/Tunis',
-  Devise: 'tnd',
   'Adresse du Propriétaire': 'proprietaire@medina.tn',
 };
 
@@ -74,6 +73,44 @@ describe('FormulaireCreationEntreprise', () => {
       confirmerIdentifiantLegalExistant: false,
     });
     expect(corps).not.toHaveProperty('motDePasse');
+  });
+
+  it('retrouve le pays par son nom et en déduit devise et fuseau, modifiables', async () => {
+    const utilisateur = userEvent.setup();
+    render(<FormulaireCreationEntreprise />);
+
+    await utilisateur.type(screen.getByLabelText(/^Pays/i), 'tunisie');
+
+    expect(screen.getByLabelText(/^Devise/i)).toHaveValue('TND');
+    expect(screen.getByLabelText(/^Fuseau horaire/i)).toHaveValue('Africa/Tunis');
+
+    // Une suggestion, pas une règle : la devise se corrige à la main.
+    const devise = screen.getByLabelText(/^Devise/i);
+    await utilisateur.clear(devise);
+    await utilisateur.type(devise, 'EUR');
+    expect(devise).toHaveValue('EUR');
+  });
+
+  it('laisse l’identifiant d’URL facultatif et annonce celui qui sera tiré du nom', async () => {
+    const fetchSimule = vi.fn().mockResolvedValue(reponse(201, CREEE));
+    vi.stubGlobal('fetch', fetchSimule);
+
+    const utilisateur = userEvent.setup();
+    render(<FormulaireCreationEntreprise />);
+    for (const [libelle, valeur] of Object.entries(SAISIE)) {
+      if (libelle === 'Identifiant d’URL') continue;
+      await utilisateur.type(screen.getByLabelText(new RegExp(`^${libelle}`, 'i')), valeur);
+    }
+
+    expect(screen.getByText(/ce sera « medina-textile »/i)).toBeInTheDocument();
+
+    await utilisateur.click(screen.getByRole('button', { name: /créer et inviter/i }));
+    await waitFor(() => expect(fetchSimule).toHaveBeenCalled());
+
+    const corps = JSON.parse(
+      (fetchSimule.mock.calls[0] as [string, RequestInit])[1].body as string,
+    );
+    expect(corps).not.toHaveProperty('slug');
   });
 
   it('annonce la création et l’invitation partie', async () => {
