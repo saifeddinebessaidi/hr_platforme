@@ -9,9 +9,17 @@ import type * as React from 'react';
  * `defaultTheme="system"` : l'application suit le réglage du système tant que
  * l'utilisateur n'a pas choisi explicitement.
  */
-export function ThemeProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
+export function ThemeProvider({
+  children,
+  nonce,
+}: {
+  children: React.ReactNode;
+  /** Nonce de la requête : le script anti-clignotement est en ligne. */
+  nonce?: string | undefined;
+}): React.JSX.Element {
   return (
     <NextThemesProvider
+      {...(nonce ? { nonce } : {})}
       attribute="class"
       defaultTheme="system"
       enableSystem
