@@ -1,6 +1,7 @@
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import type * as React from 'react';
 import { ThemeProvider } from '@/components/theme/theme-provider';
 import { DEFAULT_LOCALE, LOCALE_DIRECTION } from '@/i18n/config';
@@ -17,6 +18,9 @@ export default async function RootLayout({
   children: React.ReactNode;
 }): Promise<React.JSX.Element> {
   const messages = await getMessages();
+  // Nonce tiré par `src/proxy.ts`. Le lire rend aussi la page dynamique, ce
+  // que le nonce exige : une page prérendue porterait un nonce figé.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   return (
     <html lang={DEFAULT_LOCALE} dir={LOCALE_DIRECTION[DEFAULT_LOCALE]} suppressHydrationWarning>
@@ -26,7 +30,7 @@ export default async function RootLayout({
           routes `(app)` : l'écran de connexion est public et ne doit afficher
           ni navigation ni compte utilisateur (HRP-013).
         */}
-        <ThemeProvider>
+        <ThemeProvider nonce={nonce}>
           <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>
         </ThemeProvider>
       </body>
