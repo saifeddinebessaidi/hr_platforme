@@ -103,7 +103,7 @@ export class ConfigurationSsoService {
    * propose. Ceux qui ne le peuvent pas n'y figurent pas : on ne propose pas
    * une case qui serait refusée (`HRP-082`).
    */
-  async candidatsSecours(): Promise<CompteSecoursVue[]> {
+  async comptesSecoursEligibles(): Promise<CompteSecoursVue[]> {
     const tenantId = requireTenantId();
     const lignes = await runWithoutAuthzScope(
       async () =>

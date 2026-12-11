@@ -283,12 +283,21 @@ function verifierSignature(signe: ElementXml, racine: ElementXml, pem: string): 
     prefixesInclusifs: prefixesInclusifs(methodeC14n),
   });
   const octets = Buffer.from(texteDe(valeur).replace(/\s+/g, ''), 'base64');
-  const valide = verify(
-    hachageSignature,
-    Buffer.from(signedInfoCanonique, 'utf8'),
-    certificat.publicKey,
-    octets,
-  );
+  // Une clé que l'algorithme ne sait pas employer (un certificat Ed25519
+  // configuré par erreur) fait lever `verify` : c'est un refus du
+  // certificat, consigné comme tel, et non une exception brute à la
+  // connexion.
+  let valide: boolean;
+  try {
+    valide = verify(
+      hachageSignature,
+      Buffer.from(signedInfoCanonique, 'utf8'),
+      certificat.publicKey,
+      octets,
+    );
+  } catch {
+    throw new Rejet('certificat');
+  }
   if (!valide) throw new Rejet('signature');
 }
 

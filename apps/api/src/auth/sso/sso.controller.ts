@@ -203,8 +203,8 @@ export class AdministrationSsoController {
   /** Les comptes qui peuvent servir de secours. */
   @Get('secours')
   @RequierePermission(PERMISSIONS.ADMINISTRATION_SSO_CONFIGURER)
-  candidats(): Promise<CompteSecoursVue[]> {
-    return this.configurations.candidatsSecours();
+  comptesSecoursEligibles(): Promise<CompteSecoursVue[]> {
+    return this.configurations.comptesSecoursEligibles();
   }
 }
 
