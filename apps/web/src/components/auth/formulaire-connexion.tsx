@@ -199,7 +199,9 @@ function messageDErreur(
 }
 
 function urlSso(entreprise: string): string {
-  const url = new URL(`${API_BASE_URL}/${API_PREFIX}${SSO_DEMARRER_CHEMIN}`);
-  if (entreprise.trim()) url.searchParams.set('entreprise', entreprise.trim());
-  return url.toString();
+  // Pas de `new URL` : relayée (`API_RELAIS`), la base est vide et le chemin
+  // relatif à la page — `new URL` sans base lèverait, au rendu serveur compris.
+  const chemin = `${API_BASE_URL}/${API_PREFIX}${SSO_DEMARRER_CHEMIN}`;
+  const nom = entreprise.trim();
+  return nom ? `${chemin}?${new URLSearchParams({ entreprise: nom }).toString()}` : chemin;
 }
