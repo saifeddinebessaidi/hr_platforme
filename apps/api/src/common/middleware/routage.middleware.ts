@@ -3,6 +3,7 @@ import { TENANT_SLUG_PATTERN } from '@hrp/shared';
 import type { NextFunction, Request, Response } from 'express';
 import { COOKIE_ENTREPRISE, ENTREPRISE_NOMMEE, parseCookies } from '../../auth/session-cookie';
 import { slugDepuisHote } from '../../auth/tenant-resolver.service';
+import { getEnv } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
 import { dansLaBase } from '../../prisma/routage/contexte-base';
 
@@ -25,7 +26,7 @@ interface EntrepriseNommee {
  * session précédente l'enverrait chercher son compte dans la base d'un client.
  */
 function entrepriseNommee(request: Request): EntrepriseNommee {
-  const hote = slugDepuisHote(request.headers.host);
+  const hote = slugDepuisHote(request.headers.host, getEnv().DOMAINE_PLATEFORME);
   if (hote) return { slug: hote, explicite: false };
 
   const corps = (request.body as Record<string, unknown> | undefined)?.['entreprise'];
