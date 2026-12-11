@@ -157,15 +157,26 @@ export class DecisionCongesService {
     if (!ligne) throw ApiException.notFound('demande_conge');
 
     const fiche = ficheDe(ligne as LigneDemande);
-    const [demandeur, decompte, absencesEquipe, historique, decision] = await Promise.all([
-      this.demandeurDe(ligne.employeeId),
-      this.decomptes.calculer(ligne.employeeId, {
+    const employeId = ligne.employeeId;
+    const calculerDecompte = () =>
+      this.decomptes.calculer(employeId, {
         typeCongeId: fiche.typeCongeId,
         debut: fiche.debut,
         fin: fiche.fin,
         debutDemiJournee: fiche.debutDemiJournee,
         finDemiJournee: fiche.finDemiJournee,
-      }),
+      });
+    const [demandeur, decompte, absencesEquipe, historique, decision] = await Promise.all([
+      this.demandeurDe(ligne.employeeId),
+      /*
+       * `HRP-127` — le décompte relit le dossier sous la portée de la route :
+       * le délégataire, qui n'a pas ce dossier dans son équipe, recevait 404
+       * sur la demande que sa notification lui demande de trancher. Hors
+       * portée seulement quand la délégation couvre, comme `decider`.
+       */
+      agissantPour === null
+        ? calculerDecompte()
+        : runWithoutAuthzScope(async () => await calculerDecompte()),
       this.demandes.absencesEquipe(ligne.employeeId, fiche.debut, fiche.fin),
       this.historiqueDe(ligne.employeeId, id),
       this.decisionDe(fiche),
