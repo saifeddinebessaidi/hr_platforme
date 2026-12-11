@@ -57,14 +57,7 @@ const MOTIF_CA = /CA-[A-Z]{3}-\d{2}/g;
  * reporté ; dès qu'il l'est, il redevient exigible. C'est ce qui distingue une
  * dette déclarée d'une dette oubliée.
  */
-const DIFFERES = {
-  'TST-022': 'HRP-118',
-  'TST-023': 'HRP-120',
-  'TST-024': 'HRP-121',
-  'TST-025': 'HRP-122',
-  'CA-PRI-01': 'HRP-120',
-  'CA-PRI-02': 'HRP-121',
-};
+const DIFFERES = {};
 
 const DONE = 'Terminé';
 
