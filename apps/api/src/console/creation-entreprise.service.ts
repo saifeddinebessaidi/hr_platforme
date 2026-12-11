@@ -6,6 +6,8 @@ import {
   SCOPES,
   type CreerEntrepriseInput,
   type EntrepriseCreee,
+  TENANT_SLUG_MAX_LENGTH,
+  slugDepuisNom,
 } from '@hrp/shared';
 import { normalise } from '../auth/auth.service';
 import { RolesService } from '../authz/roles.service';
@@ -50,6 +52,7 @@ export class CreationEntrepriseService {
     const email = normalise(saisie.emailProprietaire);
 
     await this.verifierIdentifiantLegal(saisie);
+    const slug = saisie.slug ?? (await this.slugLibre(saisie.nom));
 
     const creation = await this.prisma.db.$transaction(async (tx) => {
       // `Tenant` est la racine de l'isolation : elle n'a pas de `tenant_id`,
@@ -57,7 +60,7 @@ export class CreationEntrepriseService {
       const entreprise = await tx.tenant.create({
         data: {
           name: saisie.nom,
-          slug: saisie.slug,
+          slug,
           legalId: saisie.identifiantLegal,
           country: saisie.pays,
           defaultTimeZone: saisie.fuseau,
@@ -136,6 +139,39 @@ export class CreationEntrepriseService {
     });
 
     return creation;
+  }
+
+  /**
+   * Identifiant d'URL tiré du nom quand l'opérateur n'en a pas saisi : le
+   * premier libre parmi `medina-textile`, `medina-textile-2`, `-3`…
+   *
+   * Lu **hors transaction** : deux créations simultanées du même nom peuvent
+   * viser le même identifiant, et l'unicité en base refuse alors la seconde
+   * (409) plutôt que d'en créer deux. Un nom sans lettre ni chiffre latins
+   * n'a pas d'identifiant à proposer : refus nommé sur `slug`, à saisir.
+   */
+  private async slugLibre(nom: string): Promise<string> {
+    const base = slugDepuisNom(nom);
+    if (!base) {
+      throw ApiException.validation([{ field: 'slug', rule: 'slug-a-saisir' }]);
+    }
+
+    const pris = new Set(
+      (
+        await runWithoutTenant('console opérateur : identifiants d’URL déjà pris (HRP-020)', () =>
+          this.prisma.db.tenant.findMany({
+            where: { OR: [{ slug: base }, { slug: { startsWith: `${base}-` } }] },
+            select: { slug: true },
+          }),
+        )
+      ).map((ligne) => ligne.slug),
+    );
+
+    for (let rang = 1; ; rang += 1) {
+      const suffixe = rang === 1 ? '' : `-${rang}`;
+      const candidat = `${base.slice(0, TENANT_SLUG_MAX_LENGTH - suffixe.length).replace(/-+$/, '')}${suffixe}`;
+      if (!pris.has(candidat)) return candidat;
+    }
   }
 
   /**
