@@ -19,6 +19,7 @@
     "db:migrate:bases": "node scripts/migrer-bases.mjs",
     "db:basculer": "node scripts/basculer-entreprise.mjs",
     "db:seed": "tsx prisma/seed.ts",
+    "db:amorcer-operateur": "tsx prisma/amorcer-operateur.ts",
     "db:reset": "prisma migrate reset --force && tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "test:unit": "jest --testPathIgnorePatterns '\\\\.int\\\\.spec\\\\.ts$'",
