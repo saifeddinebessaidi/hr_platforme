@@ -329,7 +329,7 @@ export class PostesService {
             input,
           );
 
-    this.verifierLaSaisie(saisie, { budgetExige: false });
+    await this.verifierLaSaisie(saisie, { budgetExige: false });
 
     const devise = await this.deviseDeLEntreprise();
 
@@ -399,7 +399,7 @@ export class PostesService {
     const acteurId = acteur.userId;
     const demande = await this.charger(id, acteur);
     this.refuserSiFigee(demande.status);
-    this.verifierLaSaisie(input, { budgetExige: false });
+    await this.verifierLaSaisie(input, { budgetExige: false });
 
     await this.prisma.db.$transaction(async (tx) => {
       await tx.jobRequest.update({
@@ -1003,10 +1003,10 @@ export class PostesService {
     };
   }
 
-  private verifierLaSaisie(
+  private async verifierLaSaisie(
     input: CreerDemandePosteInput | ModifierDemandePosteInput,
     options: { budgetExige: boolean },
-  ): void {
+  ): Promise<void> {
     if (!fourchetteCoherente(input.budgetMin ?? null, input.budgetMax ?? null)) {
       throw ApiException.validation([
         { field: 'budgetMax', rule: REFUS_DEMANDE_POSTE.BUDGET_INCOHERENT },
@@ -1027,6 +1027,29 @@ export class PostesService {
         ]);
       }
       vues.add(exigence.competenceId);
+    }
+    if (vues.size === 0) return;
+
+    /*
+     * Le niveau se lit sur **l'échelle de l'entreprise** (`HRP-105`), que le
+     * schéma ne connaît pas : il borne à 10 pour tout le monde. Sans ce
+     * contrôle, le déclencheur de `HRP-106` était le premier à refuser un
+     * niveau 5 sur une échelle à 4 — en 500, sans dire lequel (même défaut
+     * que `HRP-109` avait réparé sur les fiches de poste).
+     */
+    const entreprise = await this.prisma.db.tenant.findFirst({
+      where: { id: requireTenantId() },
+      select: { skillLevelMax: true },
+    });
+    const maximum = entreprise?.skillLevelMax;
+    if (maximum !== undefined && input.competences.some((e) => e.niveauMin > maximum)) {
+      throw ApiException.validation([
+        {
+          field: 'competences',
+          rule: REFUS_DEMANDE_POSTE.NIVEAU_HORS_ECHELLE,
+          params: { maximum },
+        },
+      ]);
     }
   }
 
