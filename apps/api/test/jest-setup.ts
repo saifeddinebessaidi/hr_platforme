@@ -36,3 +36,5 @@ function baseDuTravailleur(url: string): string {
 
 process.env['DATABASE_URL'] = baseDuTravailleur(gabarit);
 process.env['NODE_ENV'] = 'test';
+// Les suites éprouvent la résolution par sous-domaine sur ce domaine (`HRP-013`).
+process.env['DOMAINE_PLATEFORME'] = 'rh.exemple.tn';
