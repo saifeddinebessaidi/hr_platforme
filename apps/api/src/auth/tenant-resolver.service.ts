@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { TENANT_SLUG_PATTERN } from '@hrp/shared';
 import { runWithoutTenant } from '../common/tenant/tenant-context';
+import { getEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -61,7 +62,7 @@ export class TenantResolverService {
     host?: string | undefined;
     slug?: string | undefined;
   }): Promise<TenantCible> {
-    const slug = slugDepuisHote(input.host) ?? input.slug;
+    const slug = slugDepuisHote(input.host, getEnv().DOMAINE_PLATEFORME) ?? input.slug;
     if (!slug) return { kind: 'operateur' };
 
     // Le slug n'est pas encore validé lorsqu'il vient de l'hôte : un
@@ -123,27 +124,31 @@ export class TenantResolverService {
 const SOUS_DOMAINES_RESERVES = new Set(['www', 'api', 'app', 'admin']);
 
 /** Adresse IPv4 littérale : `127.0.0.1` n'a pas de sous-domaine, il a quatre octets. */
-const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 
-export function slugDepuisHote(host: string | undefined): string | undefined {
-  if (!host) return undefined;
+export function slugDepuisHote(
+  host: string | undefined,
+  domaine: string | undefined,
+): string | undefined {
+  // Sans domaine déclaré, l'hôte ne désigne aucune entreprise : celui de
+  // l'hébergeur (`hrpapi-production.up.railway.app`) n'est pas un sous-domaine
+  // d'entreprise, et le prendre pour tel refusait toute connexion.
+  if (!host || !domaine) return undefined;
 
   // Une adresse IPv6 arrive entre crochets (`[::1]:4000`) : aucun slug à y lire.
   if (host.includes('[')) return undefined;
 
   // L'en-tête porte le port.
   const nom = host.split(':')[0]?.trim().toLowerCase();
-  if (!nom || nom === 'localhost') return undefined;
+  if (!nom) return undefined;
 
-  // Une adresse IP littérale découperait en « étiquettes » qui n'en sont pas :
-  // `127.0.0.1` donnerait le slug « 127 ».
-  if (IPV4.test(nom)) return undefined;
-
-  const etiquettes = nom.split('.');
-  if (etiquettes.length < 3) return undefined;
-
-  const premiere = etiquettes[0];
-  if (!premiere || SOUS_DOMAINES_RESERVES.has(premiere)) return undefined;
+  // Exactement une étiquette devant le domaine : `a.b.<domaine>` n'est pas une
+  // entreprise, et une adresse IP ne se termine jamais par un nom de domaine.
+  const suffixe = `.${domaine.toLowerCase()}`;
+  if (!nom.endsWith(suffixe)) return undefined;
+  const premiere = nom.slice(0, -suffixe.length);
+  if (!premiere || premiere.includes('.') || SOUS_DOMAINES_RESERVES.has(premiere)) {
+    return undefined;
+  }
 
   return premiere;
 }
