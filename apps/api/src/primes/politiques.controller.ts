@@ -13,7 +13,7 @@ import {
   type SimulationPrime,
   type SimulerPrimeInput,
 } from '@hrp/shared';
-import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { RequierePermission } from '../authz/permission.decorator';
@@ -93,6 +93,7 @@ export class PolitiquesPrimeController {
    * simuler, c'est-à-dire appliquer avant de vérifier.
    */
   @Post('simuler')
+  @HttpCode(200)
   @RequierePermission(PERMISSIONS.PRIMES_POLITIQUE_CONFIGURER)
   async simuler(
     @Body(zodPipe(simulerPrimeSchema)) corps: SimulerPrimeInput,
@@ -102,6 +103,7 @@ export class PolitiquesPrimeController {
 
   /** `CA-6` — la population éligible, comptée en direct pendant la saisie. */
   @Post('population')
+  @HttpCode(200)
   @RequierePermission(PERMISSIONS.PRIMES_POLITIQUE_CONFIGURER)
   async compterEligibles(
     @Body(zodPipe(populationPrimeSchema)) corps: PopulationPrime,
