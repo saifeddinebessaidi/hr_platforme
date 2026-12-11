@@ -34,6 +34,14 @@ export interface DroitsObjectif {
   userId: string;
   peutCreer: boolean;
   peutMettreAJour: boolean;
+  /**
+   * `mettre_a_jour` détenue au-delà de soi. Le rôle Employé implicite la
+   * donne à tous en portée `propre` : sans ce drapeau, un auditeur ou un
+   * responsable RH voyait le geste annoncé sur le dossier d'autrui, puis
+   * recevait 404 en le tentant (`HRP-069` : une action annoncée est une action
+   * que le serveur accepte).
+   */
+  mettreAJourSurAutrui: boolean;
 }
 
 const SELECTION_OBJECTIF = {
@@ -170,7 +178,12 @@ export class ObjectifsService {
         }),
     );
     const noms = await this.nomsDesAuteurs(lignes);
-    const lecture: DroitsObjectif = { userId: '', peutCreer: false, peutMettreAJour: false };
+    const lecture: DroitsObjectif = {
+      userId: '',
+      peutCreer: false,
+      peutMettreAJour: false,
+      mettreAJourSurAutrui: false,
+    };
     return lignes.map((ligne) => this.projeter(ligne, lecture, noms));
   }
 
@@ -525,12 +538,10 @@ export class ObjectifsService {
 
     const proposition = propositionALaCloture(entree.issue, objectif.targetSkillId !== null);
     await this.prisma.db.$transaction(async (tx) => {
-      const { count } = await tx.objective.updateMany({
-        where: { id: objectifId, status: 'EN_COURS' },
-        data: { status: entree.issue, closedAt: new Date(), skillProposal: proposition },
-      });
-      if (count !== 1) this.refuserSiClos('ATTEINT');
-
+      // Le commentaire de clôture s'écrit **avant** le passage au statut clos :
+      // `hrp_objectif_enfant` refuse toute mise à jour sur un objectif clos, et
+      // l'ordre inverse faisait échouer en 500 chaque clôture commentée. Si la
+      // clôture est refusée ensuite, la transaction emporte le commentaire.
       const commentaire = entree.commentaire?.trim();
       if (commentaire) {
         await tx.objectiveUpdate.create({
@@ -543,6 +554,12 @@ export class ObjectifsService {
           },
         });
       }
+
+      const { count } = await tx.objective.updateMany({
+        where: { id: objectifId, status: 'EN_COURS' },
+        data: { status: entree.issue, closedAt: new Date(), skillProposal: proposition },
+      });
+      if (count !== 1) this.refuserSiClos('ATTEINT');
       await this.audit.consigner(
         {
           action: AUDIT_ACTIONS.CLOTURER,
@@ -784,7 +801,7 @@ export class ObjectifsService {
       })),
       actions: {
         modifier: droits.peutCreer && !clos && !propre,
-        mettreAJour: droits.peutMettreAJour && !clos,
+        mettreAJour: droits.peutMettreAJour && !clos && (propre || droits.mettreAJourSurAutrui),
         cloturer: droits.peutCreer && !clos && !propre,
         confirmerCompetence: droits.peutCreer && !propre && ligne.skillProposal === 'PROPOSEE',
       },

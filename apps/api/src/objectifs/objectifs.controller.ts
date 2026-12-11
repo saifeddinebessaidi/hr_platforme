@@ -37,14 +37,18 @@ function droitsDe(requete: Request): DroitsObjectif {
   const userId = requete.auth?.userId;
   if (userId === undefined) throw ApiException.unauthenticated();
   const droits = requete.auth?.rights;
+  const miseAJour =
+    droits === undefined
+      ? undefined
+      : grantedScope(droits, PERMISSIONS.PERFORMANCE_OBJECTIF_METTRE_A_JOUR);
   return {
     userId,
     peutCreer:
       droits !== undefined &&
       grantedScope(droits, PERMISSIONS.PERFORMANCE_OBJECTIF_CREER) !== undefined,
-    peutMettreAJour:
-      droits !== undefined &&
-      grantedScope(droits, PERMISSIONS.PERFORMANCE_OBJECTIF_METTRE_A_JOUR) !== undefined,
+    peutMettreAJour: miseAJour !== undefined,
+    // En portée `propre`, le geste ne vaut que sur son propre dossier.
+    mettreAJourSurAutrui: miseAJour !== undefined && miseAJour.scope !== SCOPES.PROPRE,
   };
 }
 
