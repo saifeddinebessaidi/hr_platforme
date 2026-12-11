@@ -183,6 +183,36 @@ describe('Console — création d’entreprise (API)', () => {
   // ---------------------------------------------------------------------------
 
   describe('CA-1 — entreprise, rôles, propriétaire, invitation', () => {
+    it('tire l’identifiant d’URL du nom quand il n’est pas saisi, sans collision', async () => {
+      const { slug: _omis, ...sansSlug } = CORPS;
+
+      const premiere = await creer({ ...sansSlug, nom: 'Médina Atelier' });
+      expect(premiere.status).toBe(201);
+      expect(premiere.body.slug).toBe('medina-atelier');
+
+      // Même nom, autre entreprise : le suivant libre, jamais un 409.
+      const seconde = await creer({
+        ...sansSlug,
+        nom: 'Médina Atelier',
+        slug: '',
+        identifiantLegal: 'TN-654321',
+        emailProprietaire: 'autre@medina.tn',
+      });
+      expect(seconde.status).toBe(201);
+      expect(seconde.body.slug).toBe('medina-atelier-2');
+    });
+
+    it('refuse un nom qui ne donne aucun identifiant, en nommant le champ', async () => {
+      const { slug: _omis, ...sansSlug } = CORPS;
+
+      const reponse = await creer({ ...sansSlug, nom: 'شركة' });
+
+      expect(reponse.status).toBe(422);
+      expect(reponse.body.details).toEqual([
+        expect.objectContaining({ field: 'slug', rule: 'slug-a-saisir' }),
+      ]);
+    });
+
     it('crée tout d’un coup', async () => {
       const reponse = await creer();
 
