@@ -25,7 +25,9 @@ async function bootstrap(): Promise<void> {
   // mandataires (`HRP-101`, `HRP-138`) ; 0 en local, où il n'y en a aucun.
   if (env.TRUST_PROXY > 0) app.set('trust proxy', env.TRUST_PROXY);
   app.setGlobalPrefix(API_PREFIX);
-  app.enableCors({ origin: env.APP_URL, credentials: true });
+  // Une origine n'a ni chemin ni barre finale : `APP_URL=https://x.app/`
+  // renverrait `https://x.app/`, que le navigateur refuse de comparer égal.
+  app.enableCors({ origin: new URL(env.APP_URL).origin, credentials: true });
   app.enableShutdownHooks();
 
   await app.listen(env.API_PORT);
