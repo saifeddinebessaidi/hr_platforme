@@ -2,11 +2,15 @@
 
 import {
   AVERTISSEMENT_IDENTIFIANT_LEGAL,
+  PAYS,
   creerEntrepriseSchema,
+  nomDuPays,
+  paysDepuisSaisie,
+  slugDepuisNom,
   type EntrepriseCreee,
 } from '@hrp/shared';
 import { Building2 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import { FormField } from '@/components/common/form-field';
 import { Button } from '@/components/ui/button';
@@ -32,6 +36,16 @@ type Saisie = {
   emailProprietaire: string;
 };
 
+/** Fuseaux connus du moteur. Vide sur un navigateur qui ne les expose pas. */
+function fuseauxConnus(): readonly string[] {
+  const intl = Intl as unknown as { supportedValuesOf?: (cle: string) => string[] };
+  try {
+    return intl.supportedValuesOf?.('timeZone') ?? [];
+  } catch {
+    return [];
+  }
+}
+
 const VIDE: Saisie = {
   nom: '',
   slug: '',
@@ -49,8 +63,25 @@ export function FormulaireCreationEntreprise({
 }): React.JSX.Element {
   const t = useTranslations('console.creation');
   const tErreurs = useTranslations('erreurs');
+  const langue = useLocale();
 
   const [saisie, setSaisie] = React.useState<Saisie>(VIDE);
+  /**
+   * Ce que l'opérateur tape dans le champ pays — un nom ou un code. Le code
+   * ISO n'est retenu (`saisie.pays`) qu'une fois la saisie sans ambiguïté, et
+   * il pré-remplit alors devise et fuseau, qui restent modifiables : une
+   * suggestion, pas une règle (voir `PAYS`).
+   */
+  const [paysSaisi, setPaysSaisi] = React.useState('');
+  const pays = React.useMemo(
+    () =>
+      PAYS.map((entree) => ({ code: entree.code, nom: nomDuPays(entree.code, langue) })).sort(
+        (a, b) => a.nom.localeCompare(b.nom, langue),
+      ),
+    [langue],
+  );
+  const fuseaux = React.useMemo(() => fuseauxConnus(), []);
+  const slugPropose = slugDepuisNom(saisie.nom);
   const [erreur, setErreur] = React.useState<string | null>(null);
   const [erreursChamps, setErreursChamps] = React.useState<Record<string, string>>({});
   const [enCours, setEnCours] = React.useState(false);
@@ -73,10 +104,29 @@ export function FormulaireCreationEntreprise({
     };
   };
 
+  function choisirPays(texte: string): void {
+    setPaysSaisi(texte);
+    setDoublon(null);
+    const trouve = paysDepuisSaisie(texte, langue);
+    setSaisie((precedent) =>
+      trouve
+        ? { ...precedent, pays: trouve.code, devise: trouve.devise, fuseau: trouve.fuseau }
+        : { ...precedent, pays: '' },
+    );
+  }
+
   async function soumettre(evenement: React.FormEvent<HTMLFormElement>): Promise<void> {
     evenement.preventDefault();
     setErreur(null);
     setErreursChamps({});
+
+    // Sans identifiant saisi, l'API le tire du nom ; un nom sans lettre
+    // latine n'en donne aucun, et il faut alors le saisir.
+    if (!saisie.slug.trim() && !slugPropose) {
+      setErreursChamps({ slug: t('erreurSlugASaisir') });
+      setErreur(t('erreurSaisie'));
+      return;
+    }
 
     const valide = creerEntrepriseSchema.safeParse({
       ...saisie,
@@ -103,6 +153,7 @@ export function FormulaireCreationEntreprise({
 
       setCreee(entreprise);
       setSaisie(VIDE);
+      setPaysSaisi('');
       setDoublon(null);
       onCreee?.(entreprise);
     } catch (cause) {
@@ -156,12 +207,12 @@ export function FormulaireCreationEntreprise({
             <FormField
               id="slug"
               label={t('slug')}
-              hint={t('aideSlug')}
-              required
+              hint={slugPropose ? t('aideSlugPropose', { slug: slugPropose }) : t('aideSlug')}
               error={erreursChamps['slug']}
             >
               <Input
                 name="slug"
+                placeholder={slugPropose}
                 value={saisie.slug}
                 onChange={(evenement) => champ('slug')(evenement.target.value)}
                 disabled={enCours}
@@ -192,12 +243,18 @@ export function FormulaireCreationEntreprise({
             >
               <Input
                 name="pays"
-                maxLength={2}
-                value={saisie.pays}
-                onChange={(evenement) => champ('pays')(evenement.target.value)}
+                list="pays-connus"
+                autoComplete="off"
+                value={paysSaisi}
+                onChange={(evenement) => choisirPays(evenement.target.value)}
                 disabled={enCours}
               />
             </FormField>
+            <datalist id="pays-connus">
+              {pays.map((entree) => (
+                <option key={entree.code} value={entree.nom} label={entree.code} />
+              ))}
+            </datalist>
 
             <FormField
               id="fuseau"
@@ -208,11 +265,18 @@ export function FormulaireCreationEntreprise({
             >
               <Input
                 name="fuseau"
+                list="fuseaux-connus"
+                autoComplete="off"
                 value={saisie.fuseau}
                 onChange={(evenement) => champ('fuseau')(evenement.target.value)}
                 disabled={enCours}
               />
             </FormField>
+            <datalist id="fuseaux-connus">
+              {fuseaux.map((fuseau) => (
+                <option key={fuseau} value={fuseau} />
+              ))}
+            </datalist>
 
             <FormField
               id="devise"
