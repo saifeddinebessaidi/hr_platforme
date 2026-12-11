@@ -387,11 +387,12 @@
       "sectionProprietaire": "Son premier Propriétaire",
       "nom": "Raison sociale",
       "slug": "Identifiant d’URL",
-      "aideSlug": "Minuscules, chiffres et tirets. Il servira de sous-domaine.",
+      "aideSlug": "Minuscules, chiffres et tirets. Facultatif : tiré de la raison sociale si vous le laissez vide.",
+      "aideSlugPropose": "Facultatif : laissé vide, ce sera « {slug} » (ou « {slug}-2 » s’il est déjà pris).",
       "identifiantLegal": "Identifiant légal",
       "aideIdentifiantLegal": "Matricule fiscal, SIREN, numéro d’enregistrement…",
       "pays": "Pays",
-      "aidePays": "Code ISO à deux lettres : TN, FR, MA…",
+      "aidePays": "Tapez le nom ou le code : la devise et le fuseau se remplissent, et restent modifiables.",
       "fuseau": "Fuseau horaire",
       "aideFuseau": "Fuseau IANA, par exemple Africa/Tunis.",
       "devise": "Devise",
@@ -405,7 +406,8 @@
       "avertissementDoublon": "Cet identifiant légal est déjà utilisé par une entreprise active ({pays}). Confirmez s’il s’agit bien d’une entreprise différente.",
       "confirmerDoublon": "Oui, créer quand même",
       "erreurDoublonPays": "Cet identifiant légal est déjà utilisé par une entreprise active de ce pays.",
-      "erreurSaisie": "Vérifiez les champs signalés."
+      "erreurSaisie": "Vérifiez les champs signalés.",
+      "erreurSlugASaisir": "Cette raison sociale ne donne aucun identifiant : saisissez-en un."
     },
     "fiche": {
       "titre": "Fiche d’entreprise",
