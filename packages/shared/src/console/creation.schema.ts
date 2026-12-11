@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EMAIL_MAX_LENGTH } from '../auth/login.schema';
-import { tenantSlugSchema } from '../auth/login.schema';
+import { TENANT_SLUG_MAX_LENGTH, tenantSlugSchema } from '../auth/login.schema';
 
 /**
  * Console opérateur — création d'une entreprise cliente (HRP-020).
@@ -56,10 +56,36 @@ export function estFuseauConnu(valeur: string): boolean {
   }
 }
 
+/**
+ * Identifiant d'URL proposé pour un nom d'entreprise : minuscules sans
+ * accents, mots reliés par des tirets — « Médina Textile SARL » donne
+ * `medina-textile-sarl`. `undefined` quand le nom ne contient ni lettre ni
+ * chiffre latins (un nom en arabe, par exemple) : il faut alors le saisir.
+ *
+ * Écrit une fois pour l'écran, qui l'annonce, et pour l'API, qui l'applique.
+ */
+export function slugDepuisNom(nom: string): string | undefined {
+  const slug = nom
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, TENANT_SLUG_MAX_LENGTH)
+    .replace(/^-+|-+$/g, '');
+  return slug.length >= 2 ? slug : undefined;
+}
+
 /** Corps de `POST /api/v1/console/entreprises`. */
 export const creerEntrepriseSchema = z.object({
   nom: z.string().trim().min(1).max(NOM_ENTREPRISE_MAX),
-  slug: tenantSlugSchema,
+  /**
+   * Facultatif : absent ou vide, l'API le tire du nom (`slugDepuisNom`) et
+   * ajoute `-2`, `-3`… s'il est déjà pris. Saisi, il est pris tel quel.
+   */
+  slug: z.preprocess(
+    (valeur) => (typeof valeur === 'string' && valeur.trim() === '' ? undefined : valeur),
+    tenantSlugSchema.optional(),
+  ),
   identifiantLegal: z.string().trim().min(1).max(IDENTIFIANT_LEGAL_MAX),
   pays: paysSchema,
   fuseau: fuseauSchema,
