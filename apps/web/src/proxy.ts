@@ -72,7 +72,9 @@ export const config = {
     {
       // Les fichiers statiques ne sont pas des documents : la politique n'y
       // protège rien. Les préchargements de `next/link` non plus.
-      source: '/((?!_next/static|_next/image|favicon.ico).*)',
+      // `api/v1/` : appels relayés vers l'API (`API_RELAIS`) — l'API décide
+      // seule de la session, et la renvoyer vers la connexion casserait le login.
+      source: '/((?!_next/static|_next/image|favicon.ico|api/v1/).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },
