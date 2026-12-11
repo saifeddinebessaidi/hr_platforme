@@ -78,6 +78,8 @@ function phrase(detail: Pick<ApiErrorDetail, 'rule' | 'params'>, t: Traduire): s
       return t('erreurs.budgetIncoherent');
     case REFUS_DEMANDE_POSTE.COMPETENCE_EN_DOUBLE:
       return t('erreurs.competenceEnDouble');
+    case REFUS_DEMANDE_POSTE.NIVEAU_HORS_ECHELLE:
+      return t('erreurs.niveauHorsEchelle', { maximum: String(parametres['maximum'] ?? '') });
     case REFUS_DEMANDE_POSTE.DEMANDE_FIGEE:
       return t('erreurs.demandeFigee');
     case REFUS_DEMANDE_POSTE.TRANSITION_INTERDITE:
