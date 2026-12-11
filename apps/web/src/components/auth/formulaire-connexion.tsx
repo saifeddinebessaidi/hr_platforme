@@ -102,8 +102,10 @@ export function FormulaireConnexion(): React.JSX.Element {
     );
   }
 
+  // `method="post"` : si le JavaScript ne s'exécute pas, l'envoi natif ne met
+  // jamais le mot de passe dans l'URL (historique, journaux d'accès).
   return (
-    <form onSubmit={soumettre} noValidate className="space-y-4">
+    <form method="post" onSubmit={soumettre} noValidate className="space-y-4">
       {erreur ? (
         <p
           role="alert"
