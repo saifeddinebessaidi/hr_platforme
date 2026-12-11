@@ -21,6 +21,7 @@ export * from './console/assistant.schema';
 export * from './console/creation.schema';
 export * from './console/entreprises.schema';
 export * from './console/hebergement';
+export * from './console/pays';
 export * from './confidentialite/anonymisation';
 export * from './confidentialite/demandes';
 export * from './confidentialite/export-personnel';
