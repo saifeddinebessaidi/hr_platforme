@@ -72,6 +72,24 @@ export const serverEnvSchema = z.object({
    * en l'écrivant soi-même. `0` (défaut, poste local) : aucun mandataire.
    */
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+  /**
+   * Domaine sous lequel chaque entreprise a son sous-domaine
+   * (`<slug>.<DOMAINE_PLATEFORME>`, `HRP-013`). **Absent : aucune entreprise
+   * n'est lue dans l'hôte**, le slug vient du formulaire. Sans lui, n'importe
+   * quel hôte à trois étiquettes — `hrpapi-production.up.railway.app` — était
+   * pris pour une entreprise inexistante, et toute connexion échouait.
+   */
+  DOMAINE_PLATEFORME: z.preprocess(
+    (valeur) => (typeof valeur === 'string' && valeur.trim() === '' ? undefined : valeur),
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, {
+        message: 'doit être un nom de domaine, sans schéma ni chemin (ex. rh.exemple.tn)',
+      })
+      .optional(),
+  ),
   SESSION_SECRET: z.string().min(32, { message: 'doit contenir au moins 32 caractères' }),
   /**
    * Clé de chiffrement des secrets TOTP au repos (HRP-015) : 32 octets en
