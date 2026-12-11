@@ -246,7 +246,10 @@ export class FournisseurLexicalLocal implements FournisseurExtraction {
 
   async extraire(demande: DemandeExtraction): Promise<Detection[]> {
     const { normalise, origine } = normaliserAvecPositions(demande.texte);
-    const sections = [...normalise.matchAll(SECTIONS)].map((m) => m.index);
+    // Les intitulés se cherchent dans le texte **d'origine** : la
+    // normalisation change chaque saut de ligne en espace, si bien que
+    // `(^|\n)` n'y trouvait plus que la toute première ligne du document.
+    const sections = [...demande.texte.matchAll(SECTIONS)].map((m) => m.index);
 
     // Le référentiel d'abord : un libellé de l'entreprise l'emporte sur
     // l'entrée du lexique qui dirait la même chose.
@@ -276,7 +279,10 @@ export class FournisseurLexicalLocal implements FournisseurExtraction {
           if (premiere === null || position < premiere.debut) {
             premiere = { debut: position, fin: position + terme.length };
           }
-          if (sections.some((s) => position > s && position - s < 1500)) dansUneSection = true;
+          const dansLOrigine = origine[position] as number;
+          if (sections.some((s) => dansLOrigine > s && dansLOrigine - s < 1500)) {
+            dansUneSection = true;
+          }
         }
       }
       if (premiere === null) continue;
