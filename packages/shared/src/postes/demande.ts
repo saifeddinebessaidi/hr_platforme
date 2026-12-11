@@ -260,6 +260,11 @@ export const REFUS_DEMANDE_POSTE = {
   BUDGET_REQUIS: 'poste-budget-requis',
   /** Une compétence citée deux fois dans les exigences. */
   COMPETENCE_EN_DOUBLE: 'poste-competence-en-double',
+  /**
+   * Un niveau exigé au-delà de l'échelle de l'entreprise (`HRP-105`) : le
+   * schéma borne à 10 pour tout le monde, l'échelle se lit au service.
+   */
+  NIVEAU_HORS_ECHELLE: 'poste-niveau-hors-echelle',
 } as const;
 
 export type CodeRefusDemandePoste = (typeof REFUS_DEMANDE_POSTE)[keyof typeof REFUS_DEMANDE_POSTE];
