@@ -84,22 +84,37 @@ export interface OptionsCspWeb {
    * à désarmer la directive qui compte le plus contre l'injection de script.
    */
   readonly developpement: boolean;
+  /**
+   * Nonce de la requête, tiré par `apps/web/src/proxy.ts`. Next App Router
+   * rend ses données de page en **scripts en ligne** (`self.__next_f.push`) :
+   * sans nonce, `script-src 'self'` les bloque, la page ne s'hydrate jamais et
+   * un formulaire part en envoi natif. Absent, la politique reste `'self'`.
+   */
+  readonly nonce?: string;
 }
 
 /**
  * Politique de contenu du **web**.
  *
- * `style-src` admet `'unsafe-inline'` : Next injecte ses styles critiques en
- * ligne, et un nonce de style demanderait de rendre chaque page dynamiquement
- * — on perdrait le rendu statique pour fermer un vecteur qui, sans
- * `script-src 'unsafe-inline'`, ne permet pas d'exécuter de code. L'écart est
+ * `style-src` admet `'unsafe-inline'` : Next et les composants injectent des
+ * styles en ligne (attributs `style` compris, qu'un nonce ne couvre pas), et
+ * c'est un vecteur qui, sans `script-src 'unsafe-inline'`, ne permet pas
+ * d'exécuter de code. L'écart est
  * assumé et nommé ici plutôt que découvert dans un rapport d'audit.
  *
  * `script-src`, lui, **ne l'admet pas** : c'est la directive qui arrête une
  * injection stockée (`CA-5`), et c'est celle qu'on ne relâche pas.
  */
-export function cspWeb({ origineApi, developpement }: OptionsCspWeb): string {
-  const script = developpement ? "'self' 'unsafe-eval' 'unsafe-inline'" : "'self'";
+export function cspWeb({ origineApi, developpement, nonce }: OptionsCspWeb): string {
+  // En développement le nonce n'est pas posé : sa présence ferait ignorer
+  // `'unsafe-inline'` au navigateur. En production, `'strict-dynamic'` étend la
+  // confiance aux seuls scripts chargés par un script déjà porteur du nonce —
+  // un script injecté dans la page n'a pas le nonce, il ne s'exécute pas.
+  const script = developpement
+    ? "'self' 'unsafe-eval' 'unsafe-inline'"
+    : nonce
+      ? `'self' 'nonce-${nonce}' 'strict-dynamic'`
+      : "'self'";
   const connect = developpement ? `'self' ${origineApi} ws: wss:` : `'self' ${origineApi}`;
 
   return [
@@ -130,8 +145,20 @@ export function entetesApi(): Record<string, string> {
 /** Le jeu complet pour le web. */
 export function entetesWeb(options: OptionsCspWeb): Record<string, string> {
   return {
-    ...ENTETES_SECURITE_COMMUNS,
+    ...entetesWebHorsCsp(),
     'Content-Security-Policy': cspWeb(options),
+  };
+}
+
+/**
+ * Le jeu du web **sans** la politique de contenu, posé par `next.config.ts` :
+ * la politique porte un nonce tiré à chaque requête, c'est donc `proxy.ts`
+ * qui la pose. Deux en-têtes CSP s'appliqueraient **ensemble** — la version
+ * statique, sans nonce, bloquerait ce que l'autre autorise.
+ */
+export function entetesWebHorsCsp(): Record<string, string> {
+  return {
+    ...ENTETES_SECURITE_COMMUNS,
     'Strict-Transport-Security': HSTS_VALEUR,
   };
 }
