@@ -4,6 +4,14 @@ import type { NextConfig } from 'next';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
+const API_URL = (process.env['API_URL'] ?? 'http://localhost:4100').replace(/\/+$/, '');
+/**
+ * Web et API sur deux sites distincts : le navigateur appelle le web, qui
+ * relaie (voir `API_RELAIS` dans le schéma partagé). La base vide rend les
+ * appels relatifs à l'origine de la page.
+ */
+const RELAIS = process.env['API_RELAIS'] === '1';
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Le paquet partagé est compilé par le monorepo, pas publié.
@@ -12,7 +20,10 @@ const nextConfig: NextConfig = {
   // `API_URL` est validée par le schéma partagé ; on l'expose au navigateur
   // sous son nom public plutôt que d'ajouter une variable au `.env`.
   env: {
-    NEXT_PUBLIC_API_URL: process.env['API_URL'] ?? 'http://localhost:4100',
+    NEXT_PUBLIC_API_URL: RELAIS ? '' : API_URL,
+  },
+  async rewrites() {
+    return RELAIS ? [{ source: '/api/v1/:path*', destination: `${API_URL}/api/v1/:path*` }] : [];
   },
   // `X-Powered-By` annonce le moteur et sa version : aucune faille, mais du
   // temps gagné pour qui cherche une version vulnérable (`HRP-101`).
