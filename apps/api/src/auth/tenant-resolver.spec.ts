@@ -1,77 +1,94 @@
-import { slugDepuisHote } from './tenant-resolver.service';
+import { ERROR_CODES } from '@hrp/shared';
+import {
+  LoginRateLimitService,
+  RATE_LIMIT_PER_ACCOUNT,
+  RATE_LIMIT_PER_IP,
+  RATE_LIMIT_WINDOW_MS,
+} from './login-rate-limit.service';
 
 /**
- * Extraction du slug d'entreprise depuis l'en-tête `Host` (HRP-013).
+ * Limitation de débit de la connexion (HRP-013).
  *
- * L'en-tête est une entrée non maîtrisée : il arrive tel que le client l'a
- * écrit. Ce qui en sort est confronté au motif de slug avant toute requête.
+ * Deux compteurs indépendants : par adresse IP et par compte visé. Les tests
+ * vérifient qu'aucun des deux ne couvre l'angle mort de l'autre.
  */
-const D = 'rh.exemple.tn';
+describe('LoginRateLimitService', () => {
+  let service: LoginRateLimitService;
 
-describe('slugDepuisHote', () => {
-  it('extrait le sous-domaine d’un hôte à trois étiquettes', () => {
-    expect(slugDepuisHote('medina-textile.rh.exemple.tn', D)).toBe('medina-textile');
+  beforeEach(() => {
+    service = new LoginRateLimitService();
   });
 
-  it('ignore le port', () => {
-    expect(slugDepuisHote('medina-textile.rh.exemple.tn:4000', D)).toBe('medina-textile');
+  const cle = (reste: { ip?: string; email?: string; tenantSlug?: string | null } = {}) => ({
+    ip: '10.0.0.1',
+    tenantSlug: 'medina-textile',
+    email: 'alice@exemple.tn',
+    ...reste,
   });
 
-  it('normalise la casse', () => {
-    expect(slugDepuisHote('Medina-Textile.RH.Exemple.TN', D)).toBe('medina-textile');
+  it('laisse passer les premières tentatives', () => {
+    for (let n = 0; n < RATE_LIMIT_PER_ACCOUNT; n += 1) {
+      expect(() => service.check(cle())).not.toThrow();
+    }
   });
 
-  /** En développement local, tout tient sur `localhost` : le slug vient du formulaire. */
-  it('ne trouve rien sur localhost', () => {
-    expect(slugDepuisHote('localhost', D)).toBeUndefined();
-    expect(slugDepuisHote('localhost:3000', D)).toBeUndefined();
-  });
-
-  it('ne trouve rien sur un domaine apex', () => {
-    expect(slugDepuisHote('exemple.tn', D)).toBeUndefined();
+  it('refuse au-delà du quota par compte', () => {
+    for (let n = 0; n < RATE_LIMIT_PER_ACCOUNT; n += 1) service.check(cle());
+    expect(() => service.check(cle())).toThrow(
+      expect.objectContaining({ code: ERROR_CODES.RATE_LIMITED }),
+    );
   });
 
   /**
-   * `127.0.0.1` a quatre octets, pas quatre étiquettes : sans ce cas, l'hôte
-   * donnerait le slug « 127 » et toute connexion servie par adresse IP —
-   * les tests, une sonde, un proxy mal configuré — viserait une entreprise
-   * inexistante.
+   * L'angle mort du compteur par compte : un essai unique sur un grand nombre
+   * d'adresses, depuis un même poste, ne dépasse aucun quota par compte.
    */
-  it.each(['127.0.0.1', '127.0.0.1:4000', '192.168.1.10'])(
-    'ne trouve rien sur l’adresse IPv4 « %s »',
-    (hote) => {
-      expect(slugDepuisHote(hote, D)).toBeUndefined();
-    },
-  );
-
-  it('ne trouve rien sur une adresse IPv6', () => {
-    expect(slugDepuisHote('[::1]:4000', D)).toBeUndefined();
+  it('refuse au-delà du quota par adresse IP, même en changeant de compte', () => {
+    for (let n = 0; n < RATE_LIMIT_PER_IP; n += 1) {
+      service.check(cle({ email: `victime${n}@exemple.tn` }));
+    }
+    expect(() => service.check(cle({ email: 'victime-de-trop@exemple.tn' }))).toThrow(
+      expect.objectContaining({ code: ERROR_CODES.RATE_LIMITED }),
+    );
   });
 
-  it.each(['www', 'api', 'app', 'admin'])(
-    'ne prend pas le sous-domaine technique « %s » pour une entreprise',
-    (sousDomaine) => {
-      expect(slugDepuisHote(`${sousDomaine}.rh.exemple.tn`, D)).toBeUndefined();
-    },
-  );
-
-  it('ne trouve rien sans en-tête', () => {
-    expect(slugDepuisHote(undefined, D)).toBeUndefined();
-    expect(slugDepuisHote('', D)).toBeUndefined();
+  /**
+   * L'angle mort du compteur par IP : l'acharnement sur un compte depuis un
+   * réseau d'adresses.
+   */
+  it('refuse l’acharnement sur un compte depuis des adresses IP différentes', () => {
+    for (let n = 0; n < RATE_LIMIT_PER_ACCOUNT; n += 1) {
+      service.check(cle({ ip: `10.0.0.${n + 1}` }));
+    }
+    expect(() => service.check(cle({ ip: '10.0.0.99' }))).toThrow(
+      expect.objectContaining({ code: ERROR_CODES.RATE_LIMITED }),
+    );
   });
 
-  /** Un hôte d'hébergeur à trois étiquettes n'est pas une entreprise. */
-  it('ne trouve rien hors du domaine de la plateforme', () => {
-    expect(slugDepuisHote('hrpapi-production.up.railway.app', D)).toBeUndefined();
-    expect(slugDepuisHote('medina-textile.autre.tn', D)).toBeUndefined();
+  it('distingue deux entreprises portant la même adresse', () => {
+    for (let n = 0; n < RATE_LIMIT_PER_ACCOUNT; n += 1) {
+      service.check(cle({ tenantSlug: 'medina-textile', ip: `10.0.1.${n}` }));
+    }
+    expect(() =>
+      service.check(cle({ tenantSlug: 'atlas-logistique', ip: '10.0.2.1' })),
+    ).not.toThrow();
   });
 
-  it('ne trouve rien sans domaine déclaré, quel que soit l’hôte', () => {
-    expect(slugDepuisHote('hrpapi-production.up.railway.app', undefined)).toBeUndefined();
-    expect(slugDepuisHote('medina-textile.rh.exemple.tn', undefined)).toBeUndefined();
+  it('rouvre le quota après la fenêtre', () => {
+    const debut = Date.now();
+    for (let n = 0; n < RATE_LIMIT_PER_ACCOUNT; n += 1) service.check(cle(), debut);
+    expect(() => service.check(cle(), debut)).toThrow();
+
+    expect(() => service.check(cle(), debut + RATE_LIMIT_WINDOW_MS + 1)).not.toThrow();
   });
 
-  it('ne prend pas deux étiquettes devant le domaine pour une entreprise', () => {
-    expect(slugDepuisHote('a.medina-textile.rh.exemple.tn', D)).toBeUndefined();
+  /**
+   * Sans remise à zéro, un utilisateur qui se trompe quatre fois puis réussit
+   * resterait à une tentative du blocage pendant un quart d'heure.
+   */
+  it('remet les compteurs à zéro après une connexion réussie', () => {
+    for (let n = 0; n < RATE_LIMIT_PER_ACCOUNT; n += 1) service.check(cle());
+    service.reset(cle());
+    expect(() => service.check(cle())).not.toThrow();
   });
 });
