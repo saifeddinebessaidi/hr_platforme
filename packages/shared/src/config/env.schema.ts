@@ -138,6 +138,17 @@ export const serverEnvSchema = z.object({
 export const webEnvSchema = z.object({
   ...baseShape,
   WEB_PORT: z.coerce.number().int().min(1).max(65535).default(3100),
+  /**
+   * Relais de l'API par le serveur web (`/api/v1/*` → `API_URL`).
+   *
+   * Le cookie de session est `SameSite=Lax` et sans attribut `Domain` : il
+   * n'appartient qu'à l'hôte de l'API. Quand le web et l'API vivent sur deux
+   * sites distincts — `*.vercel.app` et `*.up.railway.app` —, le navigateur ne
+   * le joint à aucun appel et le filtre du web ne le voit jamais. Relayer
+   * l'API par le web en fait un cookie de premier niveau, sans relâcher
+   * `SameSite`. `0` (défaut, poste local) : appel direct, même site.
+   */
+  API_RELAIS: z.enum(['0', '1']).default('0'),
 });
 
 /** Union de toutes les clés attendues, source du contrôle de `.env.example`. */
