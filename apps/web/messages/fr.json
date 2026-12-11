@@ -3197,6 +3197,7 @@
       "budgetRequis": "La fourchette budgétaire est exigée à la soumission.",
       "budgetIncoherent": "Le budget maximal ne peut pas être inférieur au minimum.",
       "competenceEnDouble": "Cette compétence figure déjà dans la liste.",
+      "niveauHorsEchelle": "Le niveau exigé dépasse l’échelle de l’entreprise (maximum {maximum}).",
       "demandeFigee": "Cette demande n'est plus modifiable : elle est sortie du brouillon.",
       "transitionInterdite": "Ce geste n'est pas possible sur une demande {statut}.",
       "ouvertureSansValidation": "Un poste ne s'ouvre qu'une fois la demande validée.",
