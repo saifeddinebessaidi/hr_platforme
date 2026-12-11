@@ -1,4 +1,4 @@
-import { entetesWeb } from '@hrp/shared';
+import { entetesWebHorsCsp } from '@hrp/shared';
 import createNextIntlPlugin from 'next-intl/plugin';
 import type { NextConfig } from 'next';
 
@@ -27,12 +27,12 @@ const nextConfig: NextConfig = {
    * La politique est **plus large en développement** — Next y recourt à
    * `eval` pour le rechargement à chaud — et le dire ici, une fois, évite de
    * relâcher `script-src` en production pour faire taire la console locale.
+   *
+   * La politique de contenu n'est **pas** posée ici : elle porte un nonce tiré
+   * à chaque requête, c'est `src/proxy.ts` qui la pose.
    */
   async headers() {
-    const entetes = entetesWeb({
-      origineApi: process.env['API_URL'] ?? 'http://localhost:4100',
-      developpement: process.env.NODE_ENV !== 'production',
-    });
+    const entetes = entetesWebHorsCsp();
 
     return [
       {
