@@ -16,7 +16,7 @@ export default async function ValidationPrimesPage(): Promise<React.JSX.Element>
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t('titres.validation_rh')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titres.validation_rh')}</h1>
         <p className="text-muted-foreground text-sm">{t('sousTitres.validation_rh')}</p>
       </header>
       <ApprobationPrimes porte="VALIDATION_RH" />

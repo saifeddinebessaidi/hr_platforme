@@ -15,7 +15,7 @@ export default async function MesPrimesPage(): Promise<React.JSX.Element> {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t('mesTitre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('mesTitre')}</h1>
       </header>
       <MesPrimesEcran />
     </div>

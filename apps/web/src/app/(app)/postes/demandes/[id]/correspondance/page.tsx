@@ -18,7 +18,7 @@ export default async function CorrespondancePage({
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-8">
-      <h1 className="text-2xl font-semibold">{t('titre')}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
       <Correspondance demandeId={id} />
     </main>
   );

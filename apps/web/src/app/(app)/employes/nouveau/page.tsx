@@ -29,7 +29,7 @@ export default async function NouvelEmployePage({
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t('titreCreation')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titreCreation')}</h1>
         <p className="text-muted-foreground text-sm">{t('sousTitreCreation')}</p>
       </header>
 

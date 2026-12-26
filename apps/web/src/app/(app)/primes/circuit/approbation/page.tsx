@@ -16,7 +16,7 @@ export default async function ApprobationPrimesPage(): Promise<React.JSX.Element
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t('titres.approbation_finance')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titres.approbation_finance')}</h1>
         <p className="text-muted-foreground text-sm">{t('sousTitres.approbation_finance')}</p>
       </header>
       <ApprobationPrimes porte="APPROBATION_FINANCE" />

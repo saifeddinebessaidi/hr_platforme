@@ -35,7 +35,7 @@ export default function CircuitPrimesPage(): React.JSX.Element {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">{t('titre')}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
       {valider && approuver ? (
         <ul className="list-disc space-y-1 pl-6">
           <li>
