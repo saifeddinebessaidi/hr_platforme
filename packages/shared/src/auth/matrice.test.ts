@@ -1,18 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CODE_ROLE,
   PERMISSION_IRREPARABLE,
+  codeDeRole,
   confirmationManquante,
   diffPermissions,
   diffVide,
   dupliquerRoleSchema,
   majPermissionsSchema,
+  permissionsDOrigine,
   rangerParDomaine,
   resteUnConfigurateur,
+  roleModifiable,
   sensiblesAjoutees,
   type PermissionMatrice,
   type RolePorteur,
 } from './matrice';
-import { PERMISSIONS, type Permission } from './permissions';
+import { PERMISSIONS, ROLES, type Permission } from './permissions';
 
 const P = PERMISSIONS;
 
@@ -190,5 +194,44 @@ describe('schémas', () => {
     expect(dupliquerRoleSchema.safeParse({ code: 'rh_local', libelle: 'RH local' }).success).toBe(
       true,
     );
+  });
+});
+
+describe('Rôles ajustables', () => {
+  it.each([
+    [ROLES.HR_MANAGER, true, true],
+    [ROLES.MANAGER, true, true],
+    [ROLES.OWNER, true, false],
+    [ROLES.TENANT_ADMIN, true, false],
+    // Ses droits viennent du catalogue : les modifier en base ne ferait rien.
+    [ROLES.EMPLOYEE, true, false],
+    ['rh_local', false, true],
+  ])('%s (fourni : %s) → modifiable : %s', (code, systeme, attendu) => {
+    expect(roleModifiable({ code, systeme })).toBe(attendu);
+  });
+
+  it('ne connaît de jeu d’origine que pour un rôle fourni', () => {
+    expect(permissionsDOrigine({ code: ROLES.HR_MANAGER, systeme: true })).toContain(
+      PERMISSIONS.CONGES_DEMANDE_VALIDER,
+    );
+    expect(permissionsDOrigine({ code: 'rh_local', systeme: false })).toBeNull();
+  });
+});
+
+describe('codeDeRole', () => {
+  it.each([
+    ['Chargée de paie', [], 'chargee_de_paie'],
+    ['RH local', ['rh_local', 'rh_local_2'], 'rh_local_3'],
+    ['2e niveau', [], 'role_2e_niveau'],
+    ['R', [], 'role_r'],
+    ['é'.repeat(120), [], 'e'.repeat(55)],
+  ])('%s', (libelle, pris, attendu) => {
+    const code = codeDeRole(libelle, pris);
+    expect(code).toBe(attendu);
+    expect(code).toMatch(CODE_ROLE);
+  });
+
+  it('rend un code valide même pour un nom sans lettre latine', () => {
+    expect(codeDeRole('محاسب', [])).toMatch(CODE_ROLE);
   });
 });
