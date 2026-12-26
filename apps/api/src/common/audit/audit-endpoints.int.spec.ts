@@ -154,6 +154,45 @@ describe('Journal d’audit — API', () => {
     });
   });
 
+  describe('valeurs des filtres', () => {
+    it('refuse un rôle qui ne lit pas le journal — 403', async () => {
+      const reponse = await request(app.getHttpServer())
+        .get(url('/audit/filtres'))
+        .set('Cookie', cookieManager);
+      expect(reponse.status).toBe(403);
+    });
+
+    it('rend les auteurs nommés, les types et les actions du journal', async () => {
+      await consignerSalaire(manager);
+      await runWithTenant(
+        TENANT_A,
+        () => audit.consigner({ resourceType: 'role', action: AUDIT_ACTIONS.CREER }),
+        { userId: auditeurRestreint },
+      );
+
+      const { body } = await request(app.getHttpServer())
+        .get(url('/audit/filtres'))
+        .set('Cookie', cookieAuditeur);
+
+      expect(body.acteurs).toEqual([
+        { id: auditeurRestreint, nom: 'auditeur-dept@a.tn' },
+        { id: manager, nom: 'manager@a.tn' },
+      ]);
+      expect(body.typesRessource).toEqual(expect.arrayContaining(['employe', 'role']));
+      expect(body.actions).toEqual(expect.arrayContaining(['creer', 'modifier']));
+    });
+
+    it('n’annonce pas les autres auteurs à une portée restreinte', async () => {
+      await consignerSalaire(manager);
+
+      const { body } = await request(app.getHttpServer())
+        .get(url('/audit/filtres'))
+        .set('Cookie', cookieRestreint);
+
+      expect(body.acteurs).not.toContainEqual(expect.objectContaining({ id: manager }));
+    });
+  });
+
   // ---------------------------------------------------------------------------
   // CA-1 — filtres combinés
   // ---------------------------------------------------------------------------
