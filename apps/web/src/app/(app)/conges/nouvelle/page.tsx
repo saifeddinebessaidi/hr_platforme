@@ -7,7 +7,7 @@ export default async function NouvelleDemandePage(): Promise<React.JSX.Element> 
   const t = await getTranslations('conges');
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold">{t('demande.titre')}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t('demande.titre')}</h1>
       <NouvelleDemande />
     </div>
   );
