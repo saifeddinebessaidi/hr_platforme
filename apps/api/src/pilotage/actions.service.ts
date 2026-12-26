@@ -84,7 +84,10 @@ export class ActionsPilotageService {
     const lectures: Record<SourceAction, () => Promise<readonly ActionPilotage[]>> = {
       CONGES: () => this.conges(aujourdhui),
       EVALUATIONS: () =>
-        this.evaluations(aujourdhui, droits.rights.has(PERMISSIONS.PERFORMANCE_CAMPAGNE_CONFIGURER)),
+        this.evaluations(
+          aujourdhui,
+          droits.rights.has(PERMISSIONS.PERFORMANCE_CAMPAGNE_CONFIGURER),
+        ),
       CHECKLISTS: () => this.checklists(aujourdhui),
       DOCUMENTS: () => this.documents(aujourdhui),
       MODIFICATIONS_DOSSIER: () => this.modificationsDossier(aujourdhui, droits.userId ?? null),
@@ -183,7 +186,9 @@ export class ActionsPilotageService {
         // Sans évaluateur (`HRP-088`), c'est aux RH de reconfier la copie
         // sur le dossier — il n'y a personne à relancer.
         const responsable: Responsable =
-          groupe.id === null ? { type: 'RH' } : { type: 'PERSONNE', id: groupe.id, nom: groupe.nom ?? '' };
+          groupe.id === null
+            ? { type: 'RH' }
+            : { type: 'PERSONNE', id: groupe.id, nom: groupe.nom ?? '' };
         const relanceeAujourdhui = groupe.id !== null && suivi.relancesDuJour.includes(groupe.id);
 
         actions.push({

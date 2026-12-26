@@ -170,7 +170,11 @@ describe('Centre d’actions RH — GET /pilotage/actions', () => {
     await module.get(PermissionCatalogService).synchronize();
     await runWithTenant(TENANT_A, () => module.get(RolesService).provisionSystemRoles());
 
-    const compte = async (email: string, role?: string, portee?: { scope: string; ref: string }) => {
+    const compte = async (
+      email: string,
+      role?: string,
+      portee?: { scope: string; ref: string },
+    ) => {
       const id = (await auth.createUser({ tenantId: TENANT_A, email, password: MOT_DE_PASSE })).id;
       if (role) {
         await runWithTenant(TENANT_A, () =>
@@ -387,7 +391,11 @@ describe('Centre d’actions RH — GET /pilotage/actions', () => {
     const documents = section(await lire(cookieRh), 'DOCUMENTS') ?? [];
 
     expect(documents).toHaveLength(1);
-    expect(documents[0]).toMatchObject({ responsable: { type: 'RH' }, severite: 'EN_RETARD', nombre: 1 });
+    expect(documents[0]).toMatchObject({
+      responsable: { type: 'RH' },
+      severite: 'EN_RETARD',
+      nombre: 1,
+    });
   });
 
   it('confie aux RH une modification de dossier qui attend son approbation', async () => {
@@ -440,7 +448,11 @@ describe('Centre d’actions RH — GET /pilotage/actions', () => {
   // -------------------------------------------------------------------------
 
   it('applique la portée de la route : un RH de département ne voit que le sien', async () => {
-    await demandeEnAttente(dossierProduit, { soumiseIlYA: 3, debutDans: 20, valideur: compteManager });
+    await demandeEnAttente(dossierProduit, {
+      soumiseIlYA: 3,
+      debutDans: 20,
+      valideur: compteManager,
+    });
     await demandeEnAttente(dossierCommerce, { soumiseIlYA: 3, debutDans: 20 });
     await document(dossierCommerce, jourDans(-3));
 
@@ -451,7 +463,11 @@ describe('Centre d’actions RH — GET /pilotage/actions', () => {
   });
 
   it('omet une section dont l’appelant ne détient pas la permission', async () => {
-    await demandeEnAttente(dossierProduit, { soumiseIlYA: 3, debutDans: 20, valideur: compteManager });
+    await demandeEnAttente(dossierProduit, {
+      soumiseIlYA: 3,
+      debutDans: 20,
+      valideur: compteManager,
+    });
 
     // Le chargé RH n'a pas `conges.demande.valider` : la section est
     // **absente**, pas vide — vide dirait « rien à faire ».
