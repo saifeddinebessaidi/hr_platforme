@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   GARDE_DERNIER_PROPRIETAIRE,
+  ROLES,
   paginate,
   toSkipTake,
   verifierInvariantsAdministration,
@@ -9,6 +10,7 @@ import {
   type ResultatChangementStatut,
   type Paginated,
   type RefusAdministration,
+  type RoleAttribuable,
   type RoleDetenu,
   type Scope,
   type UserStatut,
@@ -87,6 +89,29 @@ export class UtilisateursService {
     ]);
 
     return paginate(lignes.map(versLigne), total, query);
+  }
+
+  /** Tous les rôles sauf Employé : tout compte le détient déjà (`HRP-016`). */
+  async rolesAttribuables(): Promise<RoleAttribuable[]> {
+    const roles = await this.prisma.db.role.findMany({
+      where: { code: { not: ROLES.EMPLOYEE } },
+      select: {
+        code: true,
+        label: true,
+        isSystem: true,
+        allowedScopes: true,
+        defaultScope: true,
+      },
+      orderBy: [{ isSystem: 'desc' }, { label: 'asc' }],
+    });
+
+    return roles.map((role) => ({
+      code: role.code,
+      libelle: role.label,
+      systeme: role.isSystem,
+      porteesAutorisees: role.allowedScopes as Scope[],
+      porteeParDefaut: role.defaultScope as Scope,
+    }));
   }
 
   /**
