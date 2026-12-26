@@ -12,7 +12,6 @@ import { PERMISSIONS, type Permission } from '@hrp/shared';
  */
 export const PERMISSION_LABELS: Record<Permission, string> = {
   [PERMISSIONS.MOI_DOSSIER_CONSULTER]: 'Consulter mon dossier',
-  [PERMISSIONS.MOI_DOSSIER_MODIFIER]: 'Modifier mes champs autorisés',
   [PERMISSIONS.MOI_EQUIPE_CONSULTER]: 'Consulter mon équipe',
   [PERMISSIONS.MOI_DOCUMENT_CONSULTER]: 'Consulter mes documents',
   [PERMISSIONS.MOI_NOTIFICATIONS_CONSULTER]: 'Consulter mes notifications',
@@ -30,7 +29,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   [PERMISSIONS.EMPLOYES_FICHE_CREER]: 'Créer un employé',
   [PERMISSIONS.EMPLOYES_FICHE_MODIFIER]: 'Modifier une fiche employé',
   [PERMISSIONS.EMPLOYES_FICHE_ARCHIVER]: 'Archiver un employé',
-  [PERMISSIONS.EMPLOYES_CHANGEMENT_APPROUVER]: 'Approuver un changement de poste, de rattachement ou de manager',
+  [PERMISSIONS.EMPLOYES_CHANGEMENT_APPROUVER]:
+    'Approuver un changement de poste, de rattachement ou de manager',
   [PERMISSIONS.EMPLOYES_CHECKLIST_CONSULTER]: 'Consulter les checklists d’intégration et de départ',
   [PERMISSIONS.EMPLOYES_CHECKLIST_COCHER]: 'Cocher une tâche de checklist',
   [PERMISSIONS.EMPLOYES_CHECKLIST_CONFIGURER]: 'Configurer les modèles de checklist',
@@ -145,5 +145,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   [PERMISSIONS.PLATEFORME_ENTREPRISE_CREER]: 'Créer une entreprise cliente (console)',
   [PERMISSIONS.PLATEFORME_ENTREPRISE_SUSPENDRE]: 'Suspendre ou réactiver une entreprise',
   [PERMISSIONS.PLATEFORME_ENTREPRISE_ABONNEMENT_GERER]: 'Gérer l’offre d’une entreprise',
+  [PERMISSIONS.PLATEFORME_ENTREPRISE_ADMINISTRATEURS_GERER]:
+    'Désigner les administrateurs d’une entreprise',
   [PERMISSIONS.PLATEFORME_ENTREPRISE_LIRE]: 'Consulter les entreprises clientes (console)',
 };
