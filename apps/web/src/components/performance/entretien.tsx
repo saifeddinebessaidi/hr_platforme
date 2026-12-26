@@ -11,7 +11,11 @@ import {
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { apiFetch, ApiError } from '@/lib/api';
+import { dateFr } from '@/lib/format';
+import { Input } from '@/components/ui/input';
 
 /**
  * Entretien et plan de développement — écran `PERF-MTG-001` (HRP-091).
@@ -194,9 +198,8 @@ function Notes({
     <div className="space-y-3">
       <label className="block space-y-1">
         <span className="text-sm font-medium">{t('tenuLe')}</span>
-        <input
+        <Input
           type="date"
-          className="border-input rounded-md border p-2 text-sm"
           value={tenuLe}
           readOnly={!donnees.peutSaisir}
           onChange={(evenement) => {
@@ -208,8 +211,7 @@ function Notes({
 
       <label className="block space-y-1">
         <span className="text-sm font-medium">{t('notes')}</span>
-        <textarea
-          className="border-input w-full rounded-md border p-2 text-sm"
+        <Textarea
           rows={6}
           maxLength={NOTES_ENTRETIEN_MAX}
           value={notes}
@@ -293,12 +295,12 @@ function Actions({
       )}
 
       {peutSaisir && evalue ? (
-        <div className="border-border space-y-3 rounded-md border p-3">
+        <div className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4">
           <label className="block space-y-1">
             <span className="text-sm font-medium">{t('actionLibelle')}</span>
-            <input
+            <Input
               type="text"
-              className="border-input w-full rounded-md border p-2 text-sm"
+              className="w-full"
               maxLength={LIBELLE_ACTION_MAX}
               value={libelle}
               onChange={(evenement) => setLibelle(evenement.target.value)}
@@ -307,21 +309,19 @@ function Actions({
 
           <label className="block space-y-1">
             <span className="text-sm font-medium">{t('actionResponsable')}</span>
-            <select
-              className="border-input w-full rounded-md border p-2 text-sm"
+            <Select
               value={responsableId}
               onChange={(evenement) => setResponsableId(evenement.target.value)}
             >
               <option value={evalue.id}>{evalue.nom}</option>
               <option value={entretien.conduitPar.id}>{entretien.conduitPar.nom}</option>
-            </select>
+            </Select>
           </label>
 
           <label className="block space-y-1">
             <span className="text-sm font-medium">{t('actionEcheance')}</span>
-            <input
+            <Input
               type="date"
-              className="border-input rounded-md border p-2 text-sm"
               value={echeance}
               onChange={(evenement) => setEcheance(evenement.target.value)}
             />
@@ -358,10 +358,10 @@ function Ligne({
   const t = useTranslations('entretien');
 
   return (
-    <li className="border-border flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border p-3">
+    <li className="border-border-soft bg-card shadow-card flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border p-4">
       <span className="text-sm font-medium">{action.libelle}</span>
       <span className="text-muted-foreground text-xs">
-        {t('actionResume', { nom: action.responsable.nom, echeance: action.echeance })}
+        {t('actionResume', { nom: action.responsable.nom, echeance: dateFr(action.echeance) })}
       </span>
       {/* `CA-4` — le retard est **dit par un mot**, jamais par une couleur
           seule (`HRP-081`, `HRP-054`). */}
@@ -371,8 +371,8 @@ function Ligne({
       {peutSaisir ? (
         <label className="ml-auto flex items-center gap-2">
           <span className="sr-only">{t('actionStatut', { libelle: action.libelle })}</span>
-          <select
-            className="border-input rounded-md border p-1 text-sm"
+          <Select
+            className="w-auto"
             value={action.statut}
             onChange={(evenement) => {
               void onAvancer(evenement.target.value as StatutAction);
@@ -383,7 +383,7 @@ function Ligne({
                 {t(`statuts.${statut.toLowerCase()}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ) : (
         <span className="ml-auto text-xs font-medium">

@@ -11,6 +11,7 @@ import type {
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { formater } from '../commun';
+import { dateFr } from '@/lib/format';
 
 /**
  * Le rendu d'un rapport composé (`HRP-132`).
@@ -37,8 +38,8 @@ export function RenduRapport({ rapport }: { rapport: RapportCalcule }): React.JS
     <div className="space-y-6">
       <p className="text-muted-foreground text-sm">
         {t('entete', {
-          debut: rapport.periode.debut,
-          fin: rapport.periode.fin,
+          debut: dateFr(rapport.periode.debut),
+          fin: dateFr(rapport.periode.fin),
           population: rapport.population,
         })}{' '}
         {/* `CA-3` — le périmètre est celui de la porte, et il se dit. */}
@@ -76,7 +77,7 @@ function Bloc({
   return (
     <section
       aria-labelledby={`bloc-${indicateur.code}`}
-      className="border-border bg-card space-y-3 rounded-lg border p-4"
+      className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
     >
       <h2 id={`bloc-${indicateur.code}`} className="text-base font-semibold">
         {indicateur.libelle}
@@ -98,7 +99,7 @@ function Bloc({
               )}
             />
           ) : null}
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">
                 {t('legendeTable', { indicateur: indicateur.libelle })}
@@ -131,7 +132,7 @@ function Bloc({
       ) : null}
 
       {axe1 && axe2 ? (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
               {t('legendeCroisee', {

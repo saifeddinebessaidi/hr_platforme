@@ -125,8 +125,8 @@ describe('CA-1 — les périodes, leur score et leur évaluateur', () => {
     router(MEME_GRILLE);
     render(<HistoriquePerformance employeId="emp-1" />);
 
-    expect(await screen.findByText('Du 2026-01-01 au 2026-12-31')).toBeInTheDocument();
-    expect(screen.getByText('3.50 sur 5 (70.0 %)')).toBeInTheDocument();
+    expect(await screen.findByText('Du 01/01/2026 au 31/12/2026')).toBeInTheDocument();
+    expect(screen.getByText('3,50 sur 5 (70,0 %)')).toBeInTheDocument();
     expect(screen.getAllByText('Leïla Ben Salah')).toHaveLength(2);
   });
 });
@@ -138,9 +138,9 @@ describe('CA-2 — l’évolution par critère', () => {
 
     // Les deux dernières périodes sont comparées d'emblée : c'est la
     // question qu'on vient poser.
-    expect(await screen.findByText('+1.50 point(s)')).toBeInTheDocument();
+    expect(await screen.findByText('+1,50 point(s)')).toBeInTheDocument();
     expect(
-      screen.getByText('Évolution du score global : +15.0 point(s) de pourcentage.'),
+      screen.getByText('Évolution du score global : +15,0 point(s) de pourcentage.'),
     ).toBeInTheDocument();
   });
 });
@@ -194,7 +194,7 @@ describe('États et accessibilité', () => {
     router(MEME_GRILLE);
     const { container } = render(<HistoriquePerformance employeId="emp-1" />);
 
-    await screen.findByText('Du 2026-01-01 au 2026-12-31');
+    await screen.findByText('Du 01/01/2026 au 31/12/2026');
     attendreAucuneViolation(container, 'PERF-HIS-001');
   });
 });

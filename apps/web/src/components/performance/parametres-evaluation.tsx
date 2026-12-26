@@ -73,7 +73,7 @@ function Formulaire({
   return (
     <form className="space-y-4" onSubmit={(e) => void enregistrer(e)}>
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold">{t('titre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
         <p className="text-muted-foreground text-sm">{t('explication')}</p>
       </div>
       <label className="flex items-start gap-2 text-sm">

@@ -15,6 +15,7 @@ import { FormField } from '@/components/common/form-field';
 import { useListe, useRessource, type Traduire } from '@/components/common/ressources';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { messagesDeRefus } from './calibration-commun';
@@ -53,7 +54,7 @@ export function SessionsCalibrationEcran({
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-2xl font-semibold tracking-tight">
           {porte === 'GERER' ? t('titre') : t('titreParticipant')}
         </h1>
         <p className="text-muted-foreground text-sm">
@@ -83,7 +84,7 @@ export function SessionsCalibrationEcran({
         ) : liste.items.length === 0 ? (
           <p className="text-sm">{t('liste.aucune')}</p>
         ) : (
-          <ul className="divide-border divide-y rounded-md border">
+          <ul className="border-border-soft bg-card shadow-card divide-border divide-y rounded-xl border">
             {liste.items.map((session) => (
               <li key={session.id} className="flex flex-wrap justify-between gap-2 p-3">
                 <div>
@@ -153,13 +154,13 @@ function CreationSession({ t }: { t: Traduire }): React.JSX.Element {
   return (
     <form
       aria-labelledby="session-creation"
-      className="space-y-3 rounded-md border p-4"
+      className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
       onSubmit={(e) => void creer(e)}
     >
       <h2 id="session-creation" className="text-base font-semibold">
         {t('creation.titre')}
       </h2>
-      <FormField id="session-nom" label={t('creation.nom')}>
+      <FormField required id="session-nom" label={t('creation.nom')}>
         <Input
           id="session-nom"
           value={nom}
@@ -168,10 +169,9 @@ function CreationSession({ t }: { t: Traduire }): React.JSX.Element {
           onChange={(e) => setNom(e.target.value)}
         />
       </FormField>
-      <FormField id="session-campagne" label={t('creation.campagne')}>
-        <select
+      <FormField required id="session-campagne" label={t('creation.campagne')}>
+        <Select
           id="session-campagne"
-          className="border-input w-full rounded-md border p-2 text-sm"
           value={campagneId}
           required
           onChange={(e) => {
@@ -185,7 +185,7 @@ function CreationSession({ t }: { t: Traduire }): React.JSX.Element {
               {campagne.nom}
             </option>
           ))}
-        </select>
+        </Select>
       </FormField>
       {campagneId !== '' ? (
         <fieldset className="space-y-1">

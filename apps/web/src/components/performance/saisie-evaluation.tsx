@@ -14,7 +14,9 @@ import { ObjectifsDeLaPeriode } from '@/components/objectifs/objectifs';
 import { ApercuGrille } from '@/components/performance/apercu-grille';
 import { PanneauEntretien } from '@/components/performance/entretien';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { apiFetch, ApiError } from '@/lib/api';
+import { dateFr, formatNumber } from '@/lib/format';
 
 /** `CA-2` — l'enregistrement automatique part toutes les trente secondes. */
 export const PERIODE_ENREGISTREMENT_MS = 30_000;
@@ -232,16 +234,19 @@ export function SaisieEvaluation({ evaluationId }: { evaluationId: string }): Re
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold">{fiche.employe.nom}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{fiche.employe.nom}</h1>
         <p className="text-muted-foreground text-sm">
           {[fiche.employe.poste, fiche.employe.departement].filter(Boolean).join(' — ')}
         </p>
         <p className="text-muted-foreground text-sm">
-          {t('periode', { debut: fiche.campagne.periodeDebut, fin: fiche.campagne.periodeFin })}
+          {t('periode', {
+            debut: dateFr(fiche.campagne.periodeDebut),
+            fin: dateFr(fiche.campagne.periodeFin),
+          })}
         </p>
         <p className="text-sm">
           {t(`statuts.${fiche.statut.toLowerCase()}`)} —{' '}
-          {t('echeance', { date: fiche.campagne.clotureLe })}
+          {t('echeance', { date: dateFr(fiche.campagne.clotureLe) })}
           {fiche.enRetard ? (
             <span className="text-destructive ml-2 font-semibold">{t('enRetard')}</span>
           ) : null}
@@ -383,14 +388,14 @@ export function SaisieEvaluation({ evaluationId }: { evaluationId: string }): Re
       {recapitulatif ? (
         <section
           aria-labelledby="recapitulatif"
-          className="border-border space-y-3 rounded-md border p-4"
+          className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
         >
           <h2 id="recapitulatif" className="text-lg font-semibold">
             {t('recapitulatifTitre')}
           </h2>
           <p className="text-sm">
             {t('recapitulatifScore', {
-              score: ((score.scoreCentiemes ?? 0) / SCORE_PAR_POINT).toFixed(2),
+              score: formatNumber((score.scoreCentiemes ?? 0) / SCORE_PAR_POINT, 2),
               maximum: fiche.echelle.maximum,
             })}
           </p>
@@ -455,9 +460,9 @@ function ScoreEnDirect({
         {scoreCentiemes === null
           ? t('scoreAbsent')
           : t('scoreSur', {
-              score: (scoreCentiemes / SCORE_PAR_POINT).toFixed(2),
+              score: formatNumber(scoreCentiemes / SCORE_PAR_POINT, 2),
               maximum,
-              pourcentage: ((pourcentageDixiemes ?? 0) / 10).toFixed(1),
+              pourcentage: formatNumber((pourcentageDixiemes ?? 0) / 10, 1),
             })}
       </p>
       {/* `CA-6` de `HRP-083` — un score incomplet se dit, il ne se compare
@@ -504,7 +509,7 @@ function NotesComplementaires({
   return (
     <section
       aria-labelledby="notes-complementaires"
-      className="border-border space-y-3 rounded-md border p-4"
+      className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
     >
       <h2 id="notes-complementaires" className="text-lg font-semibold">
         {t('notesTitre')}
@@ -520,7 +525,7 @@ function NotesComplementaires({
               <p className="text-muted-foreground mt-1 text-xs">
                 {t('notesSignature', {
                   auteur: note.auteur.nom,
-                  date: note.ajouteeLe.slice(0, 10),
+                  date: dateFr(note.ajouteeLe),
                 })}
               </p>
             </li>
@@ -531,12 +536,11 @@ function NotesComplementaires({
       {peutAnnoter ? (
         <div className="space-y-2">
           <p className="text-muted-foreground text-sm">{t('notesIntro')}</p>
-          <label className="text-sm font-semibold" htmlFor="note-complementaire">
+          <label className="block text-sm font-semibold" htmlFor="note-complementaire">
             {t('notesLibelle')}
           </label>
-          <textarea
+          <Textarea
             id="note-complementaire"
-            className="border-input bg-background w-full rounded-md border p-2 text-sm"
             rows={3}
             value={contenu}
             onChange={(evenement) => {
@@ -579,12 +583,11 @@ function Synthese({
 
   return (
     <div className="space-y-1">
-      <label className="text-sm font-semibold" htmlFor={identifiant}>
+      <label className="block text-sm font-semibold" htmlFor={identifiant}>
         {libelle}
       </label>
-      <textarea
+      <Textarea
         id={identifiant}
-        className="border-input bg-background w-full rounded-md border p-2 text-sm"
         rows={3}
         value={valeur}
         readOnly={lectureSeule}

@@ -19,8 +19,10 @@ import * as React from 'react';
 import { FormField } from '@/components/common/form-field';
 import { useActionsAvec, useListe } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
+import { BadgeStatut } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { ApiError, apiFetch } from '@/lib/api';
 
 /**
@@ -213,13 +215,24 @@ export function AssistantCampagnes(): React.JSX.Element {
       ) : (
         <ul className="space-y-2">
           {campagnes.items.map((campagne) => (
-            <li key={campagne.id} className="border-border rounded-md border p-3">
-              <Button variant="link" onClick={() => setOuverte(campagne.id)}>
-                {campagne.nom}
-              </Button>
+            <li
+              key={campagne.id}
+              className="border-border-soft bg-card shadow-card rounded-xl border p-4"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="link"
+                  className="h-auto p-0 text-base"
+                  onClick={() => setOuverte(campagne.id)}
+                >
+                  {campagne.nom}
+                </Button>
+                <BadgeStatut statut={campagne.statut}>
+                  {t(`statuts.${campagne.statut.toLowerCase()}`)}
+                </BadgeStatut>
+              </div>
               <p className="text-muted-foreground text-sm">
                 {t('resumeListe', {
-                  statut: t(`statuts.${campagne.statut.toLowerCase()}`),
                   modele: campagne.modeleNom,
                   evaluations: campagne.evaluations,
                 })}
@@ -626,8 +639,7 @@ function EtapeModele({
       {publiees.length === 0 ? <p className="text-sm">{t('aucuneGrillePubliee')}</p> : null}
 
       <FormField id="campagne-modele" label={t('champs.modele')} required>
-        <select
-          className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+        <Select
           value={saisie.modeleId}
           disabled={fige}
           onChange={(evenement) => changer({ ...saisie, modeleId: evenement.target.value })}
@@ -638,7 +650,7 @@ function EtapeModele({
               {grille.nom}
             </option>
           ))}
-        </select>
+        </Select>
       </FormField>
     </div>
   );
@@ -929,7 +941,7 @@ function EtapePrevisualisation({
 
 function Compteur({ libelle, valeur }: { libelle: string; valeur: number }): React.JSX.Element {
   return (
-    <div className="border-border rounded-md border p-3">
+    <div className="border-border-soft bg-card shadow-card rounded-xl border p-4">
       <dt className="text-muted-foreground text-sm">{libelle}</dt>
       <dd className="text-2xl font-semibold">{valeur}</dd>
     </div>

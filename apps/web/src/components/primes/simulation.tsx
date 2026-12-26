@@ -10,7 +10,7 @@ import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch } from '@/lib/api';
-import { formatCurrency, formatNumber } from '@/lib/format';
+import { formatCurrency, formatNumber, dateFr } from '@/lib/format';
 
 /**
  * Panneau de simulation (`HRP-118`, `CA-1`, `CA-4`, `CA-7`).
@@ -67,7 +67,7 @@ export function PanneauSimulation({
   };
 
   return (
-    <section className="border-border space-y-4 rounded-md border p-4">
+    <section className="border-border-soft bg-card shadow-card space-y-4 rounded-xl border p-4">
       <h2 className="text-lg font-semibold">{t('titre')}</h2>
       <p className="text-muted-foreground text-sm">{t('explication')}</p>
 
@@ -105,8 +105,8 @@ function Resultat({ resultat }: { resultat: SimulationPrime }): React.JSX.Elemen
       <p className="text-muted-foreground text-sm">
         {t('campagne', {
           nom: resultat.campagne.nom,
-          debut: resultat.campagne.periodeDebut,
-          fin: resultat.campagne.periodeFin,
+          debut: dateFr(resultat.campagne.periodeDebut),
+          fin: dateFr(resultat.campagne.periodeFin),
           scores: resultat.campagne.evaluationsFinalisees,
         })}
       </p>
@@ -201,7 +201,7 @@ function Resultat({ resultat }: { resultat: SimulationPrime }): React.JSX.Elemen
 
 function Chiffre({ libelle, valeur }: { libelle: string; valeur: string }): React.JSX.Element {
   return (
-    <div className="border-border rounded-md border p-3">
+    <div className="border-border-soft bg-card shadow-card rounded-xl border p-4">
       <dt className="text-muted-foreground text-sm">{libelle}</dt>
       <dd className="text-xl font-semibold">{valeur}</dd>
     </div>

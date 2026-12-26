@@ -138,7 +138,7 @@ describe('CA-1 — le score en direct', () => {
     // Le calcul est celui du serveur (`calculerScore`, `HRP-083`), pas une
     // seconde implémentation : c'est ce qui empêche l'indicateur et le refus
     // de se contredire (`HRP-076`).
-    expect(await screen.findByText('2.40 sur 5 (48.0 %)')).toBeInTheDocument();
+    expect(await screen.findByText('2,40 sur 5 (48,0 %)')).toBeInTheDocument();
   });
 
   it('dit qu’un score incomplet n’est pas comparable', async () => {
@@ -284,13 +284,13 @@ describe('HRP-084 — le critère sans objet', () => {
 
     // Quatre sur « Qualité » (60 %) : 2,40 sur la grille entière.
     await utilisateur.click((await screen.findAllByRole('radio'))[3] as HTMLElement);
-    expect(screen.getByText('2.40 sur 5 (48.0 %)')).toBeInTheDocument();
+    expect(screen.getByText('2,40 sur 5 (48,0 %)')).toBeInTheDocument();
 
     // « Autonomie » (40 %) écartée : la base tombe à 60 %, et les 60 % de
     // « Qualité » redeviennent 100 % — le score passe à 4,00.
     await utilisateur.click(screen.getByRole('checkbox'));
 
-    expect(screen.getByText('4.00 sur 5 (80.0 %)')).toBeInTheDocument();
+    expect(screen.getByText('4,00 sur 5 (80,0 %)')).toBeInTheDocument();
     expect(screen.getByText(/Base de calcul : 60 %/)).toBeInTheDocument();
   });
 

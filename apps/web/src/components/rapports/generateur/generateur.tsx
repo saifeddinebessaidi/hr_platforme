@@ -41,6 +41,7 @@ import { ApiError, apiFetch, apiTelecharger } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { Champ, Selecteur, anneeCourante } from '../commun';
 import { RenduRapport } from './rendu-rapport';
+import { Input } from '@/components/ui/input';
 
 /**
  * Générateur de rapports configurable (`HRP-132`, `EXI-REP-04`).
@@ -84,7 +85,7 @@ export function ListeRapportsComposes(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{t('titre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
         <Link href="/rapports/composes/nouveau" className="text-sm underline">
           {t('nouveau')}
         </Link>
@@ -110,7 +111,10 @@ export function ListeRapportsComposes(): React.JSX.Element {
             ) : (
               <ul className="space-y-2">
                 {donnees.valeur.rapports.map((rapport) => (
-                  <li key={rapport.id} className="rounded-md border p-3 text-sm">
+                  <li
+                    key={rapport.id}
+                    className="border-border-soft bg-card shadow-card rounded-xl border p-4 text-sm"
+                  >
                     <Link
                       href={`/rapports/composes/${rapport.id}`}
                       className="font-semibold underline"
@@ -134,7 +138,10 @@ export function ListeRapportsComposes(): React.JSX.Element {
               </h2>
               <ul className="space-y-2">
                 {donnees.valeur.executions.map((execution) => (
-                  <li key={execution.id} className="space-y-1 rounded-md border p-3 text-sm">
+                  <li
+                    key={execution.id}
+                    className="border-border-soft bg-card shadow-card space-y-1 rounded-xl border p-4 text-sm"
+                  >
                     <p>
                       {execution.nom ?? t('executions.sansNom')}
                       {' · '}
@@ -326,7 +333,9 @@ export function Compositeur({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold">{initial ? t('titreModifier') : t('titreNouveau')}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        {initial ? t('titreModifier') : t('titreNouveau')}
+      </h1>
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">{t('etapes.domaine')}</legend>
@@ -492,12 +501,11 @@ export function Compositeur({
       {droits.has(PERMISSIONS.RAPPORTS_COMPOSE_GERER) ? (
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
-            <label className="text-sm font-semibold" htmlFor="rapport-nom">
+            <label className="block text-sm font-semibold" htmlFor="rapport-nom">
               {t('nom')}
             </label>
-            <input
+            <Input
               id="rapport-nom"
-              className="border-input bg-background h-9 rounded-md border px-3 text-sm"
               maxLength={NOM_RAPPORT_MAX}
               value={nom}
               onChange={(e) => setNom(e.target.value)}
@@ -748,7 +756,7 @@ export function RapportEnregistre({ id }: { id: string }): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold">{rapport.nom}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{rapport.nom}</h1>
         <p className="text-muted-foreground text-sm">
           {t('auteur', { nom: rapport.createur.nom })}
           {rapport.createurActif ? '' : ` · ${t('auteurParti')}`}
@@ -855,7 +863,7 @@ function Partage({
   };
 
   return (
-    <fieldset className="space-y-2 rounded-md border p-3">
+    <fieldset className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4">
       <legend className="text-sm font-semibold">{t('partage.titre')}</legend>
       <p className="text-muted-foreground text-xs">{t('partage.explication')}</p>
       {eligibles.items.length === 0 && !eligibles.chargement ? (

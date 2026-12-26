@@ -12,7 +12,9 @@ import * as React from 'react';
 import { ApercuGrille } from '@/components/performance/apercu-grille';
 import { PanneauEntretien } from '@/components/performance/entretien';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { apiFetch, ApiError } from '@/lib/api';
+import { dateFr, formatNumber } from '@/lib/format';
 
 /**
  * Mon évaluation — écran `PERF-ME-001` (HRP-090, `RG-EVA-08`, `EXI-PER-07`).
@@ -111,15 +113,15 @@ function Fermee({
   return (
     <section
       aria-labelledby={`campagne-${evaluation.id}`}
-      className="border-border space-y-2 rounded-md border p-4"
+      className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4"
     >
       <h2 id={`campagne-${evaluation.id}`} className="text-lg font-semibold">
         {evaluation.campagne.nom}
       </h2>
       <p className="text-muted-foreground text-sm">
         {t('periode', {
-          debut: evaluation.campagne.periodeDebut,
-          fin: evaluation.campagne.periodeFin,
+          debut: dateFr(evaluation.campagne.periodeDebut),
+          fin: dateFr(evaluation.campagne.periodeFin),
         })}
       </p>
       <p className="text-sm">{t(`fermee.${motifEnCle(evaluation.motif)}`)}</p>
@@ -163,7 +165,7 @@ function Ouverte({
   return (
     <section
       aria-labelledby={`campagne-${evaluation.id}`}
-      className="border-border space-y-6 rounded-md border p-4"
+      className="border-border-soft bg-card shadow-card space-y-6 rounded-xl border p-4"
     >
       <header className="space-y-1">
         <h2 id={`campagne-${evaluation.id}`} className="text-lg font-semibold">
@@ -171,8 +173,8 @@ function Ouverte({
         </h2>
         <p className="text-muted-foreground text-sm">
           {t('periode', {
-            debut: evaluation.campagne.periodeDebut,
-            fin: evaluation.campagne.periodeFin,
+            debut: dateFr(evaluation.campagne.periodeDebut),
+            fin: dateFr(evaluation.campagne.periodeFin),
           })}
         </p>
         {/* `RG-EVA-09` — l'identité de l'évaluateur est **toujours** là. */}
@@ -182,7 +184,7 @@ function Ouverte({
             : t('evaluateurAbsent')}
         </p>
         <p className="text-muted-foreground text-sm">
-          {t('finaliseeLe', { date: evaluation.finaliseeLe.slice(0, 10) })}
+          {t('finaliseeLe', { date: dateFr(evaluation.finaliseeLe) })}
         </p>
       </header>
 
@@ -192,9 +194,9 @@ function Ouverte({
           {score.scoreCentiemes === null
             ? t('scoreAbsent')
             : t('score', {
-                valeur: (score.scoreCentiemes / SCORE_PAR_POINT).toFixed(2),
+                valeur: formatNumber(score.scoreCentiemes / SCORE_PAR_POINT, 2),
                 maximum: evaluation.echelle.maximum,
-                pourcentage: ((score.pourcentageDixiemes ?? 0) / 10).toFixed(1),
+                pourcentage: formatNumber((score.pourcentageDixiemes ?? 0) / 10, 1),
               })}
         </p>
         {score.redistribue ? (
@@ -223,7 +225,7 @@ function Ouverte({
         {evaluation.priseDeConnaissance ? (
           <p className="text-sm font-medium">
             {t('priseDeConnaissanceFaite', {
-              date: evaluation.priseDeConnaissance.prisLe.slice(0, 10),
+              date: dateFr(evaluation.priseDeConnaissance.prisLe),
             })}
           </p>
         ) : (
@@ -281,15 +283,18 @@ function Ouverte({
         {evaluation.commentaires.length > 0 ? (
           <ul className="space-y-3">
             {evaluation.commentaires.map((ligne) => (
-              <li key={ligne.id} className="border-border space-y-1 rounded-md border p-3">
+              <li
+                key={ligne.id}
+                className="border-border-soft bg-card shadow-card space-y-1 rounded-xl border p-4"
+              >
                 <p className="text-sm whitespace-pre-wrap">{ligne.contenu}</p>
                 <p className="text-muted-foreground text-xs">
                   {/* `CA-7` — un commentaire écrit sur une version
                       précédente le dit, plutôt que de paraître porter sur
                       celle qu'on a sous les yeux. */}
                   {ligne.cycle === evaluation.finaliseeLe
-                    ? t('commentaireDate', { date: ligne.ajouteLe.slice(0, 10) })
-                    : t('commentaireVersionPrecedente', { date: ligne.ajouteLe.slice(0, 10) })}
+                    ? t('commentaireDate', { date: dateFr(ligne.ajouteLe) })
+                    : t('commentaireVersionPrecedente', { date: dateFr(ligne.ajouteLe) })}
                 </p>
               </li>
             ))}
@@ -298,8 +303,7 @@ function Ouverte({
 
         <label className="block space-y-1">
           <span className="text-sm font-medium">{t('commentaireLibelle')}</span>
-          <textarea
-            className="border-input w-full rounded-md border p-2 text-sm"
+          <Textarea
             rows={4}
             maxLength={COMMENTAIRE_EVALUE_MAX}
             value={commentaire}

@@ -70,13 +70,11 @@ export function VueEnsemble(): React.JSX.Element | null {
   return <VueEnsembleChargee porte={porte} equipe={porte === '/rapports/equipe'} />;
 }
 
-/** Du 1ᵉʳ janvier à aujourd'hui : l'effectif se lit ainsi au jour près. */
-function anneeADate(): { debut: string; fin: string } {
-  const maintenant = new Date();
-  const annee = String(maintenant.getFullYear());
-  const mois = String(maintenant.getMonth() + 1).padStart(2, '0');
-  const jour = String(maintenant.getDate()).padStart(2, '0');
-  return { debut: `${annee}-01-01`, fin: `${annee}-${mois}-${jour}` };
+/** Du premier jour du mois — ou de l'année — à aujourd'hui. */
+function jusquAujourdhui(depuis: 'mois' | 'annee'): string {
+  const fin = jourDuJour();
+  const debut = depuis === 'mois' ? `${fin.slice(0, 7)}-01` : `${fin.slice(0, 4)}-01-01`;
+  return new URLSearchParams({ debut, fin }).toString();
 }
 
 function VueEnsembleChargee({
@@ -88,8 +86,7 @@ function VueEnsembleChargee({
 }): React.JSX.Element {
   const t = useTranslations('tableauDeBord.vueEnsemble');
   const tErreurs = useTranslations('erreurs');
-  const periode = React.useMemo(() => anneeADate(), []);
-  const requete = new URLSearchParams(periode).toString();
+  const requete = React.useMemo(() => jusquAujourdhui('mois'), []);
   const bord = useRessource<TableauDeBord>(`${porte}/tableau-de-bord?${requete}`, 0);
 
   if (bord.erreur) {
@@ -122,17 +119,19 @@ function VueEnsembleChargee({
     );
   }
 
-  return <Contenu bord={bord.valeur} equipe={equipe} requete={requete} />;
+  return <Contenu bord={bord.valeur} porte={porte} equipe={equipe} requete={requete} />;
 }
 
 type Index = Partial<Record<CodeIndicateur, ResultatIndicateur>>;
 
 function Contenu({
   bord,
+  porte,
   equipe,
   requete,
 }: {
   bord: TableauDeBord;
+  porte: string;
   equipe: boolean;
   requete: string;
 }): React.JSX.Element {
@@ -146,9 +145,9 @@ function Contenu({
   const kpis: { code: CodeIndicateur; icone: LucideIcon; ton: Ton; legende: string }[] = [
     { code: 'effectif', icone: Users, ton: 'chart-1', legende: t('aCeJour') },
     { code: 'absents_aujourdhui', icone: Plane, ton: 'chart-2', legende: t('aujourdhui') },
-    { code: 'entrees', icone: UserPlus, ton: 'chart-3', legende: t('depuisJanvier') },
-    { code: 'sorties', icone: UserMinus, ton: 'chart-5', legende: t('depuisJanvier') },
-    { code: 'turnover', icone: Repeat, ton: 'chart-4', legende: t('depuisJanvier') },
+    { code: 'entrees', icone: UserPlus, ton: 'chart-3', legende: t('ceMois') },
+    { code: 'sorties', icone: UserMinus, ton: 'chart-5', legende: t('ceMois') },
+    { code: 'turnover', icone: Repeat, ton: 'chart-4', legende: t('ceMois') },
   ];
   const kpisPresents = kpis.filter((k) => index[k.code]);
 
@@ -165,8 +164,6 @@ function Contenu({
     index.effectif && index.absents_aujourdhui
       ? { effectif: index.effectif, absents: index.absents_aujourdhui }
       : null;
-  const completion = index.completion_evaluations;
-  const distribution = index.distribution_scores;
 
   return (
     <div className="space-y-6">
@@ -229,20 +226,39 @@ function Contenu({
 
         <AbsencesDeLaSemaine />
 
-        {completion || distribution ? (
-          <Panneau
-            titre={t('performance')}
-            sousTitre={t('depuisJanvier')}
-            href={lien(completion ? 'completion_evaluations' : 'distribution_scores')}
-          >
-            <div className="space-y-5">
-              {completion ? <JaugeCompletion indicateur={completion} /> : null}
-              {distribution ? <Colonnes indicateur={distribution} /> : null}
-            </div>
-          </Panneau>
+        {index.completion_evaluations || index.distribution_scores ? (
+          <Performance porte={porte} />
         ) : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * Les évaluations se lisent sur l'année : une campagne porte sur un trimestre
+ * ou un exercice, et le mois en cours n'en montrerait presque jamais.
+ */
+function Performance({ porte }: { porte: string }): React.JSX.Element | null {
+  const t = useTranslations('tableauDeBord.vueEnsemble');
+  const requete = React.useMemo(() => jusquAujourdhui('annee'), []);
+  const bord = useRessource<TableauDeBord>(`${porte}/tableau-de-bord?${requete}`, 0);
+  const lire = (code: CodeIndicateur): ResultatIndicateur | undefined =>
+    bord.valeur?.sections.flatMap((s) => s.indicateurs).find((i) => i.code === code);
+  const completion = lire('completion_evaluations');
+  const distribution = lire('distribution_scores');
+
+  if (!completion && !distribution) return null;
+  return (
+    <Panneau
+      titre={t('performance')}
+      sousTitre={t('depuisJanvier')}
+      href={`/rapports/${completion ? 'completion_evaluations' : 'distribution_scores'}?${requete}&depuis=accueil`}
+    >
+      <div className="space-y-5">
+        {completion ? <JaugeCompletion indicateur={completion} /> : null}
+        {distribution ? <Colonnes indicateur={distribution} /> : null}
+      </div>
+    </Panneau>
   );
 }
 
@@ -493,16 +509,19 @@ function AnneauPresence({
             strokeWidth="12"
             className="stroke-chart-1"
           />
-          <circle
-            cx="60"
-            cy="60"
-            r={rayon}
-            fill="none"
-            strokeWidth="12"
-            strokeLinecap="round"
-            className="stroke-chart-2 transition-[stroke-dasharray] duration-500"
-            strokeDasharray={`${String(part * circonference)} ${String(circonference)}`}
-          />
+          {/* À zéro, le bout arrondi dessinerait un point : rien n'est tracé. */}
+          {conge > 0 ? (
+            <circle
+              cx="60"
+              cy="60"
+              r={rayon}
+              fill="none"
+              strokeWidth="12"
+              strokeLinecap="round"
+              className="stroke-chart-2 transition-[stroke-dasharray] duration-500"
+              strokeDasharray={`${String(part * circonference)} ${String(circonference)}`}
+            />
+          ) : null}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <span className="text-3xl font-semibold tabular-nums">{NOMBRE.format(conge)}</span>

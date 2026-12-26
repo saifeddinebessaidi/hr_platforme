@@ -3,6 +3,9 @@
 import type { ResultatIndicateur, UniteIndicateur } from '@hrp/shared';
 import { useTranslations } from 'next-intl';
 import type * as React from 'react';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { dateFr, formatNumber } from '@/lib/format';
 
 /**
  * Ce que le tableau de bord (`REP-DSH-001`) et le détail (`REP-DET-001`)
@@ -35,11 +38,11 @@ export function formater(
 
   switch (unite) {
     case 'CENTIEMES_POURCENT':
-      return t('pourcent', { valeur: (valeur / 100).toFixed(2) });
+      return t('pourcent', { valeur: formatNumber(valeur / 100) });
     case 'CENTIEMES_JOUR':
-      return t('jours', { valeur: (valeur / 100).toFixed(2) });
+      return t('jours', { valeur: formatNumber(valeur / 100) });
     case 'CENTIEMES_DEMI_JOURNEE':
-      return t('demiJournees', { valeur: (valeur / 100).toFixed(2) });
+      return t('demiJournees', { valeur: formatNumber(valeur / 100) });
     case 'PERSONNES':
     case 'ABSENCES':
     case 'DOCUMENTS':
@@ -119,8 +122,11 @@ export function Definition({
       <p className="pt-1">{t('formule', { formule: indicateur.formule })}</p>
       <p className="pt-1">
         {indicateur.reference.type === 'PERIODE'
-          ? t('surPeriode', { debut: indicateur.reference.debut, fin: indicateur.reference.fin })
-          : t('aCeJour', { date: indicateur.reference.date })}
+          ? t('surPeriode', {
+              debut: dateFr(indicateur.reference.debut),
+              fin: dateFr(indicateur.reference.fin),
+            })
+          : t('aCeJour', { date: dateFr(indicateur.reference.date) })}
       </p>
     </details>
   );
@@ -141,13 +147,13 @@ export function Champ({
 }): React.JSX.Element {
   return (
     <div className="space-y-1">
-      <label className="text-sm font-semibold" htmlFor={id}>
+      <label className="block text-sm font-semibold" htmlFor={id}>
         {label}
       </label>
-      <input
+      <Input
         id={id}
         type={type}
-        className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+        className="w-40"
         value={valeur}
         onChange={(evenement) => changer(evenement.target.value)}
       />
@@ -172,12 +178,12 @@ export function Selecteur({
 }): React.JSX.Element {
   return (
     <div className="space-y-1">
-      <label className="text-sm font-semibold" htmlFor={id}>
+      <label className="block text-sm font-semibold" htmlFor={id}>
         {label}
       </label>
-      <select
+      <Select
         id={id}
-        className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+        className="w-auto"
         value={valeur}
         onChange={(evenement) => changer(evenement.target.value)}
       >
@@ -187,7 +193,7 @@ export function Selecteur({
             {option.nom}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }

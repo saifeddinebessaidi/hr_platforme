@@ -143,7 +143,7 @@ describe('CA-1 — ce que les RH lisent', () => {
     router(DETAIL);
     render(<DetailEvaluationRh evaluationId="e-1" />);
 
-    expect(await screen.findByText('4.00 sur 5 (80.0 %)')).toBeInTheDocument();
+    expect(await screen.findByText('4,00 sur 5 (80,0 %)')).toBeInTheDocument();
     // La grille est rendue par le composant de la saisie : relire dans une
     // autre disposition ferait chercher un commentaire sous un autre critère.
     expect(screen.getByDisplayValue('Livrables soignés.')).toBeInTheDocument();
@@ -271,7 +271,7 @@ describe('CA-7 — les périodes précédentes', () => {
 
     // L'échelle voyage avec le chiffre : « 3 » sur 5 et « 3 » sur 10 ne
     // disent pas la même chose (`HRP-084`, même règle sur la base).
-    expect(await screen.findByText('Entretiens 2026 : 3.00 sur 5 (60.0 %)')).toBeInTheDocument();
+    expect(await screen.findByText('Entretiens 2026 : 3,00 sur 5 (60,0 %)')).toBeInTheDocument();
   });
 });
 

@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { useRessource } from '@/components/common/ressources';
+import { Select } from '@/components/ui/select';
+import { BadgeStatut } from '@/components/ui/badge';
+import { dateFr, formatNumber } from '@/lib/format';
 
 /**
  * Écran `PERF-TEAM-001` — les évaluations à réaliser (HRP-081, `EXI-PER-03`).
@@ -49,12 +52,11 @@ export function MesEvaluations(): React.JSX.Element {
     <div className="space-y-6">
       {valeur.campagnes.length > 1 ? (
         <div className="space-y-1">
-          <label className="text-sm font-semibold" htmlFor="campagne">
+          <label className="block text-sm font-semibold" htmlFor="campagne">
             {t('campagne')}
           </label>
-          <select
+          <Select
             id="campagne"
-            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm sm:w-80"
             value={valeur.campagne.id}
             onChange={(evenement) => setCampagneId(evenement.target.value)}
           >
@@ -63,7 +65,7 @@ export function MesEvaluations(): React.JSX.Element {
                 {campagne.nom}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       ) : null}
 
@@ -126,16 +128,24 @@ function Avancement({
   );
 }
 
+/** Une copie rendue se relit, elle ne s'évalue plus. */
+const A_REMPLIR: ReadonlySet<string> = new Set(['A_FAIRE', 'BROUILLON']);
+
 function Ligne({ ligne }: { ligne: EvaluationLigne }): React.JSX.Element {
   const t = useTranslations('evaluationsEquipe');
 
   return (
-    <li className="border-border flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+    <li className="border-border-soft bg-card shadow-card flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
       <div className="space-y-0.5">
-        <p className="font-medium">{ligne.nom}</p>
+        <p className="flex flex-wrap items-center gap-2 font-medium">
+          {ligne.nom}
+          <BadgeStatut statut={ligne.statut}>
+            {t(`statuts.${ligne.statut.toLowerCase()}`)}
+          </BadgeStatut>
+        </p>
         {ligne.poste ? <p className="text-muted-foreground text-sm">{ligne.poste}</p> : null}
         <p className="text-muted-foreground text-sm">
-          {t(`statuts.${ligne.statut.toLowerCase()}`)} — {t('echeance', { date: ligne.echeanceLe })}
+          {t('echeance', { date: dateFr(ligne.echeanceLe) })}
           {/* `CA-3` — un **mot**, pas une couleur. */}
           {ligne.enRetard ? (
             <span className="text-destructive ml-2 font-semibold">{t('enRetard')}</span>
@@ -143,10 +153,10 @@ function Ligne({ ligne }: { ligne: EvaluationLigne }): React.JSX.Element {
         </p>
         {ligne.soumiseLe ? (
           <p className="text-muted-foreground text-sm">
-            {t('soumiseLe', { date: ligne.soumiseLe.slice(0, 10) })}
+            {t('soumiseLe', { date: dateFr(ligne.soumiseLe) })}
             {ligne.scoreCentiemes === null
               ? null
-              : ` — ${t('score', { score: (ligne.scoreCentiemes / 100).toFixed(2) })}`}
+              : ` — ${t('score', { score: formatNumber(ligne.scoreCentiemes / 100, 2) })}`}
           </p>
         ) : null}
       </div>
@@ -161,7 +171,7 @@ function Ligne({ ligne }: { ligne: EvaluationLigne }): React.JSX.Element {
         className="border-border rounded-md border px-3 py-2 text-sm font-medium"
         aria-label={t('ouvrirPour', { nom: ligne.nom })}
       >
-        {t('ouvrir')}
+        {t(A_REMPLIR.has(ligne.statut) ? 'ouvrir' : 'consulter')}
       </Link>
     </li>
   );

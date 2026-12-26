@@ -74,12 +74,12 @@ export function ExportPaieEcran(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold">{t('titre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
         <p className="text-muted-foreground text-sm">{t('explication')}</p>
       </div>
 
       <form
-        className="space-y-3 rounded-md border p-4"
+        className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
         onSubmit={(e) => {
           e.preventDefault();
           void previsualiser();
@@ -120,7 +120,10 @@ export function ExportPaieEcran(): React.JSX.Element {
       ) : null}
 
       {apercu ? (
-        <section aria-labelledby="paie-apercu" className="space-y-3 rounded-md border p-4">
+        <section
+          aria-labelledby="paie-apercu"
+          className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
+        >
           <h2 id="paie-apercu" className="text-base font-semibold">
             {t('apercu.titre')}
           </h2>

@@ -24,8 +24,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Select } from '@/components/ui/select';
 import { ApiError, apiFetch, apiTelecharger } from '@/lib/api';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/format';
+
+/** L'année en cours et les cinq précédentes : une prime ne s'exporte pas d'avance. */
+const EXERCICES = Array.from({ length: 6 }, (_, recul) => String(new Date().getFullYear() - recul));
 
 type Traduire = (cle: string, params?: Record<string, string | number>) => string;
 
@@ -344,7 +348,10 @@ export function ExportPrimes(): React.JSX.Element | null {
   };
 
   return (
-    <section aria-labelledby="export-primes" className="space-y-2 rounded-md border p-4">
+    <section
+      aria-labelledby="export-primes"
+      className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4"
+    >
       <h2 id="export-primes" className="text-lg font-semibold">
         {t('export.titre')}
       </h2>
@@ -354,20 +361,27 @@ export function ExportPrimes(): React.JSX.Element | null {
           <label htmlFor="export-exercice" className="text-sm font-medium">
             {t('export.exercice')}
           </label>
-          <Input
+          <Select
             id="export-exercice"
-            inputMode="numeric"
+            className="w-auto"
             value={exercice}
             onChange={(evenement) => setExercice(evenement.target.value)}
-          />
+          >
+            <option value="">{t('export.tousExercices')}</option>
+            {EXERCICES.map((annee) => (
+              <option key={annee} value={annee}>
+                {annee}
+              </option>
+            ))}
+          </Select>
         </div>
         <div className="space-y-1">
           <label htmlFor="export-statut" className="text-sm font-medium">
             {t('export.statut')}
           </label>
-          <select
+          <Select
             id="export-statut"
-            className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+            className="w-auto"
             value={statut}
             onChange={(evenement) => setStatut(evenement.target.value as StatutExportable | '')}
           >
@@ -377,7 +391,7 @@ export function ExportPrimes(): React.JSX.Element | null {
                 {t(`statuts.${candidat.toLowerCase()}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <Button type="button" onClick={() => void exporter()}>
           {t('export.bouton')}
@@ -436,7 +450,10 @@ export function VisibilitePrimesReglage(): React.JSX.Element | null {
   };
 
   return (
-    <section aria-labelledby="visibilite-primes" className="space-y-2 rounded-md border p-4">
+    <section
+      aria-labelledby="visibilite-primes"
+      className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4"
+    >
       <h2 id="visibilite-primes" className="text-lg font-semibold">
         {t('visibilite.titre')}
       </h2>

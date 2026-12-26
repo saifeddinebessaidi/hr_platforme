@@ -14,10 +14,13 @@ import * as React from 'react';
 import { FormField } from '@/components/common/form-field';
 import { useListe } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
+import { SelecteurAjout } from '@/components/common/selecteur-ajout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { ApiError, apiFetch } from '@/lib/api';
 import { ApercuGrille } from './apercu-grille';
+import { formatNumber } from '@/lib/format';
 
 /**
  * Grilles d'évaluation — écran `PERF-TPL-001` (HRP-077, `EXI-PER-01`).
@@ -227,13 +230,13 @@ function Grille({
 
       {/* `CA-1` — le total et l'écart, en direct. */}
       <p role="status" className="text-sm font-medium">
-        {t('total', { total: (etat.total / 100).toFixed(2) })}
+        {t('total', { total: formatNumber(etat.total / 100) })}
         {' — '}
         {etat.complet
           ? t('totalComplet')
           : etat.ecart < 0
-            ? t('ecartManque', { ecart: (-etat.ecart / 100).toFixed(2) })
-            : t('ecartDepasse', { ecart: (etat.ecart / 100).toFixed(2) })}
+            ? t('ecartManque', { ecart: formatNumber(-etat.ecart / 100) })
+            : t('ecartDepasse', { ecart: formatNumber(etat.ecart / 100) })}
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -310,7 +313,10 @@ function Grille({
       </div>
 
       {apercu ? (
-        <section aria-labelledby="apercu-titre" className="border-border rounded-md border p-4">
+        <section
+          aria-labelledby="apercu-titre"
+          className="border-border-soft bg-card shadow-card rounded-xl border p-4"
+        >
           <h3 id="apercu-titre" className="mb-3 text-sm font-semibold">
             {t('apercuTitre')}
           </h3>
@@ -337,7 +343,7 @@ function Echelle({
   const t = useTranslations('evaluations');
 
   return (
-    <fieldset className="border-border space-y-3 rounded-md border p-3">
+    <fieldset className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4">
       <legend className="px-1 text-sm font-semibold">{t('paliers')}</legend>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -364,8 +370,7 @@ function Echelle({
         </FormField>
 
         <FormField id="echelle-pas" label={t('champs.pas')} required>
-          <select
-            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+          <Select
             value={echelle.pas}
             disabled={lectureSeule}
             onChange={(evenement) =>
@@ -374,7 +379,7 @@ function Echelle({
           >
             <option value="ENTIER">{t('pas.entier')}</option>
             <option value="DEMI_POINT">{t('pas.demi_point')}</option>
-          </select>
+          </Select>
         </FormField>
       </div>
 
@@ -408,6 +413,24 @@ function Echelle({
 // Les critères — CA-5
 // ---------------------------------------------------------------------------
 
+/** Critères courants d'une évaluation ; « Ajouter » en accepte un autre. */
+const CRITERES_PROPOSES: readonly string[] = [
+  'Qualité du travail',
+  'Productivité',
+  'Atteinte des objectifs',
+  'Compétences techniques',
+  'Autonomie',
+  'Travail en équipe',
+  'Communication',
+  'Initiative',
+  'Résolution de problèmes',
+  'Organisation',
+  'Relation client',
+  'Assiduité et ponctualité',
+  'Leadership',
+  'Adaptabilité',
+];
+
 function Criteres({
   criteres,
   lectureSeule,
@@ -433,17 +456,26 @@ function Criteres({
 
       <ul className="space-y-3">
         {criteres.map((critere, index) => (
-          <li key={index} className="border-border space-y-3 rounded-md border p-3">
+          <li
+            key={index}
+            className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
+          >
             <div className="grid gap-3 md:grid-cols-2">
               <FormField
                 id={`critere-${String(index)}-libelle`}
                 label={t('champs.libelle')}
                 required
               >
-                <Input
+                <SelecteurAjout
                   value={critere.libelle}
-                  readOnly={lectureSeule}
-                  onChange={(evenement) => modifier(index, { libelle: evenement.target.value })}
+                  disabled={lectureSeule}
+                  options={CRITERES_PROPOSES.filter(
+                    (nom) =>
+                      nom === critere.libelle || !criteres.some((autre) => autre.libelle === nom),
+                  ).map((nom) => ({ value: nom, label: nom }))}
+                  dejaPris={criteres.filter((_, rang) => rang !== index).map((c) => c.libelle)}
+                  onChange={(libelle) => modifier(index, { libelle })}
+                  onAjouter={(libelle) => modifier(index, { libelle })}
                 />
               </FormField>
 
@@ -578,7 +610,7 @@ function traduire(
   // ignore ceux que la phrase ne cite pas, et un aiguillage par règle aurait
   // fait oublier le quatrième le jour où il s'ajoute (`HRP-080`).
   return t(`erreurs.${detail.rule}`, {
-    total: total.toFixed(2),
+    total: formatNumber(total),
     campagnes: params?.campagnes ?? '',
     nombre: Number(params?.nombre ?? 0),
   });

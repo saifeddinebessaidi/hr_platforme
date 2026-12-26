@@ -11,6 +11,8 @@ import {
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { useRessource } from '@/components/common/ressources';
+import { Select } from '@/components/ui/select';
+import { dateFr, formatNumber } from '@/lib/format';
 
 /**
  * Écran `PERF-HIS-001` — historique de performance (HRP-094, `EXI-PER-09`).
@@ -101,7 +103,10 @@ function Parcours({ historique }: { historique: HistoriquePerformance }): React.
           {periodes.map((periode) => (
             <tr key={periode.evaluationId} className="border-border border-b last:border-0">
               <th scope="row" className="py-2 text-left font-medium">
-                {t('periode', { debut: periode.periodeDebut, fin: periode.periodeFin })}
+                {t('periode', {
+                  debut: dateFr(periode.periodeDebut),
+                  fin: dateFr(periode.periodeFin),
+                })}
               </th>
               <td>
                 {periode.campagne}
@@ -184,12 +189,12 @@ function Selecteur({
 }): React.JSX.Element {
   return (
     <div className="space-y-1">
-      <label className="text-sm font-semibold" htmlFor={id}>
+      <label className="block text-sm font-semibold" htmlFor={id}>
         {label}
       </label>
-      <select
+      <Select
         id={id}
-        className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+        className="w-auto"
         value={valeur}
         onChange={(evenement) => changer(evenement.target.value)}
       >
@@ -198,7 +203,7 @@ function Selecteur({
             {periode.campagne}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }
@@ -214,7 +219,7 @@ function Comparaison({ comparaison }: { comparaison: ComparaisonPeriodes }): Rea
         <p
           key={avertissement}
           role="status"
-          className="border-border rounded-md border p-3 text-sm"
+          className="border-border-soft bg-card shadow-card rounded-xl border p-4 text-sm"
         >
           {t(`avertissements.${CLE_AVERTISSEMENT[avertissement]}`)}
         </p>
@@ -357,24 +362,24 @@ const CLE_AVERTISSEMENT: Readonly<Record<AvertissementComparaison, string>> = {
 
 /** Centièmes de point → points, deux décimales. */
 function score(centiemes: number): string {
-  return (centiemes / 100).toFixed(2);
+  return formatNumber(centiemes / 100, 2);
 }
 
 function note(centiemes: number | null): string {
-  return centiemes === null ? '—' : (centiemes / 100).toFixed(2);
+  return centiemes === null ? '—' : formatNumber(centiemes / 100, 2);
 }
 
 function noteSignee(centiemes: number): string {
-  const valeur = (centiemes / 100).toFixed(2);
+  const valeur = formatNumber(centiemes / 100, 2);
   return centiemes > 0 ? `+${valeur}` : valeur;
 }
 
 /** Dixièmes de pour cent → pour cent, une décimale. */
 function pourcentage(dixiemes: number): string {
-  return (dixiemes / 10).toFixed(1);
+  return formatNumber(dixiemes / 10, 1);
 }
 
 function pourcentageSigne(dixiemes: number): string {
-  const valeur = (dixiemes / 10).toFixed(1);
+  const valeur = formatNumber(dixiemes / 10, 1);
   return dixiemes > 0 ? `+${valeur}` : valeur;
 }

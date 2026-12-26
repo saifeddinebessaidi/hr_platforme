@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { useListe, useRessource } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
+import { dateFr } from '@/lib/format';
 import { Champ, Definition, Selecteur, Serie, anneeCourante, formater } from './commun';
 import { SyntheseRapports } from './synthese';
 
@@ -97,7 +98,7 @@ export function TableauDeBordRapports(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{t('titre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
         {/* `HRP-129` — le prolongement du tableau de bord, sans entrée de menu. */}
         <div className="flex flex-wrap gap-4">
           {/* `HRP-132` — le générateur, ouvert aux deux portes. */}
@@ -182,8 +183,8 @@ function Sections({ bord }: { bord: TableauDeBord }): React.JSX.Element {
     <div className="space-y-8">
       <p className="text-muted-foreground text-sm">
         {t('entete', {
-          debut: bord.periode.debut,
-          fin: bord.periode.fin,
+          debut: dateFr(bord.periode.debut),
+          fin: dateFr(bord.periode.fin),
           population: bord.population,
         })}
         {/* Le périmètre appliqué se dit : un tableau resserré sans un mot se
@@ -229,7 +230,7 @@ function Carte({ indicateur }: { indicateur: ResultatIndicateur }): React.JSX.El
       id={`indicateur-${indicateur.code}`}
       // `HRP-131`, `CA-2` — la cible des références d'une synthèse.
       tabIndex={-1}
-      className="border-border bg-card scroll-mt-4 rounded-lg border p-4"
+      className="border-border-soft bg-card shadow-card scroll-mt-4 rounded-xl border p-4"
     >
       <h3 className="text-sm font-semibold">
         <Link

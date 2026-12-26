@@ -3,6 +3,8 @@
 import { valeursDeLEchelle, type EchelleLue } from '@hrp/shared';
 import { useTranslations } from 'next-intl';
 import type * as React from 'react';
+import { Textarea } from '@/components/ui/textarea';
+import { formatNumber } from '@/lib/format';
 
 /** Un critère tel que la grille l'affiche — et, en saisie, le reçoit. */
 export interface CritereGrille {
@@ -83,11 +85,14 @@ export function ApercuGrille({
         const manquant = critere.id !== undefined && manquants.includes(critere.id);
 
         return (
-          <fieldset key={cle} className="border-border space-y-2 rounded-md border p-3">
+          <fieldset
+            key={cle}
+            className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4"
+          >
             <legend className="px-1 text-sm font-semibold">
               {t('critereEtPoids', {
                 libelle: critere.libelle,
-                poids: (critere.ponderation / 100).toFixed(2),
+                poids: formatNumber(critere.ponderation / 100),
               })}
             </legend>
 
@@ -161,12 +166,11 @@ export function ApercuGrille({
                     qu'on relit à l'entretien, et « n/a » n'explique rien. */}
                 {critere.nonApplicable === true ? (
                   <>
-                    <label className="text-sm font-medium" htmlFor={`justification-${cle}`}>
+                    <label className="block text-sm font-medium" htmlFor={`justification-${cle}`}>
                       {t('justification')}
                     </label>
-                    <textarea
+                    <Textarea
                       id={`justification-${cle}`}
-                      className="border-input bg-background w-full rounded-md border p-2 text-sm"
                       rows={2}
                       value={critere.justification ?? ''}
                       readOnly={lectureSeule}
@@ -183,12 +187,11 @@ export function ApercuGrille({
 
             {avecCommentaire && critere.id !== undefined && critere.nonApplicable !== true ? (
               <div className="space-y-1">
-                <label className="text-sm font-medium" htmlFor={`commentaire-${cle}`}>
+                <label className="block text-sm font-medium" htmlFor={`commentaire-${cle}`}>
                   {t('commentaireCritere')}
                 </label>
-                <textarea
+                <Textarea
                   id={`commentaire-${cle}`}
-                  className="border-input bg-background w-full rounded-md border p-2 text-sm"
                   rows={2}
                   value={critere.commentaire ?? ''}
                   readOnly={lectureSeule}

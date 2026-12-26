@@ -11,6 +11,7 @@ import * as React from 'react';
 import { FormField } from '@/components/common/form-field';
 import { useListe, type Traduire } from '@/components/common/ressources';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { messagesDeRefus, scoreLisible } from './calibration-commun';
@@ -31,7 +32,7 @@ export function ValidationsEvaluationEcran(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold">{t('titre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
         <p className="text-muted-foreground text-sm">{t('explication')}</p>
         <Link href="/performance/parametres" className="text-sm underline">
           {t('parametres')}
@@ -49,7 +50,7 @@ export function ValidationsEvaluationEcran(): React.JSX.Element {
       ) : liste.items.length === 0 ? (
         <p className="text-sm">{t('aucune')}</p>
       ) : (
-        <ul className="divide-border divide-y rounded-md border">
+        <ul className="border-border-soft bg-card shadow-card divide-border divide-y rounded-xl border">
           {liste.items.map((ligne) => (
             <LigneValidation
               key={ligne.evaluationId}
@@ -149,9 +150,8 @@ function LigneValidation({
             label={t('renvoi.motif')}
             hint={t('renvoi.aide', { min: MOTIF_REOUVERTURE_MIN, saisis: motif.trim().length })}
           >
-            <textarea
+            <Textarea
               id={idMotif}
-              className="border-input w-full rounded-md border p-2 text-sm"
               rows={3}
               maxLength={1000}
               value={motif}

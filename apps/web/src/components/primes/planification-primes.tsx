@@ -24,6 +24,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatCurrency, formatNumber } from '@/lib/format';
 
@@ -72,9 +74,8 @@ export function PlanificationPrimes(): React.JSX.Element {
         <label htmlFor="campagne-prime" className="text-sm font-medium">
           {t('campagne')}
         </label>
-        <select
+        <Select
           id="campagne-prime"
-          className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
           value={campagneId}
           onChange={(evenement) =>
             router.replace(`?campagne=${encodeURIComponent(evenement.target.value)}`)
@@ -85,7 +86,7 @@ export function PlanificationPrimes(): React.JSX.Element {
               {t('optionCampagne', { nom: campagne.nom, exercice: campagne.exercice })}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {/* La clé remonte le tableau : son état naît de la campagne, il ne s'y
@@ -344,8 +345,8 @@ export function TableauPlanification({ campagneId }: { campagneId: string }): Re
                   <TableCell>
                     {etat.justificationRequise || saisie.justification !== '' ? (
                       <>
-                        <textarea
-                          className="border-input bg-background w-full min-w-48 rounded-md border p-2 text-sm"
+                        <Textarea
+                          className="min-w-48"
                           rows={2}
                           aria-label={t('justificationPour', { employe: ligne.employeNom })}
                           aria-required={etat.justificationRequise}

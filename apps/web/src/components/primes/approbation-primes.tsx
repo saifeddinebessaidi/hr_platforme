@@ -310,7 +310,10 @@ function DetailLot({
   };
 
   return (
-    <section aria-labelledby={idTitre} className="space-y-4 rounded-md border p-4">
+    <section
+      aria-labelledby={idTitre}
+      className="border-border-soft bg-card shadow-card space-y-4 rounded-xl border p-4"
+    >
       <h2 id={idTitre} className="text-lg font-semibold">
         {t('detail.titre', { campagne: lot.campagneNom, departement: lot.departementNom })}
       </h2>

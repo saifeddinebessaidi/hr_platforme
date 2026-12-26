@@ -10,7 +10,7 @@ import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch } from '@/lib/api';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, dateFr } from '@/lib/format';
 
 /**
  * Synthèse écrite des indicateurs (`HRP-131`).
@@ -63,7 +63,7 @@ export function SyntheseRapports({
   return (
     <section
       aria-labelledby="synthese-titre"
-      className="border-border space-y-3 rounded-lg border p-4"
+      className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="synthese-titre" className="text-base font-semibold">
@@ -98,8 +98,8 @@ function Contenu({ synthese }: { synthese: SyntheseRapport }): React.JSX.Element
         {t('generee', {
           fournisseur: synthese.fournisseur,
           date: formatDateTime(synthese.genereeLe),
-          debut: synthese.periode.debut,
-          fin: synthese.periode.fin,
+          debut: dateFr(synthese.periode.debut),
+          fin: dateFr(synthese.periode.fin),
         })}
         {synthese.porte === 'EQUIPE' ? ` · ${t('porteEquipe')}` : ''}
         {synthese.perimetre.departement ? ` · ${synthese.perimetre.departement.nom}` : ''}

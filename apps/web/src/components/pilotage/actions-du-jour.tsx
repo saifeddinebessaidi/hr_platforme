@@ -98,7 +98,7 @@ export function ActionsDuJourEcran(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t('titre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
         <p className="text-muted-foreground text-sm">{t('date', { date: formatDate(vue.date) })}</p>
       </header>
 
@@ -131,7 +131,7 @@ function Bilan({ vue }: { vue: ActionsDuJour }): React.JSX.Element {
     return (
       <section
         aria-labelledby="pilotage-bilan"
-        className="border-border bg-card flex items-start gap-3 rounded-lg border p-4"
+        className="border-border-soft bg-card shadow-card flex items-start gap-3 rounded-xl border p-4"
       >
         <CheckCircle2 aria-hidden="true" className="text-primary mt-0.5 size-6 shrink-0" />
         <div className="space-y-1">
@@ -151,7 +151,7 @@ function Bilan({ vue }: { vue: ActionsDuJour }): React.JSX.Element {
   return (
     <section
       aria-labelledby="pilotage-bilan"
-      className="border-border bg-card space-y-2 rounded-lg border p-4"
+      className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4"
     >
       <h2 id="pilotage-bilan" className="text-lg font-semibold">
         {t('aTraiter.titre')}
@@ -226,7 +226,7 @@ function Action({
   const qui = nomDuResponsable(action, t);
 
   return (
-    <li className="border-border bg-card space-y-2 rounded-lg border p-4">
+    <li className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <p className="font-medium">

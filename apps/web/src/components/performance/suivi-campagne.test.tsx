@@ -125,7 +125,7 @@ describe('PERF-OVR-001 — suivi d’une campagne', () => {
     expect(ligne).not.toBeNull();
     // 1 250 centièmes de jour = 12,50 jours. Le chiffre vient du serveur et
     // n'est pas recalculé ici (`HRP-082`, même engagement).
-    expect(ligne?.textContent).toContain('12.50');
+    expect(ligne?.textContent).toContain('12,50');
     // Le retard est dit par un **mot**, pas par une couleur (`HRP-081`).
     expect(ligne?.textContent).toContain('En retard');
   });
@@ -140,7 +140,7 @@ describe('PERF-OVR-001 — suivi d’une campagne', () => {
 
     const ligne = (await screen.findByRole('rowheader', { name: 'Alice Martin' })).closest('tr');
     expect(ligne?.textContent).toContain('—');
-    expect(ligne?.textContent).not.toContain('0.00');
+    expect(ligne?.textContent).not.toContain('0,00');
   });
 
   it('CA-3 : la relance part en un clic et porte le nom du manager', async () => {

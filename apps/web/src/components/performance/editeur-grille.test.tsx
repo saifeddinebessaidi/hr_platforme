@@ -101,7 +101,7 @@ describe('EditeurGrilles — CA-1 : le total en direct', () => {
 
     // 60 % + 30 % = 90 % : il manque 10 %.
     expect(await screen.findByText(/Total des pondérations/)).toHaveTextContent(
-      'Total des pondérations : 90.00 % — il manque 10.00 %',
+      'Total des pondérations : 90 % — il manque 10 %',
     );
   });
 
@@ -115,7 +115,7 @@ describe('EditeurGrilles — CA-1 : le total en direct', () => {
     await utilisateur.type(ponderations[0] as HTMLElement, '70');
 
     expect(screen.getByText(/Total des pondérations/)).toHaveTextContent(
-      '100.00 % — la grille est complète',
+      '100 % — la grille est complète',
     );
   });
 });
@@ -251,6 +251,6 @@ describe('EditeurGrilles — les refus', () => {
 
     // « Le total ne fait pas 100 % » ferait recompter à la main une grille de
     // douze critères.
-    expect(await screen.findByRole('alert')).toHaveTextContent(/90.00 % au lieu de 100 %/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/90 % au lieu de 100 %/);
   });
 });

@@ -92,7 +92,7 @@ export function Carte({
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <section className="bg-card shadow-card border-border-soft space-y-3 rounded-xl border p-5">
+    <section className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-5">
       <h2 className="text-base font-semibold">{titre}</h2>
       {children}
     </section>

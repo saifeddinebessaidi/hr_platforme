@@ -106,8 +106,8 @@ describe('CA-3 — le retard ne tient pas à la couleur', () => {
     router(FILE);
     render(<MesEvaluations />);
 
-    expect(await screen.findByText(/Soumise le 2028-01-20/)).toBeInTheDocument();
-    expect(screen.getByText(/Score : 4\.20/)).toBeInTheDocument();
+    expect(await screen.findByText(/Soumise le 20\/01\/2028/)).toBeInTheDocument();
+    expect(screen.getByText(/Score : 4,20/)).toBeInTheDocument();
   });
 });
 

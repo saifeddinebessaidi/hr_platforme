@@ -4,6 +4,7 @@ import { pourcentDe, type GroupeSuivi, type SuiviCampagne, type SyntheseSuivi } 
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { apiFetch, ApiError } from '@/lib/api';
+import { formatNumber } from '@/lib/format';
 
 /**
  * Écran `PERF-OVR-001` — suivi d'une campagne (HRP-092, `EXI-PER-08`).
@@ -88,7 +89,7 @@ export function SuiviDeCampagne({ campagneId }: { campagneId: string }): React.J
   return (
     <div className="space-y-8">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{vue.campagne.nom}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{vue.campagne.nom}</h1>
         <p className="text-muted-foreground text-sm">
           {t(`statuts.${vue.campagne.statut.toLowerCase()}`)}
         </p>
@@ -197,7 +198,7 @@ function Synthese({ synthese }: { synthese: SyntheseSuivi }): React.JSX.Element 
 
 function Chiffre({ libelle, valeur }: { libelle: string; valeur: string }): React.JSX.Element {
   return (
-    <div className="border-border rounded-md border p-3">
+    <div className="border-border-soft bg-card shadow-card rounded-xl border p-4">
       <dt className="text-muted-foreground text-sm">{libelle}</dt>
       <dd className="text-lg font-semibold">{valeur}</dd>
     </div>
@@ -240,7 +241,7 @@ function Tableau({
       {groupes.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t('aucuneLigne')}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-border border-b text-left">
@@ -350,7 +351,7 @@ function Ligne({
  * tableau (`HRP-083`, « rien de noté n'est pas zéro »).
  */
 function delai(centiemes: number | null, t: (cle: string) => string): string {
-  return centiemes === null ? t('sansDelai') : (centiemes / 100).toFixed(2);
+  return centiemes === null ? t('sansDelai') : formatNumber(centiemes / 100, 2);
 }
 
 /** La règle métier portée par un refus, quand le serveur en nomme une. */

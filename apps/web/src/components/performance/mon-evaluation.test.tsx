@@ -111,7 +111,7 @@ describe('CA-2 — l’évaluation finalisée', () => {
 
     expect(await screen.findByText('Entretiens 2027')).toBeInTheDocument();
     expect(screen.getByText(/Moussa Bâ/)).toBeInTheDocument();
-    expect(screen.getByText('4.00 sur 5 (80.0 %)')).toBeInTheDocument();
+    expect(screen.getByText('4,00 sur 5 (80,0 %)')).toBeInTheDocument();
     expect(screen.getByText('Livrables soignés.')).toBeInTheDocument();
     expect(screen.getByText('Fiable sur toute la période.')).toBeInTheDocument();
   });

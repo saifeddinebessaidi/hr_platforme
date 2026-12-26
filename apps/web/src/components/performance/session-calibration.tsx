@@ -15,6 +15,7 @@ import { FormField } from '@/components/common/form-field';
 import { useRessource, type Traduire } from '@/components/common/ressources';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { racineCalibration, type PorteCalibration } from './calibration';
@@ -68,7 +69,7 @@ export function SessionCalibrationEcran({
         <Link href={racine.ecran} className="text-sm underline">
           {t('detail.retour')}
         </Link>
-        <h1 className="text-xl font-semibold">{session.nom}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{session.nom}</h1>
         <p className="text-muted-foreground text-sm">
           {t('detail.contexte', {
             campagne: session.campagne.nom,
@@ -111,7 +112,7 @@ export function SessionCalibrationEcran({
         <h2 id="copies" className="text-base font-semibold">
           {t('copies.titre')}
         </h2>
-        <ul className="divide-border divide-y rounded-md border">
+        <ul className="border-border-soft bg-card shadow-card divide-border divide-y rounded-xl border">
           {session.copies.map((copie) => (
             <LigneCopie
               key={copie.evaluationId}
@@ -295,9 +296,8 @@ function LigneCopie({
               saisis: justification.trim().length,
             })}
           >
-            <textarea
+            <Textarea
               id={idJustif}
-              className="border-input w-full rounded-md border p-2 text-sm"
               rows={3}
               maxLength={2000}
               value={justification}

@@ -23,9 +23,11 @@ import * as React from 'react';
 import { useListe, useRessource, type Traduire } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { Selecteur } from './commun';
+import { Input } from '@/components/ui/input';
 
 /**
  * Rapports planifiés par courriel (`HRP-129`, `EXI-REP-04`).
@@ -65,7 +67,7 @@ export function PlanificationsRapports(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{t('titre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
         {edition === null ? (
           <Button type="button" onClick={() => setEdition('nouvelle')}>
             {t('creer')}
@@ -112,7 +114,10 @@ export function PlanificationsRapports(): React.JSX.Element {
       ) : (
         <ul className="space-y-3">
           {donnees.valeur.planifications.map((p) => (
-            <li key={p.id} className="space-y-1 rounded-md border p-3 text-sm">
+            <li
+              key={p.id}
+              className="border-border-soft bg-card shadow-card space-y-1 rounded-xl border p-4 text-sm"
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{p.libelle}</span>
                 <span>{rythme(p.periodicite, p.jourExecution, t)}</span>
@@ -212,7 +217,10 @@ function PolitiquePiecesJointes({
   };
 
   return (
-    <section className="space-y-1 rounded-md border p-3 text-sm" aria-labelledby={`${id}-titre`}>
+    <section
+      className="border-border-soft bg-card shadow-card space-y-1 rounded-xl border p-4 text-sm"
+      aria-labelledby={`${id}-titre`}
+    >
       <h2 id={`${id}-titre`} className="font-semibold">
         {t('politique.titre')}
       </h2>
@@ -321,17 +329,20 @@ function FormulairePlanification({
   };
 
   return (
-    <form className="space-y-4 rounded-md border p-4" onSubmit={(e) => void soumettre(e)}>
+    <form
+      className="border-border-soft bg-card shadow-card space-y-4 rounded-xl border p-4"
+      onSubmit={(e) => void soumettre(e)}
+    >
       <h2 className="font-semibold">{initiale ? t('titreModifier') : t('titreCreer')}</h2>
 
       <div className="flex flex-wrap gap-4">
         <div className="space-y-1">
-          <label className="text-sm font-semibold" htmlFor={`${id}-indicateur`}>
+          <label className="block text-sm font-semibold" htmlFor={`${id}-indicateur`}>
             {t('champs.indicateur')}
           </label>
-          <select
+          <Select
             id={`${id}-indicateur`}
-            className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+            className="w-auto"
             value={indicateur}
             onChange={(e) => setIndicateur(e.target.value as CodeIndicateur)}
           >
@@ -340,15 +351,15 @@ function FormulairePlanification({
                 {INDICATEURS[code].libelle}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="space-y-1">
-          <label className="text-sm font-semibold" htmlFor={`${id}-periodicite`}>
+          <label className="block text-sm font-semibold" htmlFor={`${id}-periodicite`}>
             {t('champs.periodicite')}
           </label>
-          <select
+          <Select
             id={`${id}-periodicite`}
-            className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+            className="w-auto"
             value={periodicite}
             onChange={(e) => setPeriodicite(e.target.value as PeriodiciteRapport)}
           >
@@ -357,20 +368,20 @@ function FormulairePlanification({
                 {t(`periodicites.${valeur.toLowerCase()}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="space-y-1">
-          <label className="text-sm font-semibold" htmlFor={`${id}-jour`}>
+          <label className="block text-sm font-semibold" htmlFor={`${id}-jour`}>
             {t('champs.jour')}
           </label>
-          <input
+          <Input
             id={`${id}-jour`}
             type="number"
             min={1}
             max={jourMax}
             required
             aria-describedby={`${id}-jour-aide`}
-            className="border-input bg-background h-9 w-24 rounded-md border px-3 text-sm"
+            className="w-24"
             value={jour}
             onChange={(e) => setJour(e.target.value)}
           />
@@ -437,12 +448,12 @@ function FormulairePlanification({
       </fieldset>
 
       <div className="space-y-1">
-        <label className="text-sm font-semibold" htmlFor={`${id}-format`}>
+        <label className="block text-sm font-semibold" htmlFor={`${id}-format`}>
           {t('champs.format')}
         </label>
-        <select
+        <Select
           id={`${id}-format`}
-          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+          className="w-auto"
           value={format}
           aria-describedby={`${id}-format-aide`}
           onChange={(e) => setFormat(e.target.value as FormatRapportPlanifie)}
@@ -452,7 +463,7 @@ function FormulairePlanification({
               {t(`formats.${valeur.toLowerCase()}`)}
             </option>
           ))}
-        </select>
+        </Select>
         <p id={`${id}-format-aide`} className="text-muted-foreground text-xs">
           {t('aideFormat')}
         </p>

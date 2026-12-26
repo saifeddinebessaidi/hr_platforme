@@ -40,7 +40,7 @@ export function CopieAValiderEcran({ evaluationId }: { evaluationId: string }): 
         <Link href="/performance/validations" className="text-sm underline">
           {t('copie.retour')}
         </Link>
-        <h1 className="text-xl font-semibold">{attendue.evalue.nom}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{attendue.evalue.nom}</h1>
         <p className="text-muted-foreground text-sm">
           {t('copie.contexte', {
             campagne: attendue.campagne.nom,

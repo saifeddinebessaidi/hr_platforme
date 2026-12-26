@@ -135,7 +135,7 @@ describe('REP-DSH-001', () => {
     await screen.findByRole('heading', { name: 'Effectifs' });
 
     // Les deux alertes du jeu de données, et elles seules.
-    expect(screen.getAllByText('État au 2026-12-06')).toHaveLength(2);
+    expect(screen.getAllByText('État au 06/12/2026')).toHaveLength(2);
   });
 
   it('emprunte la porte des RH quand le droit est là — CA-3', async () => {

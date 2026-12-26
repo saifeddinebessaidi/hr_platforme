@@ -18,7 +18,10 @@ import { FormField } from '@/components/common/form-field';
 import { useListe, type Traduire } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { ApiError, RESEAU, apiFetch } from '@/lib/api';
+import { Input } from '@/components/ui/input';
+import { dateFr } from '@/lib/format';
 
 /**
  * Écran `CFG-WFL-001` — circuits de validation (HRP-067, `EXI-CON-01`).
@@ -136,7 +139,7 @@ export function CircuitsValidation(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold">{t('titre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
         <p className="text-muted-foreground text-sm">{t('sousTitre')}</p>
       </header>
 
@@ -179,7 +182,7 @@ export function CircuitsValidation(): React.JSX.Element {
       {/* ----------------------------------------------------------------- */}
       {etapes !== null ? (
         <form
-          className="border-border space-y-4 rounded-md border p-4"
+          className="border-border-soft bg-card shadow-card space-y-4 rounded-xl border p-4"
           onSubmit={(evenement) => {
             evenement.preventDefault();
             void enregistrer();
@@ -189,7 +192,10 @@ export function CircuitsValidation(): React.JSX.Element {
 
           <ol className="space-y-4">
             {etapes.map((etape, index) => (
-              <li key={etape.cle} className="border-border space-y-3 rounded-md border p-3">
+              <li
+                key={etape.cle}
+                className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-medium">
                     {t('etape.titre', { position: index + 1 })}
@@ -211,9 +217,8 @@ export function CircuitsValidation(): React.JSX.Element {
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <FormField id={`type-${etape.cle}`} label={t('etape.valideur')} required>
-                    <select
+                    <Select
                       id={`type-${etape.cle}`}
-                      className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
                       value={etape.typeValideur}
                       onChange={(evenement) =>
                         modifier(etape.cle, {
@@ -227,7 +232,7 @@ export function CircuitsValidation(): React.JSX.Element {
                           {t(`etape.valideurs.${type.toLowerCase()}`)}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </FormField>
 
                   {TYPES_VALIDEUR_AVEC_REFERENCE.includes(etape.typeValideur) ? (
@@ -237,9 +242,9 @@ export function CircuitsValidation(): React.JSX.Element {
                       hint={t('etape.referenceAide')}
                       required
                     >
-                      <input
+                      <Input
                         id={`ref-${etape.cle}`}
-                        className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
+                        className="w-full"
                         value={etape.valideurRef}
                         onChange={(evenement) =>
                           modifier(etape.cle, { valideurRef: evenement.target.value })
@@ -253,12 +258,12 @@ export function CircuitsValidation(): React.JSX.Element {
                     label={t('etape.echeance')}
                     hint={t('etape.echeanceAide')}
                   >
-                    <input
+                    <Input
                       id={`echeance-${etape.cle}`}
                       type="number"
                       min={1}
                       max={90}
-                      className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
+                      className="w-full"
                       value={etape.echeanceJours}
                       onChange={(evenement) =>
                         modifier(etape.cle, { echeanceJours: evenement.target.value })
@@ -273,9 +278,8 @@ export function CircuitsValidation(): React.JSX.Element {
                   <legend className="text-muted-foreground text-xs">{t('etape.condition')}</legend>
 
                   <FormField id={`champ-${etape.cle}`} label={t('etape.champ')}>
-                    <select
+                    <Select
                       id={`champ-${etape.cle}`}
-                      className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
                       value={etape.champ}
                       onChange={(evenement) =>
                         modifier(etape.cle, { champ: evenement.target.value })
@@ -287,13 +291,12 @@ export function CircuitsValidation(): React.JSX.Element {
                           {t(`etape.champs.${champ}`)}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </FormField>
 
                   <FormField id={`operateur-${etape.cle}`} label={t('etape.operateur')}>
-                    <select
+                    <Select
                       id={`operateur-${etape.cle}`}
-                      className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
                       value={etape.operateur}
                       disabled={etape.champ === ''}
                       onChange={(evenement) =>
@@ -307,13 +310,13 @@ export function CircuitsValidation(): React.JSX.Element {
                           {t(`etape.operateurs.${operateur.toLowerCase()}`)}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </FormField>
 
                   <FormField id={`valeur-${etape.cle}`} label={t('etape.valeur')}>
-                    <input
+                    <Input
                       id={`valeur-${etape.cle}`}
-                      className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
+                      className="w-full"
                       value={etape.valeur}
                       disabled={etape.champ === ''}
                       onChange={(evenement) =>
@@ -370,9 +373,9 @@ function Etapes({ workflow }: { workflow: WorkflowFiche }): React.JSX.Element {
   const t = useTranslations('workflows');
 
   return (
-    <div className="border-border space-y-2 rounded-md border p-3">
+    <div className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4">
       <p className="text-sm font-medium">
-        {t('version', { version: workflow.version, le: workflow.creeLe.slice(0, 10) })}
+        {t('version', { version: workflow.version, le: dateFr(workflow.creeLe) })}
       </p>
       <ol className="space-y-1 text-sm">
         {workflow.etapes.map((etape) => (

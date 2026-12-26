@@ -10,7 +10,9 @@ import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { ApercuGrille } from '@/components/performance/apercu-grille';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { apiFetch, ApiError } from '@/lib/api';
+import { dateFr, formatNumber } from '@/lib/format';
 
 /**
  * Détail d'une évaluation, vue RH — écran `PERF-REV-002` (HRP-089).
@@ -102,15 +104,15 @@ export function DetailEvaluationRh({ evaluationId }: { evaluationId: string }): 
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold">{detail.employe.nom}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{detail.employe.nom}</h1>
         <p className="text-muted-foreground text-sm">
           {[detail.employe.poste, detail.employe.departement].filter(Boolean).join(' — ')}
         </p>
         <p className="text-muted-foreground text-sm">
           {t('periode', {
             campagne: detail.campagne.nom,
-            debut: detail.campagne.periodeDebut,
-            fin: detail.campagne.periodeFin,
+            debut: dateFr(detail.campagne.periodeDebut),
+            fin: dateFr(detail.campagne.periodeFin),
           })}
         </p>
         {/* `RG-EVA-09` — l'identité de l'évaluateur est **toujours** là, et
@@ -179,7 +181,10 @@ export function DetailEvaluationRh({ evaluationId }: { evaluationId: string }): 
       </section>
 
       {detail.notes.length > 0 ? (
-        <section aria-labelledby="notes" className="border-border space-y-3 rounded-md border p-4">
+        <section
+          aria-labelledby="notes"
+          className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
+        >
           <h2 id="notes" className="text-lg font-semibold">
             {t('notesTitre')}
           </h2>
@@ -190,7 +195,7 @@ export function DetailEvaluationRh({ evaluationId }: { evaluationId: string }): 
                 <p className="text-muted-foreground text-xs">
                   {t('notesSignature', {
                     auteur: note.auteur.nom,
-                    date: note.ajouteeLe.slice(0, 10),
+                    date: dateFr(note.ajouteeLe),
                   })}
                 </p>
               </li>
@@ -206,7 +211,7 @@ export function DetailEvaluationRh({ evaluationId }: { evaluationId: string }): 
       {detail.entretien ? (
         <section
           aria-labelledby="entretien"
-          className="border-border space-y-2 rounded-md border p-4"
+          className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4"
         >
           <h2 id="entretien" className="text-lg font-semibold">
             {t('entretienTitre')}
@@ -214,7 +219,7 @@ export function DetailEvaluationRh({ evaluationId }: { evaluationId: string }): 
           <p className="text-muted-foreground text-sm">
             {t('entretienSignature', {
               nom: detail.entretien.conduitPar.nom,
-              date: detail.entretien.tenuLe,
+              date: dateFr(detail.entretien.tenuLe),
             })}
           </p>
           <p className="text-sm whitespace-pre-wrap">{detail.entretien.notes}</p>
@@ -225,7 +230,7 @@ export function DetailEvaluationRh({ evaluationId }: { evaluationId: string }): 
                   {t('entretienAction', {
                     libelle: action.libelle,
                     nom: action.responsable.nom,
-                    echeance: action.echeance,
+                    echeance: dateFr(action.echeance),
                   })}
                 </li>
               ))}
@@ -251,9 +256,9 @@ function Score({ detail }: { detail: DetailEvaluation }): React.JSX.Element {
         {score.scoreCentiemes === null
           ? t('scoreAbsent')
           : t('score', {
-              valeur: (score.scoreCentiemes / SCORE_PAR_POINT).toFixed(2),
+              valeur: formatNumber(score.scoreCentiemes / SCORE_PAR_POINT, 2),
               maximum: detail.echelle.maximum,
-              pourcentage: ((score.pourcentageDixiemes ?? 0) / 10).toFixed(1),
+              pourcentage: formatNumber((score.pourcentageDixiemes ?? 0) / 10, 1),
             })}
       </p>
       {score.provisoire ? <p className="text-sm">{t('scoreProvisoire')}</p> : null}
@@ -299,7 +304,10 @@ function Actions({
   }
 
   return (
-    <section aria-labelledby="actions" className="border-border space-y-3 rounded-md border p-4">
+    <section
+      aria-labelledby="actions"
+      className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
+    >
       <h2 id="actions" className="text-lg font-semibold">
         {t('actionsTitre')}
       </h2>
@@ -309,13 +317,12 @@ function Actions({
           <label htmlFor="motif" className="text-sm font-medium">
             {t(`motifLibelle.${pasEnArriere.toLowerCase()}`)}
           </label>
-          <textarea
+          <Textarea
             id="motif"
             rows={3}
             value={motif}
             onChange={(evenement) => onMotif(evenement.target.value)}
             aria-describedby="motif-aide"
-            className="border-input w-full rounded-md border p-2 text-sm"
           />
           <p id="motif-aide" className="text-muted-foreground text-xs">
             {t('motifAide', { minimum: MOTIF_REOUVERTURE_MIN })}
@@ -355,7 +362,7 @@ function Distribution({ detail }: { detail: DetailEvaluation }): React.JSX.Eleme
   return (
     <section
       aria-labelledby="distribution"
-      className="border-border space-y-3 rounded-md border p-4"
+      className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
     >
       <h2 id="distribution" className="text-lg font-semibold">
         {t('distributionTitre')}
@@ -368,9 +375,9 @@ function Distribution({ detail }: { detail: DetailEvaluation }): React.JSX.Eleme
           <p className="text-sm">
             {t('distributionResume', {
               effectif: distribution.effectif,
-              mediane: ((distribution.medianeCentiemes ?? 0) / SCORE_PAR_POINT).toFixed(2),
-              minimum: ((distribution.minCentiemes ?? 0) / SCORE_PAR_POINT).toFixed(2),
-              maximum: ((distribution.maxCentiemes ?? 0) / SCORE_PAR_POINT).toFixed(2),
+              mediane: formatNumber((distribution.medianeCentiemes ?? 0) / SCORE_PAR_POINT, 2),
+              minimum: formatNumber((distribution.minCentiemes ?? 0) / SCORE_PAR_POINT, 2),
+              maximum: formatNumber((distribution.maxCentiemes ?? 0) / SCORE_PAR_POINT, 2),
             })}
           </p>
           <ul className="space-y-1">
@@ -410,7 +417,10 @@ function Historique({ detail }: { detail: DetailEvaluation }): React.JSX.Element
   if (detail.historique.length === 0) return null;
 
   return (
-    <section aria-labelledby="historique" className="border-border space-y-2 rounded-md border p-4">
+    <section
+      aria-labelledby="historique"
+      className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4"
+    >
       <h2 id="historique" className="text-lg font-semibold">
         {t('historiqueTitre')}
       </h2>
@@ -419,9 +429,9 @@ function Historique({ detail }: { detail: DetailEvaluation }): React.JSX.Element
           <li key={ligne.evaluationId} className="text-sm">
             {t('historiqueLigne', {
               campagne: ligne.campagne,
-              valeur: (ligne.scoreCentiemes / SCORE_PAR_POINT).toFixed(2),
+              valeur: formatNumber(ligne.scoreCentiemes / SCORE_PAR_POINT, 2),
               maximum: ligne.echelleMaximum,
-              pourcentage: (ligne.pourcentageDixiemes / 10).toFixed(1),
+              pourcentage: formatNumber(ligne.pourcentageDixiemes / 10, 1),
             })}
           </li>
         ))}

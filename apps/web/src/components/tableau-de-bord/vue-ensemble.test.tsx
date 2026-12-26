@@ -112,14 +112,14 @@ describe('Vue d’ensemble du tableau de bord', () => {
     apiFetch.mockResolvedValue(BORD);
   });
 
-  it('lit l’entreprise par la porte RH, de janvier à aujourd’hui, en un appel', async () => {
+  it('lit l’entreprise par la porte RH, du premier du mois à aujourd’hui, en un appel', async () => {
     render(<VueEnsemble />);
     await screen.findByText('Effectif par département');
 
     expect(apiFetch).toHaveBeenCalledTimes(1);
     const chemin = String(apiFetch.mock.calls[0]?.[0]);
     expect(chemin).toMatch(
-      /^\/rapports\/tableau-de-bord\?debut=\d{4}-01-01&fin=\d{4}-\d{2}-\d{2}$/,
+      /^\/rapports\/tableau-de-bord\?debut=\d{4}-\d{2}-01&fin=\d{4}-\d{2}-\d{2}$/,
     );
   });
 

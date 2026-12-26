@@ -17,8 +17,19 @@ import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { useListe, useRessource, type EtatRessource } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { ApiError, apiTelecharger } from '@/lib/api';
 import { Champ, Definition, Selecteur, Serie, anneeCourante, formater } from './commun';
+import { dateFr } from '@/lib/format';
 
 /**
  * Écran `REP-DET-001` — détail et export d'un indicateur (`HRP-097`,
@@ -200,12 +211,19 @@ export function DetailIndicateur({ code }: { code: CodeIndicateur }): React.JSX.
 
       {indicateur.valeur ? (
         <>
-          <section aria-labelledby="rapport-titre" className="space-y-2">
-            <h1 id="rapport-titre" className="text-xl font-semibold">
+          <section
+            aria-labelledby="rapport-titre"
+            className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-5"
+          >
+            <h1 id="rapport-titre" className="text-2xl font-semibold tracking-tight">
               {indicateur.valeur.libelle}
             </h1>
             <p className="text-muted-foreground text-sm">
-              {t('entete', { debut, fin, population: indicateur.valeur.population })}
+              {t('entete', {
+                debut: dateFr(debut),
+                fin: dateFr(fin),
+                population: indicateur.valeur.population,
+              })}
             </p>
             <p className="text-3xl font-semibold">
               {indicateur.valeur.masque ? (
@@ -221,14 +239,14 @@ export function DetailIndicateur({ code }: { code: CodeIndicateur }): React.JSX.
 
             {droits.has(PERMISSIONS.RAPPORTS_RH_EXPORTER) ? (
               <p className="pt-2">
-                <button
+                <Button
                   type="button"
-                  className="border-input h-9 rounded-md border px-3 text-sm"
+                  variant="outline"
                   disabled={exportEnCours}
                   onClick={() => void exporter()}
                 >
                   {exportEnCours ? t('exportEnCours') : t('exporter')}
-                </button>
+                </Button>
               </p>
             ) : null}
             {erreurExport ? <p role="alert">{erreurExport}</p> : null}
@@ -245,6 +263,12 @@ export function DetailIndicateur({ code }: { code: CodeIndicateur }): React.JSX.
       ) : null}
     </div>
   );
+}
+
+/** Une case de la table : une date se lit « 25/12/2026 », un vide « — ». */
+function lisible(valeur: string | number | null | undefined, date: boolean): string {
+  if (valeur === null || valeur === undefined || valeur === '') return '—';
+  return date ? String(valeur).slice(0, 10).split('-').reverse().join('/') : String(valeur);
 }
 
 /**
@@ -272,7 +296,10 @@ function Composition({
 
   if (masque) {
     return (
-      <section aria-labelledby="composition-titre" className="space-y-2">
+      <section
+        aria-labelledby="composition-titre"
+        className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-5"
+      >
         <h2 id="composition-titre" className="text-base font-semibold">
           {t('composition.titre')}
         </h2>
@@ -285,7 +312,10 @@ function Composition({
   const dernierePage = valeur ? Math.max(1, Math.ceil(valeur.total / valeur.pageSize)) : 1;
 
   return (
-    <section aria-labelledby="composition-titre" className="space-y-2">
+    <section
+      aria-labelledby="composition-titre"
+      className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-5"
+    >
       <h2 id="composition-titre" className="text-base font-semibold">
         {t('composition.titre')}
       </h2>
@@ -301,56 +331,54 @@ function Composition({
             {valeurRecomposable(code) ? '' : ` · ${t('composition.nonRecomposable')}`}
           </p>
 
-          {/* Sept colonnes ne tiennent pas sur un téléphone : la table
-           **défile**, elle ne déborde pas de la page (`HRP-074`). */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <caption className="sr-only">
+          <div className="border-border-soft relative overflow-x-auto rounded-lg border">
+            <Table>
+              <TableCaption className="sr-only">
                 {t('composition.legende', { indicateur: valeur.libelle })}
-              </caption>
-              <thead>
-                <tr className="border-border border-b text-left">
+              </TableCaption>
+              <TableHeader>
+                <TableRow>
                   {valeur.colonnes.map((colonne) => (
-                    <th key={colonne.cle} scope="col" className="py-1 whitespace-nowrap">
+                    <TableHead key={colonne.cle} className="whitespace-nowrap">
                       {colonne.entete}
-                    </th>
+                    </TableHead>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {valeur.items.map((ligne) => (
-                  <tr key={ligne.id} className="border-border border-b last:border-0">
+                  <TableRow key={ligne.id}>
                     {valeur.colonnes.map((colonne) => (
-                      <td key={colonne.cle} className="py-1">
-                        {ligne.valeurs[colonne.cle] ?? '—'}
-                      </td>
+                      <TableCell key={colonne.cle} className="whitespace-nowrap">
+                        {lisible(ligne.valeurs[colonne.cle], colonne.format === 'DATE')}
+                      </TableCell>
                     ))}
-                  </tr>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
           {valeur.items.length === 0 ? <p>{t('composition.vide')}</p> : null}
 
           <div className="flex items-center gap-4 text-sm">
-            <button
+            <Button
               type="button"
-              className="border-input h-9 rounded-md border px-3"
+              variant="outline"
               disabled={page <= 1}
               onClick={() => allerA(page - 1)}
             >
               {t('composition.precedente')}
-            </button>
+            </Button>
             <span>{t('composition.page', { page, total: dernierePage })}</span>
-            <button
+            <Button
               type="button"
-              className="border-input h-9 rounded-md border px-3"
+              variant="outline"
               disabled={page >= dernierePage}
               onClick={() => allerA(page + 1)}
             >
               {t('composition.suivante')}
-            </button>
+            </Button>
           </div>
         </>
       ) : null}

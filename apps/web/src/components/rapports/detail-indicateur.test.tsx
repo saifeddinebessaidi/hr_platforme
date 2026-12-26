@@ -60,7 +60,7 @@ const COMPOSITION: CompositionIndicateur = {
   code: 'turnover',
   libelle: INDICATEURS.turnover.libelle,
   type: 'EMPLOYE',
-  libelleLigne: 'départ(s)',
+  libelleLigne: 'Une personne partie pendant la période.',
   colonnes: [
     { cle: 'matricule', entete: 'Matricule' },
     { cle: 'nom', entete: 'Nom' },
@@ -97,8 +97,8 @@ describe('REP-DET-001', () => {
     expect(
       await screen.findByRole('heading', { name: INDICATEURS.turnover.libelle }),
     ).toBeInTheDocument();
-    expect(screen.getByText('13.79 %')).toBeInTheDocument();
-    expect(screen.getByLabelText('Du')).toHaveValue('2026-01-01');
+    expect(screen.getByText('13,79 %')).toBeInTheDocument();
+    expect(screen.getByLabelText('Du')).toHaveValue('01/01/2026');
     expect(screen.getByText(INDICATEURS.turnover.definition)).toBeVisible();
     expect(screen.getByText(/bornes incluses/)).toBeVisible();
   });
@@ -110,7 +110,7 @@ describe('REP-DET-001', () => {
     expect(within(table).getByRole('columnheader', { name: 'Matricule' })).toBeInTheDocument();
     expect(within(table).getByText('E-001')).toBeInTheDocument();
     expect(within(table).getByText('Durand')).toBeInTheDocument();
-    expect(screen.getByText(/42 départ/)).toBeInTheDocument();
+    expect(screen.getByText(/42 enregistrements — Une personne partie/)).toBeInTheDocument();
   });
 
   /*
