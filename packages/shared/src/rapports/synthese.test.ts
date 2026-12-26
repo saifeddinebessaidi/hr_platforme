@@ -39,12 +39,15 @@ const bord = (indicateurs: ReturnType<typeof resultat>[]): TableauDeBord => ({
 describe('HRP-131 — chargeDeSynthese', () => {
   it('CA-4 — un indicateur masqué ne part pas, il est dit avec son motif', () => {
     const { charge, exclus } = chargeDeSynthese(
-      bord([resultat('effectif', 20, { valeur: 20 }), resultat('turnover', 3, { valeur: 1_250 })]),
+      bord([
+        resultat('effectif', 20, { valeur: 20 }),
+        resultat('solde_moyen', 3, { valeur: 1_250 }),
+      ]),
       'ENTREPRISE',
     );
     expect(charge.faits.map((fait) => fait.code)).toEqual(['effectif']);
     expect(exclus).toEqual([
-      { code: 'turnover', libelle: 'Turnover', motif: 'EFFECTIF_INSUFFISANT' },
+      { code: 'solde_moyen', libelle: 'Solde moyen disponible', motif: 'EFFECTIF_INSUFFISANT' },
     ]);
   });
 
@@ -138,7 +141,7 @@ describe('HRP-131 — chargeDeSynthese', () => {
   it('les références se numérotent sur les seuls indicateurs transmis', () => {
     const { charge } = chargeDeSynthese(
       bord([
-        resultat('turnover', 3, { valeur: 1 }),
+        resultat('solde_moyen', 3, { valeur: 1 }),
         resultat('effectif', 20, { valeur: 20 }),
         resultat('entrees', 20, { valeur: 2 }),
       ]),

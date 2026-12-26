@@ -227,19 +227,23 @@ describe('le seuil de ré-identification — CA-5', () => {
       [3, false],
       [0, false],
     ]);
-    // La liste nominative, elle, reste sous le seuil.
-    expect(resultat.compositionMasquee).toBe(true);
+    expect(resultat.compositionMasquee).toBe(false);
   });
 
   it('ne lève le seuil que pour les indicateurs déclarés', () => {
-    expect(INDICATEURS_HORS_SEUIL).toEqual(['effectif', 'repartition_departement']);
-    const sorties = construireResultat(INDICATEURS.sorties, CADRE, 3, brut(1), true);
+    expect(INDICATEURS_HORS_SEUIL).toEqual([
+      'effectif',
+      'repartition_departement',
+      'entrees',
+      'sorties',
+      'turnover',
+    ]);
+    const solde = construireResultat(INDICATEURS.solde_moyen, CADRE, 3, brut(1), true);
 
-    expect(sorties.masque).toBe(true);
-    expect(sorties.valeur).toBeNull();
+    expect(solde).toMatchObject({ masque: true, valeur: null, compositionMasquee: true });
   });
 
-    it('pose le seuil à cinq, et le dit', () => {
+  it('pose le seuil à cinq, et le dit', () => {
     expect(SEUIL_REIDENTIFICATION).toBe(5);
     expect(motifMasquage(SEUIL_REIDENTIFICATION - 1)).toBe('EFFECTIF_INSUFFISANT');
     expect(motifMasquage(SEUIL_REIDENTIFICATION)).toBeNull();

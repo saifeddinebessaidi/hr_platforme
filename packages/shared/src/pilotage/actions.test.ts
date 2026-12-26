@@ -22,19 +22,24 @@ function element(id: string, severite: ElementAction['severite'], echeance: stri
 
 describe('gravité d’une demande de congé — lue sur les rappels de HRP-066', () => {
   it('est en retard le jour où la relance part (48 h atteintes)', () => {
-    expect(severiteDemandeConge({ soumiseLe: '2026-12-07', debut: '2027-01-10' }, AUJOURDHUI))
-      .toEqual({ severite: 'EN_RETARD', echeance: '2026-12-09' });
+    expect(
+      severiteDemandeConge({ soumiseLe: '2026-12-07', debut: '2027-01-10' }, AUJOURDHUI),
+    ).toEqual({ severite: 'EN_RETARD', echeance: '2026-12-09' });
   });
 
   it('est à traiter aujourd’hui quand l’absence commence dans moins de deux jours', () => {
     expect(
-      severiteDemandeConge({ soumiseLe: '2026-12-09T08:00:00.000Z', debut: '2026-12-10' }, AUJOURDHUI),
+      severiteDemandeConge(
+        { soumiseLe: '2026-12-09T08:00:00.000Z', debut: '2026-12-10' },
+        AUJOURDHUI,
+      ),
     ).toEqual({ severite: 'AUJOURDHUI', echeance: '2026-12-10' });
   });
 
   it('est « bientôt » tant que rien n’est dû, avec la date de la relance pour échéance', () => {
-    expect(severiteDemandeConge({ soumiseLe: '2026-12-08', debut: '2027-02-01' }, AUJOURDHUI))
-      .toEqual({ severite: 'BIENTOT', echeance: '2026-12-10' });
+    expect(
+      severiteDemandeConge({ soumiseLe: '2026-12-08', debut: '2027-02-01' }, AUJOURDHUI),
+    ).toEqual({ severite: 'BIENTOT', echeance: '2026-12-10' });
   });
 
   it('prend le premier jour de l’absence comme échéance s’il vient avant la relance', () => {

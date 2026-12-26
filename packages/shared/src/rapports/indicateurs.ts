@@ -156,23 +156,24 @@ export type MotifMasquage = (typeof MOTIFS_MASQUAGE)[number];
 export const SEUIL_REIDENTIFICATION = 5;
 
 /**
- * Les indicateurs qui **comptent des gens sans rien dire d'eux**, et que le
- * seuil ne masque pas sur le tableau de bord.
+ * Les mouvements d'effectif : ils comptent des gens sans rien dire d'eux, et
+ * le seuil ne les masque pas — ni le chiffre, ni la liste qui le compose.
  *
- * Masquer « 2 personnes en Finance » ne protège rien : l'annuaire, ouvert à
- * tous (`HRP-041`), montre déjà le département et le site de chacun — et
- * « masqué » devant un département vide se lit comme une panne. Le seuil
- * reste posé sur la **composition** (la liste nominative, `HRP-097`) et sur
- * toute découpe par **grade**, que l'annuaire ne montre pas (`HRP-132`) :
- * c'est l'appelant qui le sait, et il le dit à `construireResultat`.
+ * Une entreprise de deux personnes lisait « masqué » devant ses propres
+ * embauches (retour de recette, décembre 2026). Qui lit ces rapports ouvre
+ * déjà les dossiers de son périmètre, et la portée reste posée sur la liste.
+ * Le seuil demeure sur tout le reste — soldes, absences, scores, primes — et
+ * sur toute découpe par **grade** (`HRP-132`) : l'appelant le dit à
+ * `construireResultat`.
  *
- * **Une liste déclarée** et non « tout ce qui est en personnes » (`HRP-080`) :
- * `entrees` et `sorties` sont aussi des personnes, mais un départ resserré
- * sur une petite population dit vite *qui* est parti.
+ * **Une liste déclarée** et non « tout ce qui est en personnes » (`HRP-080`).
  */
 export const INDICATEURS_HORS_SEUIL: readonly CodeIndicateur[] = [
   'effectif',
   'repartition_departement',
+  'entrees',
+  'sorties',
+  'turnover',
 ];
 
 /** Les bornes d'une période sont **incluses**, et la réponse le dit (`CA-7`). */
@@ -580,9 +581,8 @@ export interface ResultatIndicateur extends Indicateur {
   masque: boolean;
   motifMasquage: MotifMasquage | null;
   /**
-   * La liste nominative (`HRP-097`) reste sous le seuil même quand le chiffre
-   * n'y est pas (`INDICATEURS_HORS_SEUIL`) — l'écran lit ce drapeau et ne
-   * demande pas ce que le serveur refusera (`CA-6`).
+   * La liste nominative (`HRP-097`) est-elle fermée ? Elle suit le chiffre :
+   * l'écran lit ce drapeau et ne demande pas ce que le serveur refusera.
    */
   compositionMasquee: boolean;
   series: readonly LigneIndicateur[];
@@ -613,8 +613,7 @@ export function construireResultat(
   horsSeuil = false,
 ): ResultatIndicateur {
   const leve = horsSeuil && INDICATEURS_HORS_SEUIL.includes(declaration.code);
-  const motifPopulation = motifMasquage(population);
-  const motif = leve ? null : motifPopulation;
+  const motif = leve ? null : motifMasquage(population);
 
   return {
     ...declaration,
@@ -623,7 +622,7 @@ export function construireResultat(
     valeur: motif ? null : brut.valeur,
     masque: motif !== null,
     motifMasquage: motif,
-    compositionMasquee: motifPopulation !== null,
+    compositionMasquee: motif !== null,
     series: (brut.series ?? []).map((ligne) => {
       // Le seuil se pose **aussi** sur la ligne : un total au-dessus du seuil
       // ne dit rien du département de deux personnes qu'il contient.

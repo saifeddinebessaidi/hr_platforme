@@ -293,6 +293,15 @@ export type DemandePosteLigne = Pick<
  * d'un lecteur à l'autre est la **portée** et le **budget**, tous deux posés
  * au serveur — pas la liste des colonnes.
  */
+/**
+ * Ce qu'il faut de la structure pour rédiger ou filtrer une demande : des
+ * noms, rien d'autre. L'écran de configuration garde sa propre permission.
+ */
+export interface ReferentielDemandePoste {
+  departements: readonly { id: string; nom: string }[];
+  roles: readonly { nom: string; departementId: string }[];
+}
+
 export interface PostePilotageLigne extends DemandePosteLigne {
   /** Depuis quand elle est dans son état courant (`CA-1`). */
   entreDansLEtatLe: string;
