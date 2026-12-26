@@ -10,7 +10,7 @@ export default async function AccueilPage(): Promise<React.JSX.Element> {
     <div className="max-w-3xl space-y-6">
       <header className="space-y-1">
         <p className="text-muted-foreground text-sm">{t('sousTitre')}</p>
-        <h1 className="text-2xl font-semibold">{t('titre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
         <p className="text-muted-foreground">{t('intro')}</p>
       </header>
 
