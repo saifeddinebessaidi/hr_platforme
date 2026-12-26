@@ -144,6 +144,10 @@ export class ExportPersonnelService {
         emergencyContactPhone: true,
         customFields: true,
         userId: true,
+        gender: true,
+        birthDate: true,
+        weeklyHours: true,
+        team: { select: { name: true } },
         department: { select: { name: true } },
         site: { select: { name: true } },
         grade: { select: { name: true } },
@@ -189,6 +193,7 @@ export class ExportPersonnelService {
           startDate: true,
           endDate: true,
           halfDays: true,
+          durationMinutes: true,
           status: true,
           reason: true,
           createdAt: true,
@@ -215,6 +220,7 @@ export class ExportPersonnelService {
       debut: jour(demande.startDate),
       fin: jour(demande.endDate),
       demiJournees: demande.halfDays,
+      dureeMinutes: demande.durationMinutes,
       statut: demande.status,
       demandeeLe: demande.createdAt.toISOString(),
       decideeLe: demande.decidedAt?.toISOString() ?? null,
@@ -426,6 +432,10 @@ function informations(dossier: {
   department: { name: string };
   site: { name: string };
   grade: { name: string } | null;
+  team: { name: string } | null;
+  gender: string | null;
+  birthDate: Date | null;
+  weeklyHours: number | null;
 }): InformationsExportees {
   return {
     matricule: dossier.employeeNumber,
@@ -434,6 +444,10 @@ function informations(dossier: {
     adresseProfessionnelle: dossier.workEmail,
     poste: dossier.jobTitle,
     departement: dossier.department.name,
+    equipe: dossier.team?.name ?? null,
+    genre: dossier.gender,
+    dateNaissance: dossier.birthDate === null ? null : jour(dossier.birthDate),
+    regimeHeures: dossier.weeklyHours,
     site: dossier.site.name,
     grade: dossier.grade?.name ?? null,
     statut: dossier.status,
