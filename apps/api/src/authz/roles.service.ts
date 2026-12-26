@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  REFUS_ROLE_ATTRIBUE,
   TENANT_SYSTEM_ROLES,
   messageDeRefusCloisonnement,
   verifierPermissionsDuRole,
@@ -37,7 +38,7 @@ export type ClientRoles = Pick<
  *
  * Idempotent, comme le seed : rejouer le provisionnement d'une entreprise
  * réaligne ses rôles système sur le catalogue sans toucher à ses rôles
- * personnalisés.
+ * personnalisés, ni aux rôles fournis qu'elle a ajustés.
  */
 @Injectable()
 export class RolesService {
@@ -71,7 +72,7 @@ export class RolesService {
       for (const definition of TENANT_SYSTEM_ROLES) {
         const existant = await tx.role.findFirst({
           where: { code: definition.code },
-          select: { id: true },
+          select: { id: true, isCustomized: true },
         });
 
         const donnees = {
@@ -91,6 +92,9 @@ export class RolesService {
           });
           created += 1;
         }
+
+        // Ajusté par l'entreprise : ses permissions sont les siennes.
+        if (existant?.isCustomized) continue;
 
         await this.remplacerPermissions(
           tx,
@@ -159,6 +163,7 @@ export class RolesService {
     if (attribue > 0) {
       throw ApiException.conflict(
         `role "${role.code}" is still assigned to ${attribue} account(s)`,
+        [{ field: 'roleId', rule: REFUS_ROLE_ATTRIBUE, params: { comptes: attribue } }],
       );
     }
 
