@@ -175,7 +175,7 @@ export class CompetencesController {
   }
 
   /**
-   * **Mes** compétences (`CA-7`).
+   * **Mes** compétences, en lecture seule.
    *
    * Une route à part, et non `/employes/<mon id>/competences` : l'employé ne
    * connaît pas l'identifiant de son dossier, il connaît son compte
@@ -186,21 +186,6 @@ export class CompetencesController {
   @RequierePermission(PERMISSIONS.EMPLOYES_COMPETENCE_CONSULTER)
   async miennes(@Req() requete: Request): Promise<CompetencesDuDossier> {
     return this.competences.lireDuDossier(await this.monDossier(requete), 'propre');
-  }
-
-  @Post('moi/competences')
-  @RequierePermission(PERMISSIONS.EMPLOYES_COMPETENCE_RENSEIGNER)
-  async declarer(
-    @Body(zodPipe(enregistrerCompetenceEmployeSchema))
-    corps: EnregistrerCompetenceEmployeInput,
-    @Req() requete: Request,
-  ): Promise<CompetenceDetenue> {
-    const employeId = await this.monDossier(requete);
-    // **`propre` et non la relation calculée** : sous `/moi/`, l'employé
-    // déclare à son titre, même s'il détient par ailleurs un droit RH. Passer
-    // par la relation ferait inscrire « RH » sur une auto-déclaration faite
-    // depuis Mon espace, ce que `CA-3` existe pour distinguer.
-    return this.competences.enregistrer(employeId, corps, 'propre', acteur(requete));
   }
 
   // -------------------------------------------------------------------------
