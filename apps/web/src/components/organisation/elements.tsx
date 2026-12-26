@@ -1,6 +1,7 @@
 'use client';
 
 import type { StructureStatut } from '@hrp/shared';
+import { Archive, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type * as React from 'react';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
@@ -70,14 +71,30 @@ export function BoutonsDeLigne({
   const t = useTranslations('parametres');
 
   return (
-    <div className="flex flex-wrap justify-end gap-2">
-      <Button type="button" variant="ghost" disabled={enCours} onClick={onModifier}>
-        {t('actions.modifier')}
+    <div className="flex shrink-0 justify-end">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={t('actions.modifier')}
+        title={t('actions.modifier')}
+        disabled={enCours}
+        onClick={onModifier}
+      >
+        <Pencil aria-hidden="true" />
       </Button>
 
       {statut === 'ARCHIVED' ? (
-        <Button type="button" variant="ghost" disabled={enCours} onClick={onReactiver}>
-          {t('actions.reactiver')}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t('actions.reactiver')}
+          title={t('actions.reactiver')}
+          disabled={enCours}
+          onClick={onReactiver}
+        >
+          <RotateCcw aria-hidden="true" />
         </Button>
       ) : (
         <ConfirmDialog
@@ -86,8 +103,16 @@ export function BoutonsDeLigne({
           confirmLabel={t('actions.archiver')}
           onConfirm={onArchiver}
           trigger={
-            <Button type="button" variant="ghost" disabled={enCours} onClick={onAvantArchivage}>
-              {t('actions.archiver')}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t('actions.archiver')}
+              title={t('actions.archiver')}
+              disabled={enCours}
+              onClick={onAvantArchivage}
+            >
+              <Archive aria-hidden="true" />
             </Button>
           }
         />
@@ -105,8 +130,15 @@ export function BoutonsDeLigne({
         destructive
         onConfirm={onSupprimer}
         trigger={
-          <Button type="button" variant="ghost" disabled={enCours}>
-            {t('actions.supprimer')}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t('actions.supprimer')}
+            title={t('actions.supprimer')}
+            disabled={enCours}
+          >
+            <Trash2 aria-hidden="true" />
           </Button>
         }
       />

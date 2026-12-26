@@ -1,13 +1,19 @@
 'use client';
 
-import type { DepartementFiche, EffectifDepartement } from '@hrp/shared';
+import {
+  cleLibelle,
+  type DepartementFiche,
+  type EffectifDepartement,
+  type EquipeFiche,
+  type RoleRhFiche,
+  type StructureStatut,
+} from '@hrp/shared';
+import { Building2, IdCard, UsersRound, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
-import { Arbre } from '@/components/common/arbre';
-import { EmptyState } from '@/components/common/empty-state';
 import { ErrorBanner } from '@/components/common/error-banner';
-import { FormField } from '@/components/common/form-field';
 import { LoadingState } from '@/components/common/loading-state';
+import { SelecteurAjout } from '@/components/common/selecteur-ajout';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -17,32 +23,31 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { FormField } from '@/components/common/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { apiFetch } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import { cheminListe, useActions, useListe } from './commun';
 import { BandeauActions, BoutonsDeLigne } from './elements';
+import { DEPARTEMENTS_PROPOSES, equipesProposees, rolesProposes } from './suggestions';
 
 /**
- * Onglet « Départements » de l'écran `CFG-SET-001` (HRP-034).
+ * Onglet « Départements » de `CFG-SET-001` : trois niveaux en trois colonnes,
+ * **Département → Équipe → Rôle RH**.
  *
- * L'arbre est monté **côté navigateur** à partir d'une liste plate : c'est ce
- * qui permet d'insérer un enfant sous son parent sans recharger l'écran
- * (`CA-1`). Le parent est déplié d'office après la création — sinon la ligne
- * qu'on vient d'ajouter n'apparaît nulle part, et on la recrée.
- *
- * L'archivage annonce **ce que le département porte** avant de demander
- * confirmation (`CA-3`) : le chiffre est demandé au serveur au moment où l'on
- * ouvre la confirmation, pas chargé pour chaque ligne de l'arbre.
+ * Choisir une ligne ouvre la colonne suivante. L'ajout se fait par une liste
+ * de propositions dont on retire ce qui existe déjà — archivés compris, que le
+ * serveur refuse aussi : on réactive, on ne recrée pas.
  */
 
-interface Saisie {
+type Niveau = 'departements' | 'equipes' | 'roles-rh';
+
+interface Ligne {
+  id: string;
   code: string;
   nom: string;
-  parentId: string;
+  statut: StructureStatut;
 }
-
-const VIDE: Saisie = { code: '', nom: '', parentId: '' };
 
 export function OngletDepartements({
   peutConfigurer,
@@ -56,250 +61,193 @@ export function OngletDepartements({
 
   const [version, setVersion] = React.useState(0);
   const recharger = React.useCallback(() => setVersion((n) => n + 1), []);
-  const { chargement, items, erreur } = useListe<DepartementFiche>(
-    cheminListe('departements', inclureArchives),
-    version,
+  // Toujours archivés compris : un nom archivé est pris, il faut le savoir
+  // avant d'ajouter. Le filtre d'affichage s'applique ensuite.
+  const departements = useDernier(
+    useListe<DepartementFiche>(cheminListe('departements', true), version),
   );
+  const equipes = useDernier(useListe<EquipeFiche>(cheminListe('equipes', true), version));
+  const roles = useDernier(useListe<RoleRhFiche>(cheminListe('roles-rh', true), version));
   const actions = useActions(recharger, t, tErreurs);
 
-  const [deplies, setDeplies] = React.useState<ReadonlySet<string>>(new Set());
-  const [edition, setEdition] = React.useState<{
-    departement: DepartementFiche | null;
-    saisie: Saisie;
+  const [departementChoisi, setDepartementChoisi] = React.useState<string | null>(null);
+  const [equipeChoisie, setEquipeChoisie] = React.useState<string | null>(null);
+  const [renommage, setRenommage] = React.useState<{
+    niveau: Niveau;
+    id: string;
+    nom: string;
   } | null>(null);
-
-  /** Effectif du département dont on ouvre la confirmation d'archivage. */
   const [effectif, setEffectif] = React.useState<Record<string, EffectifDepartement>>({});
 
-  // Tout est déplié à l'arrivée : une hiérarchie qu'on découvre repliée oblige
-  // à cliquer avant de savoir ce qu'elle contient.
-  const premierChargement = React.useRef(true);
-  React.useEffect(() => {
-    if (chargement || !premierChargement.current || items.length === 0) return;
-    premierChargement.current = false;
-    setDeplies(new Set(items.map((item) => item.id)));
-  }, [chargement, items]);
-
-  const basculer = (id: string): void =>
-    setDeplies((precedents) => {
-      const suivants = new Set(precedents);
-      if (suivants.has(id)) suivants.delete(id);
-      else suivants.add(id);
-      return suivants;
-    });
-
-  async function enregistrer(): Promise<void> {
-    if (!edition) return;
-    const { departement, saisie } = edition;
-    const parentId = saisie.parentId === '' ? null : saisie.parentId;
-
-    const corps = {
-      nom: saisie.nom,
-      parentId,
-      ...(departement ? {} : { code: saisie.code }),
-    };
-
-    const ok = await actions.agir(
-      () =>
-        apiFetch(departement ? `/departements/${departement.id}` : '/departements', {
-          method: departement ? 'PATCH' : 'POST',
-          body: corps,
-        }),
-      departement ? t('succes.modifie') : t('succes.cree'),
-    );
-
-    if (!ok) return;
-
-    // Le parent est déplié : sans cela l'enfant qu'on vient de créer n'est
-    // visible nulle part, et on le recrée (`CA-1`).
-    if (parentId !== null) setDeplies((precedents) => new Set(precedents).add(parentId));
-    setEdition(null);
-  }
-
-  const changerStatut = (departement: DepartementFiche, statut: 'ACTIVE' | 'ARCHIVED') =>
-    actions.agir(
-      () =>
-        apiFetch(`/departements/${departement.id}/statut`, { method: 'PATCH', body: { statut } }),
-      statut === 'ARCHIVED' ? t('succes.archive') : t('succes.reactive'),
-    );
-
-  const supprimer = (departement: DepartementFiche) =>
-    actions.agir(
-      () => apiFetch(`/departements/${departement.id}`, { method: 'DELETE' }),
-      t('succes.supprime'),
-    );
-
-  /** Demande au serveur ce que le département porte, pour l'avertissement. */
-  function chargerEffectif(id: string): void {
-    apiFetch<EffectifDepartement>(`/departements/${id}/effectif`)
-      .then((resultat) => setEffectif((precedents) => ({ ...precedents, [id]: resultat })))
-      .catch(() => {
-        // Un avertissement indisponible ne doit pas empêcher d'archiver : la
-        // confirmation ordinaire reste affichée.
-      });
-  }
-
-  function avertissement(departement: DepartementFiche): string | undefined {
-    const porte = effectif[departement.id];
-    if (!porte) return undefined;
-    if (porte.employes === 0 && porte.sousDepartements === 0) return undefined;
-
-    return t('confirmation.archivagePeuple', {
-      nom: departement.nom,
-      employes: porte.employes,
-      sousDepartements: porte.sousDepartements,
-    });
-  }
-
-  if (chargement) return <LoadingState />;
+  const erreur = departements.erreur ?? equipes.erreur ?? roles.erreur;
   if (erreur) {
     return (
       <ErrorBanner code={erreur === 'RESEAU' ? 'INTERNAL_ERROR' : erreur} onRetry={recharger} />
     );
   }
+  if (departements.initial || equipes.initial || roles.initial) return <LoadingState />;
+
+  const visible = (ligne: Ligne): boolean => inclureArchives || ligne.statut === 'ACTIVE';
+  const listeDepartements = departements.items.filter(visible);
+  const departement =
+    listeDepartements.find((ligne) => ligne.id === departementChoisi) ?? listeDepartements[0];
+  const toutesEquipes = equipes.items.filter((ligne) => ligne.departementId === departement?.id);
+  const listeEquipes = toutesEquipes.filter(visible);
+  const equipe = listeEquipes.find((ligne) => ligne.id === equipeChoisie) ?? listeEquipes[0];
+  const tousRoles = roles.items.filter((ligne) => ligne.equipeId === equipe?.id);
+
+  const creer = async (niveau: Niveau, nom: string): Promise<void> => {
+    let cree: Ligne | null = null;
+    const ok = await actions.agir(async () => {
+      cree = await apiFetch<Ligne>(`/${niveau}`, {
+        method: 'POST',
+        body: {
+          nom,
+          ...(niveau === 'equipes' ? { departementId: departement?.id } : {}),
+          ...(niveau === 'roles-rh' ? { equipeId: equipe?.id } : {}),
+        },
+      });
+    }, t('succes.cree'));
+    // La ligne ajoutée devient la ligne choisie : on enchaîne sur son niveau
+    // suivant sans la rechercher.
+    const nouvelle = cree as Ligne | null;
+    if (!ok || !nouvelle) return;
+    if (niveau === 'departements') setDepartementChoisi(nouvelle.id);
+    if (niveau === 'equipes') setEquipeChoisie(nouvelle.id);
+  };
+
+  const changerStatut = (niveau: Niveau, id: string, statut: StructureStatut) =>
+    actions.agir(
+      () => apiFetch(`/${niveau}/${id}/statut`, { method: 'PATCH', body: { statut } }),
+      statut === 'ARCHIVED' ? t('succes.archive') : t('succes.reactive'),
+    );
+
+  const supprimer = (niveau: Niveau, id: string) =>
+    actions.agir(() => apiFetch(`/${niveau}/${id}`, { method: 'DELETE' }), t('succes.supprime'));
+
+  async function renommer(): Promise<void> {
+    if (!renommage) return;
+    const ok = await actions.agir(
+      () =>
+        apiFetch(`/${renommage.niveau}/${renommage.id}`, {
+          method: 'PATCH',
+          body: { nom: renommage.nom },
+        }),
+      t('succes.modifie'),
+    );
+    if (ok) setRenommage(null);
+  }
+
+  /** Ce que porte le département, demandé au moment d'archiver. */
+  function chargerEffectif(id: string): void {
+    apiFetch<EffectifDepartement>(`/departements/${id}/effectif`)
+      .then((resultat) => setEffectif((precedents) => ({ ...precedents, [id]: resultat })))
+      .catch(() => {
+        // Indisponible : la confirmation ordinaire reste affichée.
+      });
+  }
+
+  function avertissement(ligne: Ligne): string | undefined {
+    const porte = effectif[ligne.id];
+    if (!porte || (porte.employes === 0 && porte.equipes === 0)) return undefined;
+    return t('confirmation.archivagePeuple', {
+      nom: ligne.nom,
+      employes: porte.employes,
+      equipes: porte.equipes,
+    });
+  }
+
+  const colonne = (
+    niveau: Niveau,
+    icone: LucideIcon,
+    toutes: readonly Ligne[],
+    options: {
+      choisie?: string | undefined;
+      onChoisir?: (id: string) => void;
+      proposes: readonly string[];
+      ferme?: string | undefined;
+      sous?: string | undefined;
+      compte?: (id: string) => number;
+    },
+  ): React.JSX.Element => (
+    <Colonne
+      niveau={niveau}
+      icone={icone}
+      lignes={toutes.filter(visible)}
+      toutes={toutes}
+      peutConfigurer={peutConfigurer}
+      enCours={actions.enCours}
+      onCreer={(nom) => creer(niveau, nom)}
+      actionsDe={(ligne) => (
+        <BoutonsDeLigne
+          statut={ligne.statut}
+          enCours={actions.enCours}
+          nom={ligne.nom}
+          onModifier={() => setRenommage({ niveau, id: ligne.id, nom: ligne.nom })}
+          onArchiver={() => void changerStatut(niveau, ligne.id, 'ARCHIVED')}
+          onReactiver={() => void changerStatut(niveau, ligne.id, 'ACTIVE')}
+          onSupprimer={() => void supprimer(niveau, ligne.id)}
+          {...(niveau === 'departements'
+            ? {
+                onAvantArchivage: () => chargerEffectif(ligne.id),
+                avertissementArchivage: avertissement(ligne),
+              }
+            : {})}
+        />
+      )}
+      {...options}
+    />
+  );
 
   return (
     <div className="space-y-4">
-      {peutConfigurer ? (
-        <div className="flex justify-end">
-          <Button type="button" onClick={() => setEdition({ departement: null, saisie: VIDE })}>
-            {t('departements.ajouter')}
-          </Button>
-        </div>
-      ) : null}
+      <BandeauActions erreur={renommage ? null : actions.erreur} succes={actions.succes} />
 
-      {/*
-        Le bandeau se tait pendant qu'une boîte de dialogue est ouverte : la
-        boîte est modale, et un message rendu derrière elle est invisible —
-        et retiré de l'arbre d'accessibilité par-dessus le marché.
-      */}
-      <BandeauActions erreur={edition ? null : actions.erreur} succes={actions.succes} />
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        {colonne('departements', Building2, departements.items, {
+          choisie: departement?.id,
+          onChoisir: (id) => {
+            setDepartementChoisi(id);
+            setEquipeChoisie(null);
+          },
+          proposes: DEPARTEMENTS_PROPOSES,
+          compte: (id) => equipes.items.filter((l) => l.departementId === id && visible(l)).length,
+        })}
+        {colonne('equipes', UsersRound, toutesEquipes, {
+          choisie: equipe?.id,
+          onChoisir: setEquipeChoisie,
+          proposes: departement ? equipesProposees(departement.nom) : [],
+          sous: departement?.nom,
+          ferme: departement ? undefined : t('structure.choisirDepartement'),
+          compte: (id) => roles.items.filter((l) => l.equipeId === id && visible(l)).length,
+        })}
+        {colonne('roles-rh', IdCard, tousRoles, {
+          proposes: departement && equipe ? rolesProposes(departement.nom, equipe.nom) : [],
+          sous: equipe?.nom,
+          ferme: equipe ? undefined : t('structure.choisirEquipe'),
+        })}
+      </div>
 
-      {items.length === 0 ? (
-        <EmptyState description={t('departements.aucun')} />
-      ) : (
-        <Arbre
-          noeuds={items}
-          label={t('departements.legende')}
-          deplies={deplies}
-          onBasculer={basculer}
-          libelleDeplier={t('arbre.deplier')}
-          libelleReplier={t('arbre.replier')}
-          rendu={(departement) => (
-            <>
-              <span className="text-muted-foreground font-mono text-xs">{departement.code}</span>
-              <span className="font-medium">{departement.nom}</span>
-              {departement.statut === 'ARCHIVED' ? (
-                <span className="text-muted-foreground text-xs">{t('statuts.archived')}</span>
-              ) : null}
-
-              {peutConfigurer ? (
-                <div className="ml-auto">
-                  <BoutonsDeLigne
-                    statut={departement.statut}
-                    enCours={actions.enCours}
-                    nom={departement.nom}
-                    onModifier={() =>
-                      setEdition({
-                        departement,
-                        saisie: {
-                          code: departement.code,
-                          nom: departement.nom,
-                          parentId: departement.parentId ?? '',
-                        },
-                      })
-                    }
-                    onAvantArchivage={() => chargerEffectif(departement.id)}
-                    avertissementArchivage={avertissement(departement)}
-                    onArchiver={() => void changerStatut(departement, 'ARCHIVED')}
-                    onReactiver={() => void changerStatut(departement, 'ACTIVE')}
-                    onSupprimer={() => void supprimer(departement)}
-                  />
-                </div>
-              ) : null}
-            </>
-          )}
-        />
-      )}
-
-      <Dialog open={edition !== null} onOpenChange={(ouvert) => !ouvert && setEdition(null)}>
+      <Dialog open={renommage !== null} onOpenChange={(ouvert) => !ouvert && setRenommage(null)}>
         <DialogContent closeLabel={t('dialogue.fermer')}>
           <DialogHeader>
-            <DialogTitle>
-              {edition?.departement
-                ? t('departements.titreEdition')
-                : t('departements.titreCreation')}
-            </DialogTitle>
-            <DialogDescription>{t('departements.description')}</DialogDescription>
+            <DialogTitle>{t('structure.renommer')}</DialogTitle>
+            <DialogDescription>{t('structure.aideRenommer')}</DialogDescription>
           </DialogHeader>
-
           <BandeauActions erreur={actions.erreur} succes={null} />
-
-          <div className="space-y-3">
-            {edition?.departement ? null : (
-              <FormField
-                id="departement-code"
-                label={t('champs.code')}
-                hint={t('champs.aideCode')}
-                required
-              >
-                <Input
-                  value={edition?.saisie.code ?? ''}
-                  onChange={(evenement) =>
-                    setEdition((p) =>
-                      p ? { ...p, saisie: { ...p.saisie, code: evenement.target.value } } : p,
-                    )
-                  }
-                />
-              </FormField>
-            )}
-
-            <FormField id="departement-nom" label={t('champs.nom')} required>
-              <Input
-                value={edition?.saisie.nom ?? ''}
-                onChange={(evenement) =>
-                  setEdition((p) =>
-                    p ? { ...p, saisie: { ...p.saisie, nom: evenement.target.value } } : p,
-                  )
-                }
-              />
-            </FormField>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="departement-parent">{t('champs.parent')}</Label>
-              <select
-                id="departement-parent"
-                value={edition?.saisie.parentId ?? ''}
-                onChange={(evenement) =>
-                  setEdition((p) =>
-                    p ? { ...p, saisie: { ...p.saisie, parentId: evenement.target.value } } : p,
-                  )
-                }
-                className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
-              >
-                <option value="">{t('departements.aucunParent')}</option>
-                {items
-                  // Se prendre soi-même pour parent est refusé par le serveur
-                  // (`CA-1`) ; l'écran n'a pas besoin de le proposer. Les
-                  // descendants, eux, restent proposés : les écarter ici
-                  // demanderait de rejouer la détection de boucle côté
-                  // navigateur, et c'est le genre de règle qu'on ne veut
-                  // écrire qu'une fois.
-                  .filter((candidat) => candidat.id !== edition?.departement?.id)
-                  .map((candidat) => (
-                    <option key={candidat.id} value={candidat.id}>
-                      {candidat.nom}
-                    </option>
-                  ))}
-              </select>
-            </div>
-          </div>
-
+          <FormField id="structure-nom" label={t('champs.nom')} required>
+            <Input
+              value={renommage?.nom ?? ''}
+              onChange={(evenement) =>
+                setRenommage((p) => (p ? { ...p, nom: evenement.target.value } : p))
+              }
+            />
+          </FormField>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setEdition(null)}>
+            <Button type="button" variant="ghost" onClick={() => setRenommage(null)}>
               {t('dialogue.annuler')}
             </Button>
-            <Button type="button" disabled={actions.enCours} onClick={() => void enregistrer()}>
+            <Button type="button" disabled={actions.enCours} onClick={() => void renommer()}>
               {t('dialogue.enregistrer')}
             </Button>
           </DialogFooter>
@@ -307,4 +255,171 @@ export function OngletDepartements({
       </Dialog>
     </div>
   );
+}
+
+/** Une colonne : ses lignes, et de quoi en ajouter une. */
+function Colonne({
+  niveau,
+  icone: Icone,
+  lignes,
+  toutes,
+  choisie,
+  onChoisir,
+  proposes,
+  sous,
+  ferme,
+  compte,
+  peutConfigurer,
+  enCours,
+  onCreer,
+  actionsDe,
+}: {
+  niveau: Niveau;
+  icone: LucideIcon;
+  lignes: readonly Ligne[];
+  toutes: readonly Ligne[];
+  choisie?: string | undefined;
+  onChoisir?: (id: string) => void;
+  proposes: readonly string[];
+  sous?: string | undefined;
+  ferme?: string | undefined;
+  compte?: (id: string) => number;
+  peutConfigurer: boolean;
+  enCours: boolean;
+  onCreer: (nom: string) => Promise<void>;
+  actionsDe: (ligne: Ligne) => React.ReactNode;
+}): React.JSX.Element {
+  const t = useTranslations('parametres.structure');
+  const [aAjouter, setAAjouter] = React.useState('');
+  const pris = new Set(toutes.map((ligne) => cleLibelle(ligne.nom)));
+  const titreId = `colonne-${niveau}`;
+
+  const ajouter = (nom: string): void => {
+    setAAjouter('');
+    void onCreer(nom);
+  };
+
+  return (
+    <section
+      aria-labelledby={titreId}
+      className="border-border-soft bg-card shadow-card flex flex-col rounded-xl border"
+    >
+      <header className="border-border-soft flex items-center gap-3 border-b p-4">
+        <span className="bg-primary-surface text-primary-on-surface rounded-lg p-2">
+          <Icone aria-hidden="true" className="size-4" />
+        </span>
+        <div className="min-w-0">
+          <h3 id={titreId} className="font-semibold">
+            {t(`${niveau}.titre`)}
+          </h3>
+          <p className="text-muted-foreground truncate text-xs">
+            {sous ? t('dans', { nom: sous }) : t(`${niveau}.aide`)}
+          </p>
+        </div>
+      </header>
+
+      {ferme ? (
+        <p className="text-muted-foreground p-4 text-sm">{ferme}</p>
+      ) : (
+        <>
+          <ul className="flex-1 space-y-1 p-2">
+            {lignes.length === 0 ? (
+              <li className="text-muted-foreground px-2 py-3 text-sm">{t(`${niveau}.aucun`)}</li>
+            ) : null}
+            {lignes.map((ligne) => (
+              <li
+                key={ligne.id}
+                className={cn(
+                  'flex items-center gap-1 rounded-lg pr-1',
+                  ligne.id === choisie ? 'bg-primary-surface' : 'hover:bg-muted',
+                )}
+              >
+                {onChoisir ? (
+                  <button
+                    type="button"
+                    aria-pressed={ligne.id === choisie}
+                    onClick={() => onChoisir(ligne.id)}
+                    className="min-w-0 flex-1 px-3 py-2 text-left"
+                  >
+                    <Contenu ligne={ligne} nombre={compte?.(ligne.id)} niveau={niveau} />
+                  </button>
+                ) : (
+                  <div className="min-w-0 flex-1 px-3 py-2">
+                    <Contenu ligne={ligne} niveau={niveau} />
+                  </div>
+                )}
+                {peutConfigurer ? actionsDe(ligne) : null}
+              </li>
+            ))}
+          </ul>
+
+          {peutConfigurer ? (
+            <div className="border-border-soft flex flex-wrap items-start gap-2 border-t p-3">
+              <div className="min-w-40 flex-1">
+                <SelecteurAjout
+                  id={`ajout-${niveau}`}
+                  aria-label={t(`${niveau}.ajouter`)}
+                  value={aAjouter}
+                  options={proposes
+                    .filter((nom) => !pris.has(cleLibelle(nom)))
+                    .map((nom) => ({ value: nom, label: nom }))}
+                  dejaPris={toutes.map((ligne) => ligne.nom)}
+                  placeholder={t(`${niveau}.ajouter`)}
+                  libelleAjouter={t(`${niveau}.autre`)}
+                  disabled={enCours}
+                  onChange={setAAjouter}
+                  onAjouter={ajouter}
+                />
+              </div>
+              {aAjouter ? (
+                <Button type="button" disabled={enCours} onClick={() => ajouter(aAjouter)}>
+                  {t('ajouter')}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Contenu({
+  ligne,
+  nombre,
+  niveau,
+}: {
+  ligne: Ligne;
+  nombre?: number | undefined;
+  niveau: Niveau;
+}): React.JSX.Element {
+  const t = useTranslations('parametres');
+  return (
+    <>
+      <span className="block truncate text-sm font-medium">{ligne.nom}</span>
+      <span className="text-muted-foreground block truncate text-xs">
+        <span className="font-mono">{ligne.code}</span>
+        {nombre === undefined ? null : ` · ${t(`structure.${niveau}.compte`, { nombre })}`}
+        {ligne.statut === 'ARCHIVED' ? ` · ${t('statuts.archived')}` : null}
+      </span>
+    </>
+  );
+}
+
+/**
+ * Garde la dernière liste reçue pendant un rechargement : sans cela les trois
+ * colonnes disparaissent à chaque ajout, et la ligne choisie avec elles.
+ */
+function useDernier<T>(etat: ReturnType<typeof useListe<T>>): {
+  items: readonly T[];
+  initial: boolean;
+  erreur: ReturnType<typeof useListe<T>>['erreur'];
+} {
+  const [dernier, setDernier] = React.useState<readonly T[] | null>(null);
+  if (!etat.chargement && !etat.erreur && dernier !== etat.items) setDernier(etat.items);
+  return {
+    items: etat.chargement ? (dernier ?? []) : etat.items,
+    initial: etat.chargement && dernier === null,
+    erreur: etat.erreur,
+  };
 }

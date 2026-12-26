@@ -1,10 +1,12 @@
 'use client';
 
-import type { SiteFiche } from '@hrp/shared';
+import { fuseauxDuPays, nomDuPays, type SiteFiche } from '@hrp/shared';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
+import { ChampCode } from '@/components/common/champ-code';
 import { DataTable, type DataTableColumn } from '@/components/common/data-table';
 import { FormField } from '@/components/common/form-field';
+import { ChampFuseau, SelecteurPays, SelecteurVille } from '@/components/common/lieu';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -16,44 +18,32 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { apiFetch } from '@/lib/api';
+import { BadgeStatut } from '@/components/ui/badge';
 import { cheminListe, useActions, useListe } from './commun';
 import { BandeauActions, BoutonsDeLigne } from './elements';
 
 /**
  * Onglet « Sites » de l'écran `CFG-SET-001` (HRP-034).
  *
- * Le **fuseau est obligatoire** et proposé par le moteur (`Intl`) plutôt que
- * par une liste recopiée : c'est lui qui décidera du jour ouvré des employés
- * du site, et une liste figée se périme (`HRP-033`, CA-4).
+ * Pays et ville se choisissent, le **fuseau se déduit du pays** : c'est lui
+ * qui décide du jour ouvré des employés du site. Le calendrier de jours
+ * fériés n'est pas demandé ici — celui du pays est rattaché par le serveur,
+ * et il se tient dans les paramètres de congés.
  */
 
 interface Saisie {
-  code: string;
   nom: string;
   pays: string;
   ville: string;
   fuseau: string;
-  calendrierJoursFeries: string;
 }
 
 const VIDE: Saisie = {
-  code: '',
   nom: '',
   pays: '',
   ville: '',
   fuseau: '',
-  calendrierJoursFeries: '',
 };
-
-/** Fuseaux connus du moteur. Vide sur un navigateur qui ne les expose pas. */
-function fuseauxConnus(): readonly string[] {
-  const intl = Intl as unknown as { supportedValuesOf?: (cle: string) => string[] };
-  try {
-    return intl.supportedValuesOf?.('timeZone') ?? [];
-  } catch {
-    return [];
-  }
-}
 
 export function OngletSites({
   peutConfigurer,
@@ -78,7 +68,10 @@ export function OngletSites({
     null,
   );
 
-  const fuseaux = React.useMemo(() => fuseauxConnus(), []);
+  const poser = (champs: Partial<Saisie>): void =>
+    setEdition((p) => (p ? { ...p, saisie: { ...p.saisie, ...champs } } : p));
+
+  const villesConnues = items.filter((s) => s.pays === edition?.saisie.pays).map((s) => s.ville);
 
   async function enregistrer(): Promise<void> {
     if (!edition) return;
@@ -89,10 +82,6 @@ export function OngletSites({
       pays: saisie.pays,
       ville: saisie.ville,
       fuseau: saisie.fuseau,
-      // `null` et non l'omission quand le champ est vide : omettre laisserait
-      // le site attaché au calendrier qu'on vient d'effacer à l'écran.
-      calendrierJoursFeries: saisie.calendrierJoursFeries.trim() || null,
-      ...(site ? {} : { code: saisie.code }),
     };
 
     const ok = await actions.agir(
@@ -120,12 +109,16 @@ export function OngletSites({
     { key: 'code', header: t('colonnes.code'), cell: (ligne) => ligne.code },
     { key: 'nom', header: t('colonnes.nom'), cell: (ligne) => ligne.nom },
     { key: 'ville', header: t('colonnes.ville'), cell: (ligne) => ligne.ville },
-    { key: 'pays', header: t('colonnes.pays'), cell: (ligne) => ligne.pays },
+    { key: 'pays', header: t('colonnes.pays'), cell: (ligne) => nomDuPays(ligne.pays) },
     { key: 'fuseau', header: t('colonnes.fuseau'), cell: (ligne) => ligne.fuseau },
     {
       key: 'statut',
       header: t('colonnes.statut'),
-      cell: (ligne) => t(`statuts.${ligne.statut.toLowerCase()}`),
+      cell: (ligne) => (
+        <BadgeStatut statut={ligne.statut}>
+          {t(`statuts.${ligne.statut.toLowerCase()}`)}
+        </BadgeStatut>
+      ),
     },
   ];
 
@@ -166,12 +159,10 @@ export function OngletSites({
                     setEdition({
                       site: ligne,
                       saisie: {
-                        code: ligne.code,
                         nom: ligne.nom,
                         pays: ligne.pays,
                         ville: ligne.ville,
                         fuseau: ligne.fuseau,
-                        calendrierJoursFeries: ligne.calendrierJoursFeries ?? '',
                       },
                     })
                   }
@@ -195,98 +186,51 @@ export function OngletSites({
 
           <BandeauActions erreur={actions.erreur} succes={null} />
 
-          <div className="space-y-3">
-            {edition?.site ? null : (
-              <FormField
-                id="site-code"
-                label={t('champs.code')}
-                hint={t('champs.aideCode')}
-                required
-              >
-                <Input
-                  value={edition?.saisie.code ?? ''}
-                  onChange={(evenement) =>
-                    setEdition((p) =>
-                      p ? { ...p, saisie: { ...p.saisie, code: evenement.target.value } } : p,
-                    )
-                  }
-                />
-              </FormField>
-            )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <ChampCode
+              key={edition?.site?.id ?? 'nouveau'}
+              id="site-code"
+              chemin="/sites/prochain-code"
+              valeur={edition?.site?.code}
+            />
 
             <FormField id="site-nom" label={t('champs.nom')} required>
               <Input
                 value={edition?.saisie.nom ?? ''}
-                onChange={(evenement) =>
-                  setEdition((p) =>
-                    p ? { ...p, saisie: { ...p.saisie, nom: evenement.target.value } } : p,
-                  )
+                onChange={(evenement) => poser({ nom: evenement.target.value })}
+              />
+            </FormField>
+
+            <FormField id="site-pays" label={t('champs.pays')} required>
+              <SelecteurPays
+                value={edition?.saisie.pays ?? ''}
+                // La ville d'un autre pays ne vaut plus rien ; le fuseau suit.
+                onChange={(pays) =>
+                  poser({ pays, ville: '', fuseau: fuseauxDuPays(pays)[0] ?? '' })
                 }
               />
             </FormField>
 
             <FormField id="site-ville" label={t('champs.ville')} required>
-              <Input
+              <SelecteurVille
+                pays={edition?.saisie.pays ?? ''}
                 value={edition?.saisie.ville ?? ''}
-                onChange={(evenement) =>
-                  setEdition((p) =>
-                    p ? { ...p, saisie: { ...p.saisie, ville: evenement.target.value } } : p,
-                  )
-                }
-              />
-            </FormField>
-
-            <FormField id="site-pays" label={t('champs.pays')} hint={t('champs.aidePays')} required>
-              <Input
-                maxLength={2}
-                value={edition?.saisie.pays ?? ''}
-                onChange={(evenement) =>
-                  setEdition((p) =>
-                    p ? { ...p, saisie: { ...p.saisie, pays: evenement.target.value } } : p,
-                  )
-                }
+                connues={villesConnues}
+                onChange={(ville) => poser({ ville })}
               />
             </FormField>
 
             <FormField
               id="site-fuseau"
+              className="sm:col-span-2"
               label={t('champs.fuseau')}
               hint={t('champs.aideFuseau')}
               required
             >
-              <Input
-                list="fuseaux-connus"
+              <ChampFuseau
+                pays={edition?.saisie.pays ?? ''}
                 value={edition?.saisie.fuseau ?? ''}
-                onChange={(evenement) =>
-                  setEdition((p) =>
-                    p ? { ...p, saisie: { ...p.saisie, fuseau: evenement.target.value } } : p,
-                  )
-                }
-              />
-            </FormField>
-            <datalist id="fuseaux-connus">
-              {fuseaux.map((fuseau) => (
-                <option key={fuseau} value={fuseau} />
-              ))}
-            </datalist>
-
-            <FormField
-              id="site-calendrier"
-              label={t('champs.calendrier')}
-              hint={t('champs.aideCalendrier')}
-            >
-              <Input
-                value={edition?.saisie.calendrierJoursFeries ?? ''}
-                onChange={(evenement) =>
-                  setEdition((p) =>
-                    p
-                      ? {
-                          ...p,
-                          saisie: { ...p.saisie, calendrierJoursFeries: evenement.target.value },
-                        }
-                      : p,
-                  )
-                }
+                onChange={(fuseau) => poser({ fuseau })}
               />
             </FormField>
           </div>

@@ -1,11 +1,13 @@
 'use client';
 
-import { PERMISSIONS, type GradeFiche } from '@hrp/shared';
+import { PERMISSIONS, cleLibelle, type GradeFiche } from '@hrp/shared';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
+import { ChampCode } from '@/components/common/champ-code';
 import { DataTable, type DataTableColumn } from '@/components/common/data-table';
 import { FormField } from '@/components/common/form-field';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
+import { SelecteurAjout } from '@/components/common/selecteur-ajout';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -17,8 +19,10 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { apiFetch } from '@/lib/api';
+import { BadgeStatut } from '@/components/ui/badge';
 import { cheminListe, useActions, useListe } from './commun';
 import { BandeauActions, BoutonsDeLigne } from './elements';
+import { GRADES_PROPOSES } from './suggestions';
 
 /**
  * Onglet « Grades » de l'écran `CFG-SET-001` (HRP-034).
@@ -30,14 +34,13 @@ import { BandeauActions, BoutonsDeLigne } from './elements';
  */
 
 interface Saisie {
-  code: string;
   nom: string;
   niveau: string;
   salaireMin: string;
   salaireMax: string;
 }
 
-const VIDE: Saisie = { code: '', nom: '', niveau: '', salaireMin: '', salaireMax: '' };
+const VIDE: Saisie = { nom: '', niveau: '', salaireMin: '', salaireMax: '' };
 
 export function OngletGrades({
   peutConfigurer,
@@ -63,6 +66,10 @@ export function OngletGrades({
     null,
   );
 
+  const pris = new Set(items.map((grade) => cleLibelle(grade.nom)));
+  const poserNom = (nom: string): void =>
+    setEdition((p) => (p ? { ...p, saisie: { ...p.saisie, nom } } : p));
+
   async function enregistrer(): Promise<void> {
     if (!edition) return;
     const { grade, saisie } = edition;
@@ -76,9 +83,9 @@ export function OngletGrades({
 
     const corps = {
       nom: saisie.nom,
-      niveau: Number(saisie.niveau),
+      // À la création, le rang suit le plus haut : le serveur l'attribue.
+      ...(grade ? { niveau: Number(saisie.niveau) } : {}),
       ...fourchette,
-      ...(grade ? {} : { code: saisie.code }),
     };
 
     const ok = await actions.agir(
@@ -124,7 +131,11 @@ export function OngletGrades({
     {
       key: 'statut',
       header: t('colonnes.statut'),
-      cell: (ligne) => t(`statuts.${ligne.statut.toLowerCase()}`),
+      cell: (ligne) => (
+        <BadgeStatut statut={ligne.statut}>
+          {t(`statuts.${ligne.statut.toLowerCase()}`)}
+        </BadgeStatut>
+      ),
     },
   ];
 
@@ -165,7 +176,6 @@ export function OngletGrades({
                     setEdition({
                       grade: ligne,
                       saisie: {
-                        code: ligne.code,
                         nom: ligne.nom,
                         niveau: String(ligne.niveau),
                         salaireMin: ligne.salaireMin ?? '',
@@ -194,53 +204,47 @@ export function OngletGrades({
           <BandeauActions erreur={actions.erreur} succes={null} />
 
           <div className="space-y-3">
-            {edition?.grade ? null : (
+            <ChampCode
+              key={edition?.grade?.id ?? 'nouveau'}
+              id="grade-code"
+              chemin="/grades/prochain-code"
+              valeur={edition?.grade?.code}
+            />
+
+            <FormField id="grade-nom" label={t('champs.grade')} required>
+              <SelecteurAjout
+                value={edition?.saisie.nom ?? ''}
+                options={GRADES_PROPOSES.filter((nom) => !pris.has(cleLibelle(nom))).map((nom) => ({
+                  value: nom,
+                  label: nom,
+                }))}
+                dejaPris={items.map((grade) => grade.nom)}
+                libelleAjouter={t('grades.autre')}
+                onChange={poserNom}
+                onAjouter={poserNom}
+              />
+            </FormField>
+
+            {edition?.grade ? (
               <FormField
-                id="grade-code"
-                label={t('champs.code')}
-                hint={t('champs.aideCode')}
+                id="grade-niveau"
+                label={t('champs.niveau')}
+                hint={t('champs.aideNiveau')}
                 required
               >
                 <Input
-                  value={edition?.saisie.code ?? ''}
+                  type="number"
+                  min={1}
+                  max={999}
+                  value={edition?.saisie.niveau ?? ''}
                   onChange={(evenement) =>
                     setEdition((p) =>
-                      p ? { ...p, saisie: { ...p.saisie, code: evenement.target.value } } : p,
+                      p ? { ...p, saisie: { ...p.saisie, niveau: evenement.target.value } } : p,
                     )
                   }
                 />
               </FormField>
-            )}
-
-            <FormField id="grade-nom" label={t('champs.nom')} required>
-              <Input
-                value={edition?.saisie.nom ?? ''}
-                onChange={(evenement) =>
-                  setEdition((p) =>
-                    p ? { ...p, saisie: { ...p.saisie, nom: evenement.target.value } } : p,
-                  )
-                }
-              />
-            </FormField>
-
-            <FormField
-              id="grade-niveau"
-              label={t('champs.niveau')}
-              hint={t('champs.aideNiveau')}
-              required
-            >
-              <Input
-                type="number"
-                min={1}
-                max={999}
-                value={edition?.saisie.niveau ?? ''}
-                onChange={(evenement) =>
-                  setEdition((p) =>
-                    p ? { ...p, saisie: { ...p.saisie, niveau: evenement.target.value } } : p,
-                  )
-                }
-              />
-            </FormField>
+            ) : null}
 
             {peutLireSalaire ? (
               <div className="grid gap-3 sm:grid-cols-2">

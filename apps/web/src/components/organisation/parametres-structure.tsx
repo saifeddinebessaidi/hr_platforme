@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { cn } from '@/lib/utils';
-import { OngletChamps } from './onglet-champs';
 import { OngletDepartements } from './onglet-departements';
 import { OngletGrades } from './onglet-grades';
 import { OngletSites } from './onglet-sites';
@@ -13,12 +12,8 @@ import { OngletSites } from './onglet-sites';
 /**
  * Écran `CFG-SET-001` — paramètres de l'entreprise (HRP-034).
  *
- * Quatre onglets, et un seul filtre pour les quatre : « afficher les
- * archivés » répond à la même question partout, et le dupliquer onglet par
- * onglet donnerait quatre états à se rappeler. Le quatrième — les champs du
- * dossier (`HRP-035`) — partage les deux mêmes permissions que les trois
- * autres : un écran dont la lecture seule changerait d'un onglet à l'autre
- * serait imprévisible.
+ * Trois onglets, et un seul filtre pour les trois : « afficher les archivés »
+ * répond à la même question partout.
  *
  * **La lecture seule est un état de l'écran, pas une absence de boutons**
  * (`CA-4`) : l'écran le dit en toutes lettres, parce qu'un administrateur qui
@@ -26,7 +21,7 @@ import { OngletSites } from './onglet-sites';
  * rien — le serveur refuse de toute façon (`HRP-031`) — mais cela explique.
  */
 
-const ONGLETS = ['sites', 'departements', 'grades', 'champs'] as const;
+const ONGLETS = ['sites', 'departements', 'grades'] as const;
 
 type Onglet = (typeof ONGLETS)[number];
 
@@ -94,9 +89,6 @@ export function ParametresStructure(): React.JSX.Element {
         ) : null}
         {onglet === 'grades' ? (
           <OngletGrades peutConfigurer={peutConfigurer} inclureArchives={inclureArchives} />
-        ) : null}
-        {onglet === 'champs' ? (
-          <OngletChamps peutConfigurer={peutConfigurer} inclureArchives={inclureArchives} />
         ) : null}
       </div>
     </div>

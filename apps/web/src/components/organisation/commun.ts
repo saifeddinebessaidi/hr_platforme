@@ -1,6 +1,6 @@
 'use client';
 
-import { REFUS_CHAMPS, REFUS_STRUCTURE } from '@hrp/shared';
+import { REFUS_STRUCTURE } from '@hrp/shared';
 import * as React from 'react';
 import { ApiError, RESEAU } from '@/lib/api';
 import { useActionsAvec, type Actions, type Traduire } from '@/components/common/ressources';
@@ -39,16 +39,14 @@ export function messageDErreur(cause: unknown, t: Traduire, tErreurs: Traduire):
   const parametres = cause.details?.[0]?.params ?? {};
 
   if (regle === REFUS_STRUCTURE.BOUCLE_DEPARTEMENT) return t('erreurs.boucle');
-  // `HRP-035` — les refus des champs. Un refus traduit dans trois onglets sur
-  // quatre est exactement l'oubli qu'un message par onglet produirait.
-  if (regle === REFUS_CHAMPS.CHAMP_RESERVE_RH) return t('erreurs.champReserve');
-  if (regle === REFUS_CHAMPS.CHAMP_INCONNU) return t('erreurs.champInconnu');
-  if (regle === REFUS_CHAMPS.CHAMP_NON_MODIFIABLE) return t('erreurs.champNonModifiable');
-  if (regle === REFUS_CHAMPS.VALEURS_LISTE_REQUISES) return t('erreurs.valeursListeRequises');
-  if (regle === REFUS_CHAMPS.VALEURS_LISTE_INTERDITES) return t('erreurs.valeursListeInterdites');
-  if (regle === REFUS_CHAMPS.SENSIBLE_NON_MODIFIABLE) return t('erreurs.sensibleNonModifiable');
-  if (regle === REFUS_STRUCTURE.CODE_EN_DOUBLE || regle === REFUS_CHAMPS.CODE_EN_DOUBLE)
-    return t('erreurs.codeEnDouble');
+  if (regle === REFUS_STRUCTURE.CODE_EN_DOUBLE) return t('erreurs.codeEnDouble');
+  if (regle === REFUS_STRUCTURE.NOM_EN_DOUBLE) {
+    const nom = String(parametres['nom'] ?? '');
+    return parametres['archivee'] === 'oui'
+      ? t('erreurs.nomArchive', { nom })
+      : t('erreurs.nomEnDouble', { nom });
+  }
+  if (regle === REFUS_STRUCTURE.PARENT_ARCHIVE) return t('erreurs.parentArchive');
   if (regle === REFUS_STRUCTURE.NIVEAU_EN_DOUBLE) return t('erreurs.niveauEnDouble');
   if (regle === REFUS_STRUCTURE.ENTITE_REFERENCEE) {
     const enfants = Number(parametres['enfants'] ?? 0);
