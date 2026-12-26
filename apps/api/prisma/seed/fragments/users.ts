@@ -13,9 +13,12 @@ import { TENANT_PRINCIPAL, TENANT_VOISIN } from './tenants';
  * l'instant, de simples comptes actifs. Le fragment sera complété — et non
  * remplacé — quand les attributions arriveront.
  *
- * **Ces mots de passe sont publics** : ils sont dans le dépôt. Le fragment
- * refuse donc de s'appliquer hors développement et hors test, plutôt que de
- * compter sur le fait que personne ne lancera `db:seed` en production.
+ * **Ces mots de passe sont publics** : ils sont dans le dépôt. En production
+ * (recette hébergée), le fragment exige donc `SEED_MOT_DE_PASSE` — un secret
+ * d'au moins 16 caractères fourni à l'exécution, jamais écrit dans le dépôt —
+ * et refuse de s'appliquer sans lui. Il n'y **crée que les comptes absents** :
+ * un compte existant, l'opérateur notamment, garde le mot de passe que son
+ * titulaire a choisi.
  */
 
 /** Mot de passe commun aux comptes de démonstration. 12 caractères minimum. */
@@ -49,16 +52,18 @@ export const usersFragment = defineFragment({
   label: `Comptes de démonstration (${COMPTES.length})`,
   data: COMPTES,
   apply: async (context, data) => {
-    if (process.env['NODE_ENV'] === 'production') {
+    const production = process.env['NODE_ENV'] === 'production';
+    const secret = process.env['SEED_MOT_DE_PASSE'] ?? '';
+    if (production && secret.length < 16) {
       throw new Error(
-        'Les comptes de démonstration portent des mots de passe publics : ' +
-          'leur application est refusée hors développement.',
+        'Les comptes de démonstration portent des mots de passe publics : en production, ' +
+          'fournir SEED_MOT_DE_PASSE (16 caractères au moins) pour les créer avec un secret.',
       );
     }
 
     // Une seule empreinte calculée puis réutilisée : Argon2 est coûteux par
     // construction, et sept hachages identiques n'apportent rien.
-    const passwordHash = await hash(MOT_DE_PASSE_DEMO, {
+    const passwordHash = await hash(production ? secret : MOT_DE_PASSE_DEMO, {
       algorithm: Algorithm.Argon2id,
       memoryCost: 19456,
       timeCost: 2,
@@ -75,6 +80,7 @@ export const usersFragment = defineFragment({
       });
 
       if (existant) {
+        if (production) continue;
         await context.user.update({
           where: { id: existant.id },
           data: { passwordHash, status: 'ACTIVE' },
