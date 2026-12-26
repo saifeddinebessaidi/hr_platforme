@@ -16,6 +16,9 @@ import {
   type SimulerDemandeInput,
   type SourceValideur,
   type StatutDemande,
+  type ControlePlafondAnnuel,
+  type DemiJournee,
+  type NatureConge,
 } from '@hrp/shared';
 import { runWithoutAuthzScope } from '../authz/authz-context';
 import { AUDIT_ACTIONS, AUDIT_RESOURCES } from '../common/audit/audit-entry';
@@ -100,7 +103,9 @@ export class DemandeCongesService {
   async simuler(employeId: string, saisie: SimulerDemandeInput): Promise<ApercuDemande> {
     const entree = this.valider(simulerDemandeSchema, saisie);
     const type = await this.exigerType(entree.typeCongeId);
-    const decompte = await this.decomptes.calculer(employeId, entree);
+    const brut = await this.decomptes.calculer(employeId, entree);
+    // Une autorisation se compte en minutes : ses demi-journées valent zéro.
+    const decompte = type.nature === 'AUTORISATION' ? { ...brut, demiJournees: 0 } : brut;
 
     const disponible = type.deductsBalance
       ? await this.disponible(employeId, entree.typeCongeId)
@@ -108,6 +113,7 @@ export class DemandeCongesService {
 
     return {
       decompte,
+      dureeMinutes: type.nature === 'AUTORISATION' ? (entree.dureeMinutes ?? null) : null,
       soldeAvantDemiJournees: disponible,
       soldeApresDemiJournees: disponible - decompte.demiJournees,
       decompteDuSolde: type.deductsBalance,
@@ -150,6 +156,12 @@ export class DemandeCongesService {
       debut: string;
       fin: string;
       motifDerogation?: string | null | undefined;
+      titre?: string | null | undefined;
+      motif?: string | null | undefined;
+      heureDebutMinutes?: number | null | undefined;
+      dureeMinutes?: number | null | undefined;
+      debutDemiJournee: DemiJournee;
+      finDemiJournee: DemiJournee;
     },
     options: { justificatifJoint: boolean; client?: ClientDemandes },
   ): Promise<EntreeControles> {
@@ -182,12 +194,31 @@ export class DemandeCongesService {
             startDate: { lte: versDate(entree.fin) },
             endDate: { gte: versDate(entree.debut) },
           },
-          select: { id: true, startDate: true, endDate: true, status: true },
+          select: {
+            id: true,
+            leaveTypeId: true,
+            startDate: true,
+            endDate: true,
+            status: true,
+            startMinute: true,
+            durationMinutes: true,
+          },
         }),
     );
 
+    const autorisation = type.nature === 'AUTORISATION';
+    const decompte =
+      autorisation || type.annualCapHalfDays !== null
+        ? await this.decomptes.calculer(employeId, entree)
+        : null;
+
     return {
-      periode: { debut: entree.debut, fin: entree.fin },
+      periode: {
+        debut: entree.debut,
+        fin: entree.fin,
+        heureDebutMinutes: autorisation ? entree.heureDebutMinutes : null,
+        dureeMinutes: autorisation ? entree.dureeMinutes : null,
+      },
       aujourdhui: jourCourant(),
       statutEmploye: dossier.status,
       politique: {
@@ -201,9 +232,74 @@ export class DemandeCongesService {
         debut: jour(ligne.startDate),
         fin: jour(ligne.endDate),
         statut: ligne.status,
+        heureDebutMinutes: ligne.startMinute,
+        dureeMinutes: ligne.durationMinutes,
       })),
       motifDerogation: entree.motifDerogation ?? null,
       justificatifJoint: options.justificatifJoint,
+      ...(autorisation
+        ? {
+            autorisation: {
+              creneauMinutes: type.slotMinutes ?? 30,
+              plafondJournalierMinutes: type.dailyCapMinutes ?? 0,
+              titre: entree.titre ?? null,
+              motif: entree.motif || null,
+              jourTravaille: (decompte?.demiJournees ?? 0) > 0,
+              minutesDejaPosees: existantes
+                .filter((ligne) => ligne.leaveTypeId === entree.typeCongeId)
+                .reduce((total, ligne) => total + (ligne.durationMinutes ?? 0), 0),
+            },
+          }
+        : {}),
+      ...(type.annualCapHalfDays !== null && decompte !== null
+        ? {
+            plafondAnnuel: await this.plafondAnnuel(
+              client,
+              employeId,
+              entree.typeCongeId,
+              type.annualCapHalfDays,
+              decompte,
+            ),
+          }
+        : {}),
+    };
+  }
+
+  /**
+   * Où en est-on du plafond annuel ?
+   *
+   * Une demande appartient à l'année de son **premier jour** : c'est la règle
+   * la plus simple à recompter à la main, et une absence à cheval sur le
+   * nouvel an ne consomme ainsi qu'un seul plafond.
+   */
+  private async plafondAnnuel(
+    client: ClientDemandes,
+    employeId: string,
+    typeCongeId: string,
+    plafondDemiJournees: number,
+    decompte: Decompte,
+  ): Promise<ControlePlafondAnnuel> {
+    const annee = Number((decompte.jours[0]?.date ?? jourCourant()).slice(0, 4));
+    const deja = await runWithoutAuthzScope(
+      async () =>
+        await client.leaveRequest.findMany({
+          where: {
+            employeeId: employeId,
+            leaveTypeId: typeCongeId,
+            status: { in: ['PENDING', 'APPROVED'] },
+            startDate: {
+              gte: versDate(`${String(annee)}-01-01`),
+              lte: versDate(`${String(annee)}-12-31`),
+            },
+          },
+          select: { halfDays: true },
+        }),
+    );
+    return {
+      annee,
+      plafondDemiJournees,
+      dejaPoseDemiJournees: deja.reduce((total, ligne) => total + ligne.halfDays, 0),
+      demandeDemiJournees: decompte.demiJournees,
     };
   }
 
@@ -224,13 +320,19 @@ export class DemandeCongesService {
     }
 
     const decompte = await this.decomptes.calculer(employeId, entree);
-    if (decompte.demiJournees <= 0) {
+    const autorisation = type.nature === 'AUTORISATION';
+    // Une autorisation n'a pas de demi-journée à décompter ; son jour non
+    // travaillé est refusé par les contrôles, avec son propre message.
+    if (!autorisation && decompte.demiJournees <= 0) {
       // Une demande qui ne décompte rien n'est pas une demande : une semaine
       // entière de jours fériés ne se pose pas, elle est déjà chômée.
       throw ApiException.validation([{ field: 'debut', rule: 'demande-sans-jour-decompte' }]);
     }
 
-    const justificatifId = await this.resoudreLeJustificatif(entree.justificatifId ?? null);
+    const justificatifId = await this.resoudreLeJustificatif(
+      entree.justificatifId ?? null,
+      acteurId,
+    );
 
     /*
      * Qui validera, résolu **à la soumission** et figé (`HRP-063`, `CA-6`).
@@ -245,7 +347,8 @@ export class DemandeCongesService {
      * demande en cours poursuit celui qu'elle a commencé (`CA-5`).
      */
     const circuit = await this.workflows.enVigueur('CONGES');
-    const faits = { dureeJours: decompte.demiJournees / 2, typeCongeCode: type.code };
+    const demiJournees = autorisation ? 0 : decompte.demiJournees;
+    const faits = { dureeJours: demiJournees / 2, typeCongeCode: type.code };
     const etape = circuit ? premiereEtape(circuit.etapes, faits) : null;
 
     const valideur = etape
@@ -281,7 +384,10 @@ export class DemandeCongesService {
           endDate: versDate(entree.fin),
           startHalf: entree.debutDemiJournee === 'MATIN' ? 'MORNING' : 'AFTERNOON',
           endHalf: entree.finDemiJournee === 'MATIN' ? 'MORNING' : 'AFTERNOON',
-          halfDays: decompte.demiJournees,
+          halfDays: demiJournees,
+          title: entree.titre ?? null,
+          startMinute: autorisation ? (entree.heureDebutMinutes ?? null) : null,
+          durationMinutes: autorisation ? (entree.dureeMinutes ?? null) : null,
           status: 'PENDING',
           reason: entree.motif ?? null,
           waiverReason: entree.motifDerogation ?? null,
@@ -299,26 +405,29 @@ export class DemandeCongesService {
       // Dans **la même transaction** : un solde insuffisant doit emporter la
       // demande avec lui, sinon l'employé en garde une que rien n'honore.
       // Le verrou consultatif est pris là, et tenu jusqu'au commit.
-      await this.soldes.reserverDans(
-        tx as unknown as ClientSolde,
-        {
-          employeId,
-          typeCongeId: entree.typeCongeId,
-          quantiteDemiJournees: decompte.demiJournees,
-          /*
-           * **Aujourd'hui, pas le premier jour du congé** (corrigé en
-           * `HRP-062`). La réservation retient les jours *maintenant* : les
-           * dater au début de l'absence les faisait sortir du solde affiché,
-           * qui s'arrête au jour courant (`HRP-058`), alors que le contrôle
-           * de réservation, lui, somme tout. L'écran montrait donc vingt
-           * demi-journées disponibles là où quatre étaient déjà retenues —
-           * et `consommer` date déjà la prise du jour où elle est décidée.
-           */
-          dateEffet: jourCourant(),
-          demandeId: demande.id,
-        },
-        acteurId,
-      );
+      // Une autorisation se compte en heures : elle ne retient aucun jour.
+      if (!autorisation) {
+        await this.soldes.reserverDans(
+          tx as unknown as ClientSolde,
+          {
+            employeId,
+            typeCongeId: entree.typeCongeId,
+            quantiteDemiJournees: demiJournees,
+            /*
+             * **Aujourd'hui, pas le premier jour du congé** (corrigé en
+             * `HRP-062`). La réservation retient les jours *maintenant* : les
+             * dater au début de l'absence les faisait sortir du solde affiché,
+             * qui s'arrête au jour courant (`HRP-058`), alors que le contrôle
+             * de réservation, lui, somme tout. L'écran montrait donc vingt
+             * demi-journées disponibles là où quatre étaient déjà retenues —
+             * et `consommer` date déjà la prise du jour où elle est décidée.
+             */
+            dateEffet: jourCourant(),
+            demandeId: demande.id,
+          },
+          acteurId,
+        );
+      }
 
       const fiche = ficheDe(demande);
       await this.audit.consigner(
@@ -332,6 +441,7 @@ export class DemandeCongesService {
             debut: fiche.debut,
             fin: fiche.fin,
             demiJournees: fiche.demiJournees,
+            ...(fiche.dureeMinutes === null ? {} : { dureeMinutes: fiche.dureeMinutes }),
           },
         },
         tx,
@@ -445,6 +555,10 @@ export class DemandeCongesService {
 
   private async exigerType(typeCongeId: string): Promise<{
     code: string;
+    nature: NatureConge;
+    annualCapHalfDays: number | null;
+    dailyCapMinutes: number | null;
+    slotMinutes: number | null;
     deductsBalance: boolean;
     requiresProof: boolean;
     status: string;
@@ -457,6 +571,10 @@ export class DemandeCongesService {
       select: {
         // `HRP-067` : le code entre dans les faits d'une condition d'étape.
         code: true,
+        nature: true,
+        annualCapHalfDays: true,
+        dailyCapMinutes: true,
+        slotMinutes: true,
         deductsBalance: true,
         requiresProof: true,
         status: true,
@@ -482,14 +600,23 @@ export class DemandeCongesService {
    * identifiant de document employé passerait, et une pièce confidentielle se
    * retrouverait attachée à une demande que le manager peut ouvrir.
    */
-  private async resoudreLeJustificatif(id: string | null): Promise<string | null> {
+  private async resoudreLeJustificatif(
+    id: string | null,
+    acteurId: string | null,
+  ): Promise<string | null> {
     if (id === null) return null;
 
     const fichier = await this.prisma.db.file.findUnique({
       where: { id },
-      select: { domain: true },
+      select: { domain: true, uploadedByUserId: true, leaveRequest: { select: { id: true } } },
     });
-    if (!fichier || fichier.domain !== 'conge_justificatif') {
+    // La pièce de son auteur, et libre : celle d'un collègue, ou déjà jointe à
+    // une autre demande, n'existe pas pour celle-ci.
+    if (
+      fichier?.domain !== 'conge_justificatif' ||
+      fichier.uploadedByUserId !== acteurId ||
+      fichier.leaveRequest !== null
+    ) {
       throw ApiException.validation([
         { field: 'justificatifId', rule: REFUS_DEMANDE.JUSTIFICATIF_INTROUVABLE },
       ]);
@@ -523,6 +650,8 @@ export class DemandeCongesService {
       const lignes = await this.prisma.db.leaveRequest.findMany({
         where: {
           status: 'APPROVED',
+          // Une autorisation d'une heure n'est pas une absence de l'équipe.
+          durationMinutes: null,
           employeeId: { not: employeId },
           // Intersection d'intervalles : deux périodes se chevauchent si
           // chacune commence avant que l'autre ne finisse.
@@ -599,6 +728,9 @@ export const SELECTION = {
   startHalf: true,
   endHalf: true,
   halfDays: true,
+  title: true,
+  startMinute: true,
+  durationMinutes: true,
   status: true,
   reason: true,
   proofFileId: true,
@@ -611,7 +743,7 @@ export const SELECTION = {
   waiverReason: true,
   workflowId: true,
   workflowStep: true,
-  leaveType: { select: { code: true, name: true, color: true } },
+  leaveType: { select: { code: true, name: true, color: true, nature: true } },
 } as const;
 
 export interface LigneDemande {
@@ -623,6 +755,9 @@ export interface LigneDemande {
   startHalf: string;
   endHalf: string;
   halfDays: number;
+  title: string | null;
+  startMinute: number | null;
+  durationMinutes: number | null;
   status: string;
   reason: string | null;
   proofFileId: string | null;
@@ -635,7 +770,7 @@ export interface LigneDemande {
   waiverReason: string | null;
   workflowId: string | null;
   workflowStep: number | null;
-  leaveType: { code: string; name: string; color: string };
+  leaveType: { code: string; name: string; color: string; nature: NatureConge };
 }
 
 export function ficheDe(ligne: LigneDemande): DemandeFiche {
@@ -646,6 +781,10 @@ export function ficheDe(ligne: LigneDemande): DemandeFiche {
     typeCode: ligne.leaveType.code,
     typeLibelle: ligne.leaveType.name,
     typeCouleur: ligne.leaveType.color,
+    typeNature: ligne.leaveType.nature,
+    titre: ligne.title,
+    heureDebutMinutes: ligne.startMinute,
+    dureeMinutes: ligne.durationMinutes,
     debut: jour(ligne.startDate),
     fin: jour(ligne.endDate),
     debutDemiJournee: ligne.startHalf === 'MORNING' ? 'MATIN' : 'APRES_MIDI',
