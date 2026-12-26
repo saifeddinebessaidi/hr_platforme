@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import { REFUS_CONTROLE, REFUS_SOLDE, ROLES, type ApercuDemande } from '@hrp/shared';
+import { REFUS_CONTROLE, REFUS_DEMANDE, REFUS_SOLDE, ROLES, type ApercuDemande } from '@hrp/shared';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from '../app.module';
@@ -46,6 +46,20 @@ describe('Contrôles serveur — demande de congé', () => {
 
   /** Lundi 7 au vendredi 11 juin 2027 : loin devant, cinq jours ouvrés. */
   const SEMAINE = { debut: '2027-06-07', fin: '2027-06-11' };
+
+  const TYPE_AUTORISATION = {
+    code: 'AUTO',
+    name: 'Autorisation',
+    nature: 'AUTORISATION',
+    slotMinutes: 30,
+    dailyCapMinutes: 120,
+  };
+  const TYPE_PLAFONNE = {
+    code: 'MAL2',
+    name: 'Congé maladie',
+    nature: 'MALADIE',
+    annualCapHalfDays: 8,
+  };
 
   /**
    * Le prochain lundi et le mardi qui suit : toujours **à moins de quinze
@@ -192,6 +206,15 @@ describe('Contrôles serveur — demande de congé', () => {
 
   const envoyer = (corps: object) =>
     request(app.getHttpServer()).post(url('/conges/demandes')).set('Cookie', cookie).send(corps);
+
+  const deposer = (session: string) =>
+    request(app.getHttpServer())
+      .post(url('/conges/justificatifs'))
+      .set('Cookie', session)
+      .send({
+        nomFichier: 'arret.pdf',
+        contenuBase64: Buffer.from('%PDF-1.4\n%%EOF').toString('base64'),
+      });
 
   const simuler = (corps: object) =>
     request(app.getHttpServer())
@@ -388,26 +411,106 @@ describe('Contrôles serveur — demande de congé', () => {
   it('accepte la même demande avec un justificatif déposé', async () => {
     await crediter(40, typeJustificatif);
 
-    const fichier = await runWithTenant(TENANT_A, () =>
-      prisma.db.file.create({
-        data: {
-          tenantId: TENANT_A,
-          storageKey: `tenant/${TENANT_A}/conge_justificatif/2027/temoin`,
-          originalName: 'arret.pdf',
-          fileType: 'PDF',
-          sizeBytes: 10,
-          checksum: 'c'.repeat(64),
-          domain: 'conge_justificatif',
-        },
-        select: { id: true },
-      }),
-    );
+    const depose = await deposer(cookie).expect(201);
 
-    await envoyer({
+    const corps = {
       typeCongeId: typeJustificatif,
       ...SEMAINE,
-      justificatifId: fichier.id,
-    }).expect(201);
+      justificatifId: (depose.body as { id: string }).id,
+    };
+    await envoyer(corps).expect(201);
+
+    // Une pièce ne sert qu'une demande.
+    const reprise = await envoyer({ ...corps, debut: '2027-07-05', fin: '2027-07-09' }).expect(422);
+    expect(await regleDe(reprise)).toBe(REFUS_DEMANDE.JUSTIFICATIF_INTROUVABLE);
+  });
+
+  it('refuse la pièce déposée par un collègue', async () => {
+    await crediter(40, typeJustificatif);
+    await runWithTenant(TENANT_A, () =>
+      attributions.assignSystemRole(compteValideur, ROLES.EMPLOYEE),
+    );
+    const depose = await deposer(
+      `hrp_session=${(await auth.ouvrirSession(compteValideur)).token}`,
+    ).expect(201);
+
+    const reponse = await envoyer({
+      typeCongeId: typeJustificatif,
+      ...SEMAINE,
+      justificatifId: (depose.body as { id: string }).id,
+    }).expect(422);
+    expect(await regleDe(reponse)).toBe(REFUS_DEMANDE.JUSTIFICATIF_INTROUVABLE);
+  });
+
+  it('refuse un dépôt sans session', async () => {
+    await deposer('').expect(401);
+  });
+
+  // -------------------------------------------------------------------------
+  // Autorisations en heures et plafond annuel
+  // -------------------------------------------------------------------------
+
+  const creerType = (donnees: Record<string, unknown>) =>
+    runWithTenant(
+      TENANT_A,
+      async () =>
+        (
+          await prisma.db.leaveType.create({
+            data: {
+              tenantId: TENANT_A,
+              color: '#2e7d32',
+              deductsBalance: false,
+              ...donnees,
+            } as never,
+            select: { id: true },
+          })
+        ).id,
+    );
+
+  it('accorde 1 h 30 sous un plafond de 2 h, puis refuse ce qui le dépasse', async () => {
+    const typeCongeId = await creerType(TYPE_AUTORISATION);
+    const base = {
+      typeCongeId,
+      debut: SEMAINE.debut,
+      fin: SEMAINE.debut,
+      titre: 'Rendez-vous',
+      motif: 'Dentiste',
+    };
+
+    const cree = await envoyer({ ...base, heureDebutMinutes: 540, dureeMinutes: 90 }).expect(201);
+    expect(cree.body).toMatchObject({ dureeMinutes: 90, demiJournees: 0, titre: 'Rendez-vous' });
+
+    const depasse = await envoyer({ ...base, heureDebutMinutes: 840, dureeMinutes: 60 }).expect(
+      409,
+    );
+    expect(await regleDe(depasse)).toBe(REFUS_CONTROLE.PLAFOND_JOURNALIER);
+
+    await envoyer({ ...base, heureDebutMinutes: 840, dureeMinutes: 30 }).expect(201);
+  });
+
+  it('refuse une durée hors créneau et une autorisation sans titre', async () => {
+    const typeCongeId = await creerType(TYPE_AUTORISATION);
+    const base = {
+      typeCongeId,
+      debut: SEMAINE.debut,
+      fin: SEMAINE.debut,
+      motif: 'Dentiste',
+      heureDebutMinutes: 540,
+    };
+
+    expect(
+      await regleDe(await envoyer({ ...base, titre: 'Rdv', dureeMinutes: 45 }).expect(409)),
+    ).toBe(REFUS_CONTROLE.CRENEAU_NON_RESPECTE);
+    expect(await regleDe(await envoyer({ ...base, dureeMinutes: 60 }).expect(409))).toBe(
+      REFUS_CONTROLE.AUTORISATION_INCOMPLETE,
+    );
+  });
+
+  it('plafonne une maladie en jours par an', async () => {
+    const typeCongeId = await creerType(TYPE_PLAFONNE);
+    expect(await regleDe(await envoyer({ typeCongeId, ...SEMAINE }).expect(409))).toBe(
+      REFUS_CONTROLE.PLAFOND_ANNUEL,
+    );
   });
 
   // -------------------------------------------------------------------------
