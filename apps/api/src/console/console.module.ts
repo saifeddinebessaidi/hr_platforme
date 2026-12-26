@@ -3,6 +3,7 @@ import { AuthModule } from '../auth/auth.module';
 import { AuthzModule } from '../authz/authz.module';
 import { UsersModule } from '../users/users.module';
 import { AbonnementService } from './abonnement.service';
+import { AdministrateursConsoleService } from './administrateurs.service';
 import { BasesConsoleController } from './bases.controller';
 import { BasesConsoleService } from './bases.service';
 import { CreationEntrepriseService } from './creation-entreprise.service';
@@ -30,6 +31,7 @@ import { EntreprisesConsoleService } from './entreprises.service';
     EntreprisesConsoleService,
     CreationEntrepriseService,
     AbonnementService,
+    AdministrateursConsoleService,
     BasesConsoleService,
   ],
   exports: [AbonnementService],
