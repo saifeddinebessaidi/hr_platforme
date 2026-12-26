@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { apiFetch } from '@/lib/api';
 import { messageDErreur, useActions, useListe, useRessource } from './confidentialite-commun';
+import { dateFr } from '@/lib/format';
 
 /**
  * Onglet « Rétention » de `CFG-PRV-001` (`HRP-099`, `CA-1`, `CA-5`).
@@ -122,7 +123,7 @@ export function OngletRetention({
 
       <BandeauActions erreur={actions.erreur} succes={actions.succes} />
 
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">{t('retention.legende')}</caption>
           <thead>
@@ -188,7 +189,7 @@ export function OngletRetention({
       {edite === null ? null : (
         <section
           aria-label={t('retention.edition.legende')}
-          className="border-border space-y-3 rounded-md border p-4"
+          className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
         >
           <h2 className="font-medium">
             {t('retention.edition.titre', { categorie: t(`retention.categories.${edite}`) })}
@@ -282,7 +283,7 @@ export function OngletRetention({
             {passages.items.map((rapport) => (
               <li key={rapport.execute}>
                 {t('retention.passages.ligne', {
-                  date: rapport.execute.slice(0, 10),
+                  date: dateFr(rapport.execute),
                   total: rapport.total,
                 })}
               </li>

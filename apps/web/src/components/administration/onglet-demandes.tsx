@@ -8,6 +8,7 @@ import {
   traitementExige,
   type ApercuAnonymisation,
   type DemandeAcces,
+  type EmployeFiche,
   type LienSigne,
   type ResumeExportPersonnel,
   type StatutDemandeAcces,
@@ -19,7 +20,10 @@ import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { BandeauActions } from '@/components/organisation/elements';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { apiFetch, apiTelecharger } from '@/lib/api';
+import { dateFr } from '@/lib/format';
 import {
   messageDErreur,
   phraseDeRefusAnonymisation,
@@ -64,6 +68,8 @@ export function OngletDemandes({ peutConfigurer }: { peutConfigurer: boolean }):
   const [version, setVersion] = React.useState(0);
   const recharger = React.useCallback(() => setVersion((n) => n + 1), []);
   const demandes = useListe<DemandeAcces>('/confidentialite/demandes', version);
+  // Partis compris : la demande vient souvent d'un ancien salarié.
+  const employes = useListe<EmployeFiche>('/employes?inclurePartis=true', 0);
   const actions = useActions(recharger, t, tErreurs);
 
   const [saisie, setSaisie] = React.useState({
@@ -162,7 +168,7 @@ export function OngletDemandes({ peutConfigurer }: { peutConfigurer: boolean }):
       {peutConfigurer ? (
         <section
           aria-label={t('demandes.nouvelle.legende')}
-          className="border-border space-y-3 rounded-md border p-4"
+          className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
         >
           <h2 className="font-medium">{t('demandes.nouvelle.titre')}</h2>
 
@@ -171,20 +177,37 @@ export function OngletDemandes({ peutConfigurer }: { peutConfigurer: boolean }):
               <label htmlFor="demande-employe" className="block text-sm font-medium">
                 {t('demandes.nouvelle.employe')}
               </label>
-              <Input
+              <Select
                 id="demande-employe"
                 value={saisie.employeId}
-                onChange={(e) => setSaisie({ ...saisie, employeId: e.target.value })}
-              />
+                onChange={(e) => {
+                  const choisi = employes.items.find((ligne) => ligne.id === e.target.value);
+                  // Le demandeur est le plus souvent l'intéressé : proposé, modifiable.
+                  setSaisie({
+                    ...saisie,
+                    employeId: e.target.value,
+                    demandeur: choisi ? `${choisi.prenom} ${choisi.nom}` : saisie.demandeur,
+                  });
+                }}
+              >
+                <option value="">{t('demandes.nouvelle.choisirEmploye')}</option>
+                {employes.items.map((ligne) => (
+                  <option key={ligne.id} value={ligne.id}>
+                    {t('demandes.nouvelle.dossier', {
+                      nom: `${ligne.prenom} ${ligne.nom}`,
+                      matricule: ligne.matricule,
+                    })}
+                  </option>
+                ))}
+              </Select>
             </div>
 
             <div className="space-y-1">
               <label htmlFor="demande-type" className="block text-sm font-medium">
                 {t('demandes.nouvelle.type')}
               </label>
-              <select
+              <Select
                 id="demande-type"
-                className="border-input h-9 w-full rounded-md border px-3 text-sm"
                 value={saisie.type}
                 onChange={(e) => setSaisie({ ...saisie, type: e.target.value as TypeDemandeAcces })}
               >
@@ -193,7 +216,7 @@ export function OngletDemandes({ peutConfigurer }: { peutConfigurer: boolean }):
                     {t(`demandes.types.${type.toLowerCase()}`)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div className="space-y-1">
@@ -236,7 +259,10 @@ export function OngletDemandes({ peutConfigurer }: { peutConfigurer: boolean }):
         ) : (
           <ul className="space-y-3">
             {ouvertes.map((demande) => (
-              <li key={demande.id} className="border-border space-y-3 rounded-md border p-4">
+              <li
+                key={demande.id}
+                className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
+              >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="font-medium">
                     {t('demandes.ligne.titre', {
@@ -254,7 +280,7 @@ export function OngletDemandes({ peutConfigurer }: { peutConfigurer: boolean }):
                 <p className="text-muted-foreground text-sm">
                   {t('demandes.ligne.recue', {
                     demandeur: demande.demandeur,
-                    date: demande.recueLe,
+                    date: dateFr(demande.recueLe),
                     statut: t(`demandes.statuts.${demande.statut.toLowerCase()}`),
                   })}
                 </p>
@@ -306,9 +332,9 @@ export function OngletDemandes({ peutConfigurer }: { peutConfigurer: boolean }):
                       <label htmlFor={`statut-${demande.id}`} className="block text-sm font-medium">
                         {t('demandes.traitement.statut')}
                       </label>
-                      <select
+                      <Select
                         id={`statut-${demande.id}`}
-                        className="border-input h-9 rounded-md border px-3 text-sm"
+                        className="w-auto"
                         value={statut}
                         onChange={(e) => setStatut(e.target.value as StatutDemandeAcces)}
                       >
@@ -317,7 +343,7 @@ export function OngletDemandes({ peutConfigurer }: { peutConfigurer: boolean }):
                             {t(`demandes.statuts.${candidat.toLowerCase()}`)}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </div>
 
                     <div className="space-y-1">
@@ -327,10 +353,9 @@ export function OngletDemandes({ peutConfigurer }: { peutConfigurer: boolean }):
                       >
                         {t('demandes.traitement.texte')}
                       </label>
-                      <textarea
+                      <Textarea
                         id={`traitement-${demande.id}`}
                         rows={3}
-                        className="border-input w-full rounded-md border px-3 py-2 text-sm"
                         value={traitement}
                         onChange={(e) => setTraitement(e.target.value)}
                         aria-describedby={`traitement-aide-${demande.id}`}

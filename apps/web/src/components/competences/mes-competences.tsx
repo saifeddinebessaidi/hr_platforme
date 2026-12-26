@@ -47,7 +47,10 @@ export function MesCompetences(): React.JSX.Element {
         ) : (
           <ul className="space-y-2 text-sm">
             {(analyses.valeur ?? []).map((analyse) => (
-              <li key={analyse.id} className="border-border rounded-md border p-3">
+              <li
+                key={analyse.id}
+                className="border-border-soft bg-card shadow-card rounded-xl border p-4"
+              >
                 <p className="font-medium">{analyse.documentTitre}</p>
                 <p className="text-muted-foreground text-xs">
                   {t('analyses.realiseeLe', { date: formatDateTime(analyse.realiseeLe) })}

@@ -40,7 +40,7 @@ export function JetonsServiceEcran(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold">{t('titre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
         <p className="text-muted-foreground text-sm">{t('explication')}</p>
       </div>
 
@@ -71,7 +71,7 @@ export function JetonsServiceEcran(): React.JSX.Element {
         ) : liste.items.length === 0 ? (
           <p className="text-sm">{t('liste.aucun')}</p>
         ) : (
-          <ul className="divide-border divide-y rounded-md border">
+          <ul className="border-border-soft bg-card shadow-card divide-border divide-y rounded-xl border">
             {liste.items.map((jeton) => (
               <LigneJeton key={jeton.id} jeton={jeton} t={t} revoque={recharger} />
             ))}
@@ -85,7 +85,10 @@ export function JetonsServiceEcran(): React.JSX.Element {
 function Usage({ t }: { t: Traduire }): React.JSX.Element {
   const base = `${API_BASE_URL}/${API_PREFIX}/service/paie`;
   return (
-    <section aria-labelledby="jetons-usage" className="space-y-2 rounded-md border p-4">
+    <section
+      aria-labelledby="jetons-usage"
+      className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4"
+    >
       <h2 id="jetons-usage" className="text-base font-semibold">
         {t('usage.titre')}
       </h2>
@@ -191,13 +194,13 @@ function Creation({
   return (
     <form
       aria-labelledby="jeton-creation"
-      className="space-y-3 rounded-md border p-4"
+      className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
       onSubmit={(e) => void soumettre(e)}
     >
       <h2 id="jeton-creation" className="text-base font-semibold">
         {t('creation.titre')}
       </h2>
-      <FormField id="jeton-nom" label={t('creation.nom')} hint={t('creation.nomAide')}>
+      <FormField required id="jeton-nom" label={t('creation.nom')} hint={t('creation.nomAide')}>
         <Input
           id="jeton-nom"
           value={nom}
@@ -207,6 +210,7 @@ function Creation({
         />
       </FormField>
       <FormField
+        required
         id="jeton-expiration"
         label={t('creation.expireLe')}
         hint={t('creation.expireLeAide')}

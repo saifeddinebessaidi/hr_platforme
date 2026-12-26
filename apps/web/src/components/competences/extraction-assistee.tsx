@@ -16,6 +16,7 @@ import * as React from 'react';
 import { useRessource } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { ChoixNiveau, messageDeRefus } from './competences-employe';
@@ -89,7 +90,7 @@ export function ExtractionAssistee({
   return (
     <section
       aria-labelledby="extraction-titre"
-      className="border-border space-y-4 rounded-md border p-4"
+      className="border-border-soft bg-card shadow-card space-y-4 rounded-xl border p-4"
     >
       <header className="space-y-1">
         <h3 id="extraction-titre" className="font-semibold">
@@ -118,9 +119,9 @@ export function ExtractionAssistee({
             <label htmlFor="extraction-document" className="text-sm font-semibold">
               {t('document')}
             </label>
-            <select
+            <Select
               id="extraction-document"
-              className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+              className="w-auto"
               value={documentId}
               onChange={(e) => setDocumentId(e.target.value)}
             >
@@ -130,7 +131,7 @@ export function ExtractionAssistee({
                   {d.titre}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <Button type="submit" disabled={enCours || documentId === ''}>
             {enCours ? t('analyseEnCours') : t('lancer')}
@@ -327,9 +328,9 @@ function Proposition({
           <label htmlFor={`${idBase}-competence`} className="text-sm font-semibold">
             {t('competenceRetenue')}
           </label>
-          <select
+          <Select
             id={`${idBase}-competence`}
-            className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+            className="w-auto"
             value={competenceId}
             onChange={(e) => setCompetenceId(e.target.value)}
           >
@@ -339,7 +340,7 @@ function Proposition({
                 {c.libelle}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <ChoixNiveau
           id={`${idBase}-niveau`}
@@ -370,9 +371,9 @@ function Proposition({
             <label htmlFor={`${idBase}-categorie`} className="text-sm font-semibold">
               {t('categorie')}
             </label>
-            <select
+            <Select
               id={`${idBase}-categorie`}
-              className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+              className="w-auto"
               value={categorie}
               onChange={(e) => setCategorie(e.target.value as CategorieCompetence)}
             >
@@ -381,7 +382,7 @@ function Proposition({
                   {tc(`categories.${c.toLowerCase()}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <Button
             type="button"

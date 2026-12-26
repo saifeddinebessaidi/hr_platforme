@@ -6,15 +6,19 @@ import {
   differenceAudit,
   type AuditDiffLine,
   type AuditEntryResponse,
+  type AuditFiltresResponse,
   type Paginated,
 } from '@hrp/shared';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { DataTable, type DataTableColumn } from '@/components/common/data-table';
+import { useRessource, type Traduire } from '@/components/common/ressources';
+import type { OptionListe } from '@/components/common/selecteur-ajout';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { apiFetch, ApiError, type ClientErrorCode } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 
@@ -63,6 +67,12 @@ function versRequete(filtres: Filtres, page: number): string {
 
 export function JournalAudit(): React.JSX.Element {
   const t = useTranslations('journalAudit');
+
+  const filtresConnus = useRessource<AuditFiltresResponse>('/audit/filtres', 0);
+  const nomDe = (id: string | null): string =>
+    id === null
+      ? t('detail.inconnu')
+      : (filtresConnus.valeur?.acteurs.find((acteur) => acteur.id === id)?.nom ?? id);
 
   const [filtres, setFiltres] = React.useState<Filtres>(FILTRES_VIDES);
   const [saisie, setSaisie] = React.useState<Filtres>(FILTRES_VIDES);
@@ -117,14 +127,13 @@ export function JournalAudit(): React.JSX.Element {
     {
       key: 'actorUserId',
       header: t('colonnes.acteur'),
-      cell: (entree) => entree.actorUserId ?? t('detail.inconnu'),
+      cell: (entree) => nomDe(entree.actorUserId),
     },
-    { key: 'action', header: t('colonnes.action'), cell: (entree) => entree.action },
+    { key: 'action', header: t('colonnes.action'), cell: (entree) => enClair(entree.action, t) },
     {
       key: 'resource',
       header: t('colonnes.ressource'),
-      cell: (entree) =>
-        entree.resourceId ? `${entree.resourceType} · ${entree.resourceId}` : entree.resourceType,
+      cell: (entree) => enClair(entree.resourceType, t),
     },
   ];
 
@@ -140,7 +149,7 @@ export function JournalAudit(): React.JSX.Element {
     setFiltres(FILTRES_VIDES);
   }
 
-  const champ = (cle: keyof Filtres, type: 'date' | 'text'): React.JSX.Element => (
+  const champ = (cle: keyof Filtres, type: 'date'): React.JSX.Element => (
     <div className="space-y-1">
       <Label htmlFor={`filtre-${cle}`}>{t(`filtres.${cle}`)}</Label>
       <Input
@@ -152,18 +161,39 @@ export function JournalAudit(): React.JSX.Element {
     </div>
   );
 
+  const choix = (cle: keyof Filtres, options: readonly OptionListe[]): React.JSX.Element => (
+    <div className="space-y-1">
+      <Label htmlFor={`filtre-${cle}`}>{t(`filtres.${cle}`)}</Label>
+      <Select
+        id={`filtre-${cle}`}
+        value={saisie[cle]}
+        onChange={(evenement) => setSaisie({ ...saisie, [cle]: evenement.target.value })}
+      >
+        <option value="">{t('filtres.tous')}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <form
         aria-label={t('filtres.titre')}
         onSubmit={appliquer}
-        className="border-border grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-3"
+        className="border-border-soft bg-card shadow-card grid gap-4 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-3"
       >
         {champ('depuis', 'date')}
         {champ('jusqua', 'date')}
-        {champ('acteur', 'text')}
-        {champ('typeRessource', 'text')}
-        {champ('action', 'text')}
+        {choix(
+          'acteur',
+          (filtresConnus.valeur?.acteurs ?? []).map(({ id, nom }) => ({ value: id, label: nom })),
+        )}
+        {choix('typeRessource', enOptions(filtresConnus.valeur?.typesRessource, t))}
+        {choix('action', enOptions(filtresConnus.valeur?.actions, t))}
 
         <div className="flex items-end gap-2">
           <Button type="submit">{t('filtres.appliquer')}</Button>
@@ -197,17 +227,51 @@ export function JournalAudit(): React.JSX.Element {
         )}
       />
 
-      <DetailEntree entree={selection} onClose={() => setSelection(null)} />
+      <DetailEntree
+        entree={selection}
+        acteur={nomDe(selection?.actorUserId ?? null)}
+        onClose={() => setSelection(null)}
+      />
     </div>
   );
+}
+
+/** `demande_conge` → « Demande conge » : le code reste reconnaissable, sans souligné. */
+/** Les évènements de connexion portent un code technique en anglais. */
+const CODES_CONNEXION: ReadonlySet<string> = new Set([
+  'auth.account.locked',
+  'auth.login.failed',
+  'auth.login.succeeded',
+  'auth.logout',
+  'auth.mfa.backup_code_used',
+  'auth.mfa.challenge_failed',
+  'auth.mfa.disabled',
+  'auth.mfa.enabled',
+  'auth.mfa.setup_started',
+  'auth.password_reset.completed',
+  'auth.password_reset.failed',
+  'auth.password_reset.requested',
+  'auth.sessions.revoked',
+]);
+
+function enClair(code: string, t: Traduire): string {
+  if (CODES_CONNEXION.has(code)) return t(`connexion.${code.slice(5).replaceAll('.', '_')}`);
+  const mots = code.replaceAll('_', ' ');
+  return mots.charAt(0).toUpperCase() + mots.slice(1);
+}
+
+function enOptions(codes: readonly string[] | undefined, t: Traduire): OptionListe[] {
+  return (codes ?? []).map((code) => ({ value: code, label: enClair(code, t) }));
 }
 
 /** Vue détaillée : la différence champ par champ (`CA-2`, `CA-4`). */
 function DetailEntree({
   entree,
+  acteur,
   onClose,
 }: {
   entree: AuditEntryResponse | null;
+  acteur: string;
   onClose: () => void;
 }): React.JSX.Element | null {
   const t = useTranslations('journalAudit');
@@ -224,9 +288,15 @@ function DetailEntree({
 
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <Entree libelle={t('colonnes.horodatage')} valeur={formatDateTime(entree.occurredAt)} />
-          <Entree libelle={t('detail.acteur')} valeur={entree.actorUserId} />
+          <Entree libelle={t('detail.acteur')} valeur={acteur} />
           <Entree libelle={t('detail.roles')} valeur={entree.actorRoles.join(', ')} />
-          <Entree libelle={t('colonnes.action')} valeur={entree.action} />
+          <Entree libelle={t('colonnes.action')} valeur={enClair(entree.action, t)} />
+          <Entree
+            libelle={t('colonnes.ressource')}
+            valeur={[enClair(entree.resourceType, t), entree.resourceId]
+              .filter(Boolean)
+              .join(' · ')}
+          />
           <Entree libelle={t('detail.motif')} valeur={entree.reason} />
           <Entree libelle={t('detail.adresse')} valeur={entree.ipAddress} />
           <Entree libelle={t('detail.correlation')} valeur={entree.traceId} />

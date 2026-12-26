@@ -2,12 +2,15 @@
 
 import {
   PERMISSION_ASSISTANT,
+  nomDuPays,
   progression,
   type EtapeAssistant,
   type EtatAssistant,
   type ProfilEntreprise,
 } from '@hrp/shared';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import * as React from 'react';
 import { useRessource } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
@@ -16,9 +19,7 @@ import { ImportEmployes } from '@/components/employes/import-employes';
 import { EditeurGrilles } from '@/components/performance/editeur-grille';
 import { ParametresStructure } from '@/components/organisation/parametres-structure';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 
 /**
  * Écran `PLT-SET-001` — assistant de mise en route (HRP-048).
@@ -45,17 +46,48 @@ export function Assistant(): React.JSX.Element {
 
   const recharger = React.useCallback(() => setVersion((n) => n + 1), []);
 
+  // Recharger l'avancement ne doit pas démonter l'étape affichée.
+  const [dernier, setDernier] = React.useState<EtatAssistant | null>(null);
+  if (etat.valeur && etat.valeur !== dernier) setDernier(etat.valeur);
+
   if (!permissions.has(PERMISSION_ASSISTANT)) {
     return <p role="alert">{tErreurs('FORBIDDEN')}</p>;
   }
-  if (etat.chargement) return <p role="status">{t('chargement')}</p>;
-  if (etat.erreur || !etat.valeur) return <p role="alert">{tErreurs('INTERNAL_ERROR')}</p>;
+  if (etat.chargement && !dernier) return <p role="status">{t('chargement')}</p>;
+  if (!dernier) return <p role="alert">{tErreurs('INTERNAL_ERROR')}</p>;
 
-  const assistant = etat.valeur;
+  const assistant = dernier;
   // `CA-2` — on reprend à la première étape incomplète, sauf si
   // l'administrateur a ouvert une autre.
   const courante = etapeOuverte ?? assistant.reprendreA ?? 'profil';
   const pourcentage = progression(assistant);
+  const livrees = assistant.etapes.filter((etape) => etape.livre);
+  const rang = livrees.findIndex((etape) => etape.etape === courante);
+
+  function ouvrir(position: number): void {
+    const etape = livrees[position];
+    if (etape) setEtapeOuverte(etape.etape);
+  }
+
+  /**
+   * Avance d'une étape. Le profil est la seule qui se **déclare** relue ; les
+   * autres se déduisent de ce qui existe, et avancer ne les coche pas.
+   */
+  async function suivant(): Promise<void> {
+    ouvrir(rang + 1);
+    if (courante === 'profil') {
+      try {
+        await apiFetch('/assistant/etapes/profil', {
+          method: 'PUT',
+          body: { statut: 'TERMINEE' },
+        });
+      } catch {
+        // L'étape reste à relire ; rien n'est perdu.
+      }
+    }
+    // Ce qui vient d'être créé dans l'étape fait avancer la barre.
+    recharger();
+  }
 
   return (
     <div className="space-y-6">
@@ -92,19 +124,38 @@ export function Assistant(): React.JSX.Element {
         ))}
       </ol>
 
-      <section className="border-border space-y-4 rounded-md border p-4">
+      <section className="border-border-soft bg-card shadow-card space-y-4 rounded-xl border p-4">
         <header className="space-y-1">
           <h2 className="text-lg font-semibold">{t(`etapes.${courante}.titre`)}</h2>
           <p className="text-muted-foreground text-sm">{t(`etapes.${courante}.aide`)}</p>
         </header>
 
-        {courante === 'profil' ? <EtapeProfil onTermine={recharger} /> : null}
+        {courante === 'profil' ? <EtapeProfil /> : null}
         {courante === 'structure' ? <ParametresStructure /> : null}
         {courante === 'import' ? <ImportEmployes /> : null}
         {courante === 'conges' ? <ParametresConges /> : null}
         {courante === 'evaluation' ? <EditeurGrilles /> : null}
 
-        <Passer etape={courante} onPasse={recharger} />
+        <footer className="border-border-soft flex justify-between gap-2 border-t pt-4">
+          {rang > 0 ? (
+            <Button type="button" variant="outline" onClick={() => ouvrir(rang - 1)}>
+              <ArrowLeft aria-hidden="true" />
+              {t('precedent')}
+            </Button>
+          ) : (
+            <span />
+          )}
+          {rang < livrees.length - 1 ? (
+            <Button type="button" onClick={() => void suivant()}>
+              {t('suivant')}
+              <ArrowRight aria-hidden="true" />
+            </Button>
+          ) : (
+            <Button asChild>
+              <Link href="/tableau-de-bord">{t('terminer')}</Link>
+            </Button>
+          )}
+        </footer>
       </section>
 
       {assistant.acheve ? (
@@ -116,114 +167,31 @@ export function Assistant(): React.JSX.Element {
   );
 }
 
-/** Étape 1 : le profil, pré-rempli — jamais un formulaire vide (`CA-3`). */
-function EtapeProfil({ onTermine }: { onTermine: () => void }): React.JSX.Element {
+/** Étape 1 : ce que l'éditeur a saisi à la création, à relire — pas à refaire. */
+function EtapeProfil(): React.JSX.Element {
   const t = useTranslations('assistant');
   const tErreurs = useTranslations('erreurs');
-
   const profil = useRessource<ProfilEntreprise>('/assistant/profil', 0);
-  const [saisie, setSaisie] = React.useState<ProfilEntreprise | null>(null);
-  const [erreur, setErreur] = React.useState<string | null>(null);
-  const [enCours, setEnCours] = React.useState(false);
 
-  const valeurs = saisie ?? profil.valeur ?? null;
-  if (profil.chargement || !valeurs) return <p role="status">{t('chargement')}</p>;
+  if (profil.chargement) return <p role="status">{t('chargement')}</p>;
+  if (!profil.valeur) return <p role="alert">{tErreurs(profil.erreur ?? 'INTERNAL_ERROR')}</p>;
 
-  async function enregistrer(): Promise<void> {
-    if (!valeurs) return;
-    setEnCours(true);
-    setErreur(null);
-    try {
-      await apiFetch<ProfilEntreprise>('/assistant/profil', {
-        method: 'PUT',
-        body: { nom: valeurs.nom, fuseau: valeurs.fuseau, devise: valeurs.devise },
-      });
-      onTermine();
-    } catch (cause) {
-      setErreur(tErreurs(cause instanceof ApiError ? cause.code : 'INTERNAL_ERROR'));
-    } finally {
-      setEnCours(false);
-    }
-  }
-
-  const poser = (champ: keyof ProfilEntreprise, valeur: string): void =>
-    setSaisie({ ...valeurs, [champ]: valeur });
+  const { nom, pays, fuseau, devise } = profil.valeur;
+  const lignes = [
+    ['nom', nom],
+    ['pays', nomDuPays(pays)],
+    ['fuseau', fuseau],
+    ['devise', devise],
+  ] as const;
 
   return (
-    <div className="space-y-4">
-      {erreur ? (
-        <p role="alert" className="text-destructive-on-surface text-sm">
-          {erreur}
-        </p>
-      ) : null}
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="profil-nom">{t('profil.nom')}</Label>
-          <Input
-            id="profil-nom"
-            value={valeurs.nom}
-            onChange={(evenement) => poser('nom', evenement.target.value)}
-          />
+    <dl className="grid gap-3 sm:grid-cols-2">
+      {lignes.map(([cle, valeur]) => (
+        <div key={cle} className="border-border-soft bg-muted/40 rounded-lg border px-4 py-3">
+          <dt className="text-muted-foreground text-xs">{t(`profil.${cle}`)}</dt>
+          <dd className="mt-1 font-medium">{valeur}</dd>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="profil-fuseau">{t('profil.fuseau')}</Label>
-          <Input
-            id="profil-fuseau"
-            value={valeurs.fuseau}
-            onChange={(evenement) => poser('fuseau', evenement.target.value)}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="profil-devise">{t('profil.devise')}</Label>
-          <Input
-            id="profil-devise"
-            value={valeurs.devise}
-            onChange={(evenement) => poser('devise', evenement.target.value)}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="profil-pays">{t('profil.pays')}</Label>
-          {/*
-            Le pays fonde la facturation et la conformité : il se change depuis
-            la console opérateur (`HRP-020`), pas depuis un assistant.
-          */}
-          <Input id="profil-pays" value={valeurs.pays} disabled />
-        </div>
-      </div>
-
-      <Button type="button" disabled={enCours} onClick={() => void enregistrer()}>
-        {t('profil.enregistrer')}
-      </Button>
-    </div>
-  );
-}
-
-/** Toute étape se passe, et son report reste visible (`CA-5`). */
-function Passer({
-  etape,
-  onPasse,
-}: {
-  etape: EtapeAssistant;
-  onPasse: () => void;
-}): React.JSX.Element {
-  const t = useTranslations('assistant');
-
-  async function passer(): Promise<void> {
-    try {
-      await apiFetch(`/assistant/etapes/${etape}`, {
-        method: 'PUT',
-        body: { statut: 'PASSEE' },
-      });
-      onPasse();
-    } catch {
-      // Un report qui échoue n'est pas une perte : l'étape reste à faire.
-    }
-  }
-
-  return (
-    <Button type="button" variant="ghost" onClick={() => void passer()}>
-      {t('passer')}
-    </Button>
+      ))}
+    </dl>
   );
 }

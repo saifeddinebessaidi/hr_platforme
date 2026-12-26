@@ -22,27 +22,55 @@ export async function CadreAuth({
   children,
 }: CadreAuthProps): Promise<React.JSX.Element> {
   const t = await getTranslations('connexion');
+  const tApplication = await getTranslations('application');
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="flex h-14 items-center justify-end px-4">
-        <ThemeToggle />
-      </header>
-
-      <main
-        id="contenu"
-        className="flex flex-1 items-start justify-center px-4 pb-12 sm:items-center"
-      >
-        <div className="w-full max-w-sm space-y-6">
-          <div className="space-y-1 text-center">
-            <p className="text-muted-foreground text-sm">{t('application')}</p>
-            <h1 className="text-2xl font-semibold">{titre}</h1>
-            {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
-          </div>
-
-          {children}
+    <div className="flex min-h-dvh">
+      {/* Les slogans sont en anglais, tels que la marque les écrit. */}
+      <aside className="from-primary to-chart-2 text-primary-foreground hidden w-1/2 flex-col justify-between bg-gradient-to-br p-12 lg:flex">
+        <p className="flex items-center gap-3 font-semibold">
+          <span
+            aria-hidden="true"
+            className="bg-primary-foreground/15 grid size-10 place-items-center rounded-lg font-bold"
+          >
+            {tApplication('monogramme')}
+          </span>
+          {tApplication('nom')}
+        </p>
+        <div lang="en" className="space-y-3">
+          <p className="text-4xl leading-tight font-semibold tracking-tight text-balance">
+            {tApplication('slogan')}
+          </p>
+          <p className="text-xl">{tApplication('sousSlogan')}</p>
         </div>
-      </main>
+        <span aria-hidden="true" />
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 items-center justify-end px-4">
+          <ThemeToggle />
+        </header>
+
+        <main
+          id="contenu"
+          className="flex flex-1 items-start justify-center px-4 pb-12 sm:items-center"
+        >
+          <div className="w-full max-w-sm space-y-6">
+            <div className="space-y-1 text-center">
+              <p className="text-muted-foreground text-sm">{t('application')}</p>
+              <h1 className="text-2xl font-semibold tracking-tight">{titre}</h1>
+              {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
+            </div>
+
+            {children}
+
+            <p lang="en" className="text-muted-foreground text-center text-sm lg:hidden">
+              <span className="text-foreground block font-medium">{tApplication('slogan')}</span>
+              {tApplication('sousSlogan')}
+            </p>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

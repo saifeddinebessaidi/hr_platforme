@@ -95,13 +95,14 @@ describe('Assistant', () => {
     ).toBeInTheDocument();
   });
 
-  it('pré-remplit le profil plutôt que d’afficher un formulaire vide (CA-3)', async () => {
+  it('montre le profil saisi par l’éditeur, sans rien laisser modifier (CA-3)', async () => {
     router(etat());
     rendre(<Assistant />);
 
-    expect(await screen.findByLabelText('Nom de l’entreprise')).toHaveValue('Entreprise A');
-    // Le pays fonde la facturation : il se change depuis la console opérateur.
-    expect(screen.getByLabelText('Pays')).toBeDisabled();
+    expect(await screen.findByText('Entreprise A')).toBeInTheDocument();
+    expect(screen.getByText('Tunisie')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
   it('désactive les étapes dont le contenu n’est pas livré', async () => {
@@ -120,15 +121,22 @@ describe('Assistant', () => {
     expect(await screen.findByRole('tablist')).toBeInTheDocument();
   });
 
-  it('reporte une étape à la demande', async () => {
+  it('avance avec « Suivant », et n’offre plus de passer une étape', async () => {
     router(etat());
     rendre(<Assistant />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Passer cette étape' }));
+    const suivant = await screen.findByRole('button', { name: 'Suivant' });
+    expect(screen.queryByRole('button', { name: /Passer/ })).not.toBeInTheDocument();
+    await userEvent.click(suivant);
 
-    const appel = apiFetch.mock.calls.find(([c]) => String(c).startsWith('/assistant/etapes/'));
-    expect(appel?.[0]).toBe('/assistant/etapes/profil');
-    expect(appel?.[1].body).toEqual({ statut: 'PASSEE' });
+    expect(
+      await screen.findByRole('heading', { name: 'Sites et départements' }),
+    ).toBeInTheDocument();
+    // Le profil est la seule étape qui se déclare relue.
+    expect(apiFetch).toHaveBeenCalledWith('/assistant/etapes/profil', {
+      method: 'PUT',
+      body: { statut: 'TERMINEE' },
+    });
   });
 
   it('refuse l’écran à qui n’a pas le droit de configurer', async () => {

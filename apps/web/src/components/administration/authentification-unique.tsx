@@ -13,6 +13,7 @@ import { FormField } from '@/components/common/form-field';
 import { useListe, useRessource, type Traduire } from '@/components/common/ressources';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 
@@ -39,7 +40,7 @@ export function AuthentificationUniqueEcran(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold">{t('titre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
         <p className="text-muted-foreground text-sm">{t('explication')}</p>
       </div>
       {lue.erreur ? (
@@ -166,7 +167,10 @@ function Contenu({
 
   return (
     <div className="space-y-6">
-      <section aria-labelledby="sso-plateforme" className="space-y-2 rounded-md border p-3">
+      <section
+        aria-labelledby="sso-plateforme"
+        className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4"
+      >
         <h2 id="sso-plateforme" className="text-base font-semibold">
           {t('plateforme.titre')}
         </h2>
@@ -292,8 +296,8 @@ function Contenu({
               label={t('champs.certificat')}
               hint={certificatRequis ? undefined : t('champs.certificatConserve')}
             >
-              <textarea
-                className="border-input bg-background min-h-24 w-full rounded-md border p-2 font-mono text-xs"
+              <Textarea
+                className="min-h-24 font-mono"
                 value={saisie.certificat}
                 onChange={(e) => changer({ certificat: e.target.value })}
               />

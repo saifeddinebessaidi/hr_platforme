@@ -11,6 +11,7 @@ import * as React from 'react';
 import { useRessource, type Traduire } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { ExtractionAssistee } from './extraction-assistee';
@@ -40,7 +41,7 @@ export function CompetencesEmploye({ employeId }: { employeId: string }): React.
       ) : null}
       {dossier.valeur ? <ListeCompetences competences={dossier.valeur.competences} /> : null}
 
-      {dossier.valeur && permissions.has(PERMISSIONS.EMPLOYES_COMPETENCE_RENSEIGNER) ? (
+      {dossier.valeur?.modifiable && permissions.has(PERMISSIONS.EMPLOYES_COMPETENCE_RENSEIGNER) ? (
         <SaisieManuelle
           employeId={employeId}
           niveauMax={dossier.valeur.niveauMax}
@@ -157,7 +158,7 @@ function SaisieManuelle({
   return (
     <form
       onSubmit={(e) => void enregistrer(e)}
-      className="border-border space-y-3 rounded-md border p-4"
+      className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
       aria-labelledby="saisie-manuelle-titre"
     >
       <h3 id="saisie-manuelle-titre" className="font-semibold">
@@ -168,9 +169,9 @@ function SaisieManuelle({
           <label htmlFor="saisie-competence" className="text-sm font-semibold">
             {t('saisie.competence')}
           </label>
-          <select
+          <Select
             id="saisie-competence"
-            className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+            className="w-auto"
             value={competenceId}
             onChange={(e) => setCompetenceId(e.target.value)}
           >
@@ -180,7 +181,7 @@ function SaisieManuelle({
                 {c.libelle}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <ChoixNiveau id="saisie-niveau" niveau={niveau} niveauMax={niveauMax} changer={setNiveau} />
         <Button type="submit" disabled={enCours || competenceId === ''}>
@@ -213,9 +214,9 @@ export function ChoixNiveau({
       <label htmlFor={id} className="text-sm font-semibold">
         {t('colonnes.niveau')}
       </label>
-      <select
+      <Select
         id={id}
-        className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+        className="w-auto"
         value={niveau}
         onChange={(e) => changer(Number(e.target.value))}
       >
@@ -224,7 +225,7 @@ export function ChoixNiveau({
             {n}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }
@@ -250,8 +251,8 @@ export function messageDeRefus(cause: unknown, t: Traduire): string {
       return t('refus.dejaTranchee', {
         par: String(detail.params?.par ?? '—'),
       });
-    case 'competence-confirmee':
-      return t('refus.confirmeeParManager');
+    case 'competence-lecture-seule':
+      return t('refus.lectureSeule');
     case 'competence-archivee':
       return t('refus.archivee');
     case 'niveau-hors-echelle':

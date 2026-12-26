@@ -1,4 +1,4 @@
-import type { AuditEntryResponse, Paginated } from '@hrp/shared';
+import type { AuditEntryResponse, AuditFiltresResponse, Paginated } from '@hrp/shared';
 import type * as ClientApi from '@/lib/api';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,26 +43,39 @@ const page = (items: AuditEntryResponse[]): Paginated<AuditEntryResponse> => ({
   pageSize: 25,
 });
 
+const FILTRES: AuditFiltresResponse = {
+  acteurs: [{ id: ENTREE.actorUserId ?? '', nom: 'Amina Ben Salah' }],
+  typesRessource: ['employe', 'role'],
+  actions: ['creer', 'modifier'],
+};
+
+function repondre(entrees: Paginated<AuditEntryResponse>): void {
+  apiFetch.mockImplementation((chemin: string) =>
+    Promise.resolve(chemin === '/audit/filtres' ? FILTRES : entrees),
+  );
+}
+
 describe('Journal d’audit', () => {
   beforeEach(() => {
     apiFetch.mockReset();
-    apiFetch.mockResolvedValue(page([ENTREE]));
+    repondre(page([ENTREE]));
   });
 
   it('liste les entrées et annonce le compteur', async () => {
     render(<JournalAudit />);
 
-    expect(await screen.findByText('modifier')).toBeInTheDocument();
-    expect(screen.getByText('employe · emp-42')).toBeInTheDocument();
+    expect(await screen.findByRole('cell', { name: 'Modifier' })).toBeInTheDocument();
+    // Un nom, pas un identifiant technique.
+    expect(await screen.findByRole('cell', { name: 'Amina Ben Salah' })).toBeInTheDocument();
     expect(screen.getByText('1 entrée')).toBeInTheDocument();
   });
 
   it('envoie les filtres à l’API plutôt que de trier côté navigateur (CA-1, CA-3)', async () => {
     const utilisateur = userEvent.setup();
     render(<JournalAudit />);
-    await screen.findByText('modifier');
+    await screen.findByRole('cell', { name: 'Modifier' });
 
-    await utilisateur.type(screen.getByLabelText('Type de ressource'), 'role');
+    await utilisateur.selectOptions(await screen.findByLabelText('Type de ressource'), 'Role');
     await utilisateur.click(screen.getByRole('button', { name: 'Appliquer' }));
 
     await waitFor(() => {
@@ -74,7 +87,7 @@ describe('Journal d’audit', () => {
   });
 
   it('affiche un état vide explicite', async () => {
-    apiFetch.mockResolvedValue(page([]));
+    repondre(page([]));
     render(<JournalAudit />);
 
     expect(
@@ -86,7 +99,7 @@ describe('Journal d’audit', () => {
   it('affiche la différence champ par champ (CA-2)', async () => {
     const utilisateur = userEvent.setup();
     render(<JournalAudit />);
-    await screen.findByText('modifier');
+    await screen.findByRole('cell', { name: 'Modifier' });
 
     await utilisateur.click(screen.getByRole('button', { name: 'Voir le détail' }));
 
@@ -100,7 +113,7 @@ describe('Journal d’audit', () => {
   it('montre qu’un champ sensible a changé sans en montrer la valeur (CA-4)', async () => {
     const utilisateur = userEvent.setup();
     render(<JournalAudit />);
-    await screen.findByText('modifier');
+    await screen.findByRole('cell', { name: 'Modifier' });
 
     await utilisateur.click(screen.getByRole('button', { name: 'Voir le détail' }));
 

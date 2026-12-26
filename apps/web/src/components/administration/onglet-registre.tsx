@@ -4,6 +4,7 @@ import { DELAI_REPONSE_JOURS, type DemandeAcces } from '@hrp/shared';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { DataTable, type DataTableColumn } from '@/components/common/data-table';
+import { BadgeStatut } from '@/components/ui/badge';
 import { useListe } from './confidentialite-commun';
 
 /**
@@ -47,7 +48,11 @@ export function OngletRegistre(): React.JSX.Element {
     {
       key: 'statut',
       header: t('registre.colonnes.statut'),
-      cell: (ligne) => t(`demandes.statuts.${ligne.statut.toLowerCase()}`),
+      cell: (ligne) => (
+        <BadgeStatut statut={ligne.statut}>
+          {t(`demandes.statuts.${ligne.statut.toLowerCase()}`)}
+        </BadgeStatut>
+      ),
     },
     {
       key: 'repondueLe',
