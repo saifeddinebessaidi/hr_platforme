@@ -13,6 +13,7 @@ import * as React from 'react';
 import { FormField } from '@/components/common/form-field';
 import { useRessource } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
+import { SelecteurAjout } from '@/components/common/selecteur-ajout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -124,7 +125,7 @@ function Offre({
   const [enCours, setEnCours] = React.useState(false);
   const [prolongation, setProlongation] = React.useState('');
 
-  const appeler = (chemin: string, body: unknown): void => {
+  const appeler = (chemin: string, body: object): void => {
     setErreur(null);
     setEnCours(true);
     apiFetch(`/postes/demandes/${demandeId}/publications/${publication.id}/${chemin}`, {
@@ -305,22 +306,13 @@ function Formulaire({
       {premiere ? <p className="text-muted-foreground text-sm">{t('publierOuvre')}</p> : null}
 
       <FormField id="plateforme" label={t('plateforme')} hint={t('plateformeAide')} required>
-        <Input
-          list="plateformes-suggerees"
-          maxLength={80}
+        <SelecteurAjout
           value={plateforme}
-          onChange={(evenement) => {
-            setPlateforme(evenement.target.value);
-          }}
+          options={PLATEFORMES_SUGGEREES.map((nom) => ({ value: nom, label: nom }))}
+          onChange={setPlateforme}
+          onAjouter={setPlateforme}
         />
       </FormField>
-      {/* Une liste de **suggestions**, pas un menu déroulant : « autre » est
-          prévu par la spécification, et un menu fermé l'aurait interdit. */}
-      <datalist id="plateformes-suggerees">
-        {PLATEFORMES_SUGGEREES.map((nom) => (
-          <option key={nom} value={nom} />
-        ))}
-      </datalist>
 
       <FormField
         id="lienOffre"
