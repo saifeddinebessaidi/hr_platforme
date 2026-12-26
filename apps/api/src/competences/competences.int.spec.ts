@@ -1,5 +1,4 @@
 import {
-  PERMISSIONS,
   ROLES,
   type CompetenceDetenue,
   type CompetenceFiche,
@@ -58,6 +57,21 @@ describe('Compétences — HRP-105', () => {
       .post(url(`/employes/${dossier}/competences`))
       .set('Cookie', cookie)
       .send(corps);
+
+  /** Une ligne déclarée par l'employé avant décembre 2026 : il ne peut plus en créer. */
+  const ancienneDeclaration = (competenceId: string, niveau: number) =>
+    runWithTenant(TENANT_A, async () => {
+      await prisma.db.employeeSkill.create({
+        data: {
+          tenantId: TENANT_A,
+          employeeId: employeId,
+          skillId: competenceId,
+          level: niveau,
+          source: 'EMPLOYE',
+          assessedOn: new Date('2026-06-01T00:00:00.000Z'),
+        },
+      });
+    });
 
   const lire = (dossier: string, cookie: string) =>
     request(app.getHttpServer())
@@ -258,17 +272,6 @@ describe('Compétences — HRP-105', () => {
       competenceId = (fiche.body as CompetenceFiche).id;
     });
 
-    it('inscrit la source « EMPLOYE » quand l’intéressé déclare', async () => {
-      const reponse = await request(app.getHttpServer())
-        .post(url('/moi/competences'))
-        .set('Cookie', cookieEmploye)
-        .send({ competenceId, niveau: 2 })
-        .expect(201);
-
-      const detenue = reponse.body as CompetenceDetenue;
-      expect(detenue).toMatchObject({ niveau: 2, source: 'EMPLOYE', confirmeeParNom: null });
-    });
-
     it('inscrit « MANAGER » et confirme quand le manager renseigne', async () => {
       const reponse = await enregistrer(employeId, { competenceId, niveau: 3 }, cookieManager);
       expect(reponse.status).toBe(201);
@@ -283,11 +286,9 @@ describe('Compétences — HRP-105', () => {
     it('n’accepte jamais la source du client', async () => {
       // Le schéma est `.strict()` : s'annoncer « MANAGER » n'est pas ignoré,
       // c'est refusé — le client qui l'envoie croit que ça sert.
-      await request(app.getHttpServer())
-        .post(url('/moi/competences'))
-        .set('Cookie', cookieEmploye)
-        .send({ competenceId, niveau: 2, source: 'MANAGER' })
-        .expect(422);
+      await enregistrer(employeId, { competenceId, niveau: 2, source: 'RH' }, cookieManager).expect(
+        422,
+      );
     });
 
     it('refuse un niveau hors de l’échelle de l’entreprise', async () => {
@@ -302,7 +303,7 @@ describe('Compétences — HRP-105', () => {
     });
   });
 
-  describe('CA-7 — l’employé ne retouche pas ce que son manager a validé', () => {
+  describe('L’employé consulte ses compétences, il ne les écrit pas', () => {
     let competenceId: string;
 
     beforeEach(async () => {
@@ -310,24 +311,23 @@ describe('Compétences — HRP-105', () => {
       competenceId = (fiche.body as CompetenceFiche).id;
     });
 
-    it('le refuse par un 403, et dit pourquoi', async () => {
-      await enregistrer(employeId, { competenceId, niveau: 3 }, cookieManager).expect(201);
-
-      const refus = await request(app.getHttpServer())
+    it('n’a plus de porte pour déclarer, et reçoit 403 par celle des dossiers', async () => {
+      await request(app.getHttpServer())
         .post(url('/moi/competences'))
         .set('Cookie', cookieEmploye)
-        .send({ competenceId, niveau: 4 })
-        .expect(403);
-
-      // **403 et non 422** : « cette ligne ne vous appartient plus » n'est pas
-      // « cette valeur est mal formée » (`HRP-035`, même arbitrage).
-      expect(refus.body.details?.[0]).toMatchObject({
-        rule: 'competence-confirmee',
-        params: { motif: 'CONFIRMEE_PAR_MANAGER' },
-      });
+        .send({ competenceId, niveau: 2 })
+        .expect(404);
+      await enregistrer(employeId, { competenceId, niveau: 2 }, cookieEmploye).expect(403);
+      expect((await lire(employeId, cookieRh).expect(200)).body.competences).toEqual([]);
     });
 
-    it('le dit **avant** d’essayer : la ligne se lit en lecture seule, motivée', async () => {
+    it('refuse aussi au manager d’écrire sur son propre dossier', async () => {
+      const refus = await enregistrer(chefId, { competenceId, niveau: 4 }, cookieManager);
+      expect(refus.status).toBe(403);
+      expect(refus.body.details?.[0]).toMatchObject({ rule: 'competence-lecture-seule' });
+    });
+
+    it('lit ses compétences en lecture seule', async () => {
       await enregistrer(employeId, { competenceId, niveau: 3 }, cookieManager).expect(201);
 
       const reponse = await request(app.getHttpServer())
@@ -335,11 +335,14 @@ describe('Compétences — HRP-105', () => {
         .set('Cookie', cookieEmploye)
         .expect(200);
 
-      const ligne = (reponse.body as CompetencesDuDossier).competences[0];
-      expect(ligne).toMatchObject({
+      const dossier = reponse.body as CompetencesDuDossier;
+      expect(dossier.modifiable).toBe(false);
+      expect(dossier.competences[0]).toMatchObject({
+        niveau: 3,
         modifiable: false,
-        motifLectureSeule: 'CONFIRMEE_PAR_MANAGER',
+        motifLectureSeule: 'DROIT_MANQUANT',
       });
+      expect((await lire(employeId, cookieManager).expect(200)).body.modifiable).toBe(true);
     });
 
     it('laisse le manager défaire sa propre validation', async () => {
@@ -349,23 +352,8 @@ describe('Compétences — HRP-105', () => {
       expect((reponse.body as CompetenceDetenue).niveau).toBe(1);
     });
 
-    it('laisse l’employé reprendre sa propre déclaration non confirmée', async () => {
-      await request(app.getHttpServer())
-        .post(url('/moi/competences'))
-        .set('Cookie', cookieEmploye)
-        .send({ competenceId, niveau: 1 })
-        .expect(201);
-
-      await request(app.getHttpServer())
-        .post(url('/moi/competences'))
-        .set('Cookie', cookieEmploye)
-        .send({ competenceId, niveau: 2 })
-        .expect(201);
-    });
-
     it('répond 404 — jamais 403 — sur le dossier d’un collègue', async () => {
       // Hors relation, le dossier n'existe pas pour l'appelant (`HRP-011`).
-      await enregistrer(chefId, { competenceId, niveau: 2 }, cookieEmploye).expect(404);
       await lire(chefId, cookieEmploye).expect(404);
     });
   });
@@ -450,11 +438,7 @@ describe('Compétences — HRP-105', () => {
       // L'employé s'attribue 4 sur l'absorbée, son manager lui reconnaît 2 sur
       // la conservée. C'est **la source** qui l'emporte, pas le niveau : un
       // niveau auto-déclaré n'efface pas une observation du manager.
-      await request(app.getHttpServer())
-        .post(url('/moi/competences'))
-        .set('Cookie', cookieEmploye)
-        .send({ competenceId: js, niveau: 4 })
-        .expect(201);
+      await ancienneDeclaration(js, 4);
       await enregistrer(employeId, { competenceId: javascript, niveau: 2 }, cookieManager).expect(
         201,
       );
@@ -528,6 +512,172 @@ describe('Compétences — HRP-105', () => {
   });
 
   // -------------------------------------------------------------------------
+  // Modification d'une compétence, retrait d'une ligne, fusion qui absorbe
+  // -------------------------------------------------------------------------
+
+  describe('CA-1 — modifier une compétence du référentiel', () => {
+    const modifier = (id: string, corps: object, cookie = cookieRh) =>
+      request(app.getHttpServer())
+        .patch(url(`/competences/${id}`))
+        .set('Cookie', cookie)
+        .send(corps);
+
+    let competenceId: string;
+
+    beforeEach(async () => {
+      competenceId = (
+        (
+          await creerCompetence(
+            { libelle: 'Kotlin', categorie: 'TECHNIQUE', description: 'Langage JVM' },
+            cookieRh,
+          )
+        ).body as CompetenceFiche
+      ).id;
+    });
+
+    it('renomme, recatégorise et décrit, et ne consigne que ce qui a changé', async () => {
+      const fiche = (
+        await modifier(competenceId, {
+          libelle: 'Kotlin (JVM)',
+          categorie: 'METIER',
+          description: 'Langage de la JVM',
+        }).expect(200)
+      ).body as CompetenceFiche;
+      expect(fiche).toMatchObject({
+        libelle: 'Kotlin (JVM)',
+        categorie: 'METIER',
+        description: 'Langage de la JVM',
+      });
+
+      const [entree] = await journalDe('modifier');
+      expect(entree).toMatchObject({
+        resourceType: 'competence',
+        before: { libelle: 'Kotlin', categorie: 'TECHNIQUE', description: 'Langage JVM' },
+        after: { libelle: 'Kotlin (JVM)', categorie: 'METIER', description: 'Langage de la JVM' },
+      });
+    });
+
+    it('rend au journal une description absente comme une chaîne vide, jamais nulle', async () => {
+      const sansDescription = (
+        (await creerCompetence({ libelle: 'Elixir', categorie: 'TECHNIQUE' }, cookieRh))
+          .body as CompetenceFiche
+      ).id;
+      await modifier(sansDescription, { description: 'Langage BEAM' }).expect(200);
+      const [entree] = await journalDe('modifier');
+      expect(entree).toMatchObject({
+        before: { description: '' },
+        after: { description: 'Langage BEAM' },
+      });
+    });
+
+    it('ne consigne rien quand rien n’a changé (HRP-039)', async () => {
+      await modifier(competenceId, { libelle: 'Kotlin' }).expect(200);
+      await modifier(competenceId, {}).expect(200);
+      expect(await journalDe('modifier')).toEqual([]);
+    });
+
+    it('refuse un libellé déjà pris par une autre compétence', async () => {
+      await creerCompetence({ libelle: 'Scala', categorie: 'TECHNIQUE' }, cookieRh).expect(201);
+      const refus = await modifier(competenceId, { libelle: 'SCALA' }).expect(409);
+      expect(refus.body.details?.[0]).toMatchObject({
+        rule: 'libelle-deja-pris',
+        params: { libelle: 'Scala' },
+      });
+    });
+
+    it('répond 404 sur une compétence inconnue, et 403 à un manager', async () => {
+      await modifier('01930000-0000-7000-8000-00000000cafe', { libelle: 'X y' }).expect(404);
+      await modifier(competenceId, { libelle: 'Kotlin 2' }, cookieManager).expect(403);
+    });
+  });
+
+  describe('CA-7 — retirer une ligne de compétence', () => {
+    const retirer = (dossier: string, ligneId: string, cookie: string) =>
+      request(app.getHttpServer())
+        .delete(url(`/employes/${dossier}/competences/${ligneId}`))
+        .set('Cookie', cookie);
+
+    let competenceId: string;
+
+    beforeEach(async () => {
+      competenceId = (
+        (await creerCompetence({ libelle: 'Rust', categorie: 'TECHNIQUE' }, cookieRh))
+          .body as CompetenceFiche
+      ).id;
+    });
+
+    it('retire la ligne, répond 204 sans corps et consigne ce qui a été retiré', async () => {
+      const ligne = (
+        await enregistrer(employeId, { competenceId, niveau: 2 }, cookieRh).expect(201)
+      ).body as CompetenceDetenue;
+      const reponse = await retirer(employeId, ligne.id, cookieRh).expect(204);
+      expect(reponse.text).toBe('');
+      expect((await lire(employeId, cookieRh).expect(200)).body.competences).toEqual([]);
+
+      const [entree] = await journalDe('supprimer');
+      expect(entree).toMatchObject({
+        resourceId: employeId,
+        before: { ligneId: ligne.id, competenceId, niveau: 2 },
+      });
+    });
+
+    it('refuse à l’employé de retirer une compétence', async () => {
+      const ligne = (
+        await enregistrer(employeId, { competenceId, niveau: 3 }, cookieManager).expect(201)
+      ).body as CompetenceDetenue;
+      await retirer(employeId, ligne.id, cookieEmploye).expect(403);
+    });
+
+    it('répond 404 sur une ligne inconnue ou portée par un autre dossier', async () => {
+      const ligne = (await enregistrer(chefId, { competenceId, niveau: 2 }, cookieRh).expect(201))
+        .body as CompetenceDetenue;
+      await retirer(employeId, ligne.id, cookieRh).expect(404);
+      await retirer(employeId, '01930000-0000-7000-8000-00000000cafe', cookieRh).expect(404);
+    });
+
+    it('refuse au salarié la ligne d’un collègue', async () => {
+      const ligne = (await enregistrer(chefId, { competenceId, niveau: 2 }, cookieRh).expect(201))
+        .body as CompetenceDetenue;
+      await retirer(chefId, ligne.id, cookieEmploye).expect(403);
+    });
+  });
+
+  describe('CA-6 — la fusion retient l’absorbée quand elle est la mieux sourcée', () => {
+    it('reporte le niveau et la source de l’absorbée sur la ligne conservée', async () => {
+      const conservee = (
+        (await creerCompetence({ libelle: 'Go', categorie: 'TECHNIQUE' }, cookieRh))
+          .body as CompetenceFiche
+      ).id;
+      const absorbee = (
+        (await creerCompetence({ libelle: 'Golang', categorie: 'TECHNIQUE' }, cookieRh))
+          .body as CompetenceFiche
+      ).id;
+      // L'employé déclare 4 sur la conservée ; son manager observe 2 sur
+      // l'absorbée. La source l'emporte : c'est l'absorbée qui est retenue.
+      await ancienneDeclaration(conservee, 4);
+      await enregistrer(employeId, { competenceId: absorbee, niveau: 2 }, cookieManager).expect(
+        201,
+      );
+
+      await request(app.getHttpServer())
+        .post(url(`/competences/${conservee}/fusionner`))
+        .set('Cookie', cookieRh)
+        .send({ absorbeeId: absorbee })
+        .expect(201);
+
+      const competences = (
+        (await lire(employeId, cookieRh).expect(200)).body as CompetencesDuDossier
+      ).competences;
+      expect(competences).toHaveLength(1);
+      expect(competences[0]).toMatchObject({
+        competenceId: conservee,
+        niveau: 2,
+        source: 'MANAGER',
+      });
+    });
+  });
+
+  // -------------------------------------------------------------------------
   // Autorisation — la portée fait le partage
   // -------------------------------------------------------------------------
 
@@ -538,13 +688,6 @@ describe('Compétences — HRP-105', () => {
 
     it('laisse les RH lire tout dossier de l’entreprise', async () => {
       await lire(chefId, cookieRh).expect(200);
-    });
-
-    it('accorde la lecture et la déclaration à tout le monde, par le rôle implicite', () => {
-      // Figé ici autant que dans la matrice : ce sont ces deux droits qui
-      // rendent `CA-7` possible sans qu'on les accorde dossier par dossier.
-      expect(PERMISSIONS.EMPLOYES_COMPETENCE_CONSULTER).toBe('employes.competence.consulter');
-      expect(PERMISSIONS.EMPLOYES_COMPETENCE_RENSEIGNER).toBe('employes.competence.renseigner');
     });
   });
 });
