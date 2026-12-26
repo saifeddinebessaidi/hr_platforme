@@ -31,7 +31,7 @@ export function createMailTransport(): MailTransport {
 
   return horsProduction || env.MAIL_TRANSPORT === 'fichier'
     ? new FileMailTransport(env.MAIL_DEV_DIR)
-    : new ProviderMailTransport();
+    : new ProviderMailTransport(env.MAIL_API_KEY, env.MAIL_FROM);
 }
 
 @Module({
