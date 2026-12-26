@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { useRessource } from '@/components/common/ressources';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 
@@ -89,7 +90,10 @@ export function PostesOuverts(): React.JSX.Element {
             ) : (
               <ul className="space-y-4">
                 {resultat.postes.map((poste) => (
-                  <li key={poste.demandeId} className="border-border rounded-md border p-4">
+                  <li
+                    key={poste.demandeId}
+                    className="border-border-soft bg-card shadow-card rounded-xl border p-4"
+                  >
                     <CartePoste poste={poste} rafraichir={() => setVersion((v) => v + 1)} />
                   </li>
                 ))}
@@ -288,7 +292,7 @@ function Candidater({
     try {
       await apiFetch(`/moi/postes/${poste.demandeId}/candidature`, {
         method: 'POST',
-        body: JSON.stringify({ motivation }),
+        body: { motivation },
       });
       setMotivation('');
       rafraichir();
@@ -303,12 +307,12 @@ function Candidater({
 
   return (
     <form className="space-y-2" onSubmit={(evenement) => void envoyer(evenement)}>
-      <label className="text-sm font-medium" htmlFor={champ}>
+      <label className="block text-sm font-medium" htmlFor={champ}>
         {t('motivation')}
       </label>
-      <textarea
+      <Textarea
         id={champ}
-        className="border-input bg-background min-h-24 w-full rounded-md border px-3 py-2 text-sm"
+        className="min-h-24"
         value={motivation}
         onChange={(evenement) => setMotivation(evenement.target.value)}
         aria-describedby={`${champ}-preavis`}
