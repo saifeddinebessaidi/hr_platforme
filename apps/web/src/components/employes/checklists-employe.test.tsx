@@ -133,7 +133,7 @@ describe('ChecklistsEmploye', () => {
 
     expect(apiFetch).toHaveBeenCalledWith(
       '/checklists/taches/t-1',
-      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ faite: true }) }),
+      expect.objectContaining({ method: 'PATCH', body: { faite: true } }),
     );
   });
 
