@@ -346,7 +346,13 @@ const distributionScores: Calculateur = async (contexte) => {
  */
 export function absenteLe(date: string) {
   const borne = jour(date);
-  return { status: 'APPROVED' as const, startDate: { lte: borne }, endDate: { gte: borne } };
+  // Une autorisation de quelques heures n'est pas une journée d'absence.
+  return {
+    status: 'APPROVED' as const,
+    durationMinutes: null,
+    startDate: { lte: borne },
+    endDate: { gte: borne },
+  };
 }
 
 const absentsAujourdhui: Calculateur = async (contexte) => ({
@@ -359,6 +365,7 @@ const absencesAVenir: Calculateur = async (contexte) => ({
   valeur: await contexte.prisma.db.leaveRequest.count({
     where: {
       status: 'APPROVED',
+      durationMinutes: null,
       startDate: { gt: jour(contexte.instant), lte: horizon(contexte) },
       ...parDossier(contexte),
     },

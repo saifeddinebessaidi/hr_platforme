@@ -547,19 +547,18 @@ describe('Socle de reporting — indicateurs', () => {
     expect(lignes['Juridique']).toMatchObject({ valeur: 1, masque: false, motifMasquage: null });
   });
 
-  it('masque tout indicateur hors effectif à un manager de moins de cinq personnes — CA-5', async () => {
+  it('masque tout indicateur hors mouvements d’effectif à un manager de moins de cinq personnes — CA-5', async () => {
     const effectif = await indicateurEquipe('effectif', cookiePetitManager);
     expect(effectif.valeur).toBe(3);
     expect(effectif.masque).toBe(false);
-    // La liste nominative, elle, reste sous le seuil (`HRP-097`).
-    expect(effectif.compositionMasquee).toBe(true);
+    expect(effectif.compositionMasquee).toBe(false);
 
-    const turnover = await indicateurEquipe('turnover', cookiePetitManager);
-    expect(turnover.valeur).toBeNull();
-    expect(turnover.masque).toBe(true);
-    expect(turnover.motifMasquage).toBe('EFFECTIF_INSUFFISANT');
+    const solde = await indicateurEquipe('solde_moyen', cookiePetitManager);
+    expect(solde.valeur).toBeNull();
+    expect(solde.masque).toBe(true);
+    expect(solde.motifMasquage).toBe('EFFECTIF_INSUFFISANT');
     // La population reste lisible : c'est elle qui explique le masquage.
-    expect(turnover.population).toBe(3);
+    expect(solde.population).toBe(3);
   });
 
   // -------------------------------------------------------------------------
@@ -812,7 +811,7 @@ describe('Socle de reporting — indicateurs', () => {
       const vue = await tableau({ departementId: juridique });
 
       expect(vue.population).toBe(2);
-      expect(carte(vue, 'turnover')?.masque).toBe(true);
+      expect(carte(vue, 'solde_moyen')?.masque).toBe(true);
       // Un effectif ne se masque pas : une personne au dernier jour, c'est un.
       expect(carte(vue, 'effectif')).toMatchObject({ valeur: 1, masque: false });
     });
@@ -950,7 +949,7 @@ describe('Socle de reporting — indicateurs', () => {
      */
     it('refuse la composition sous le seuil de ré-identification — CA-6', async () => {
       const refus = await request(app.getHttpServer())
-        .get(url('/rapports/indicateurs/effectif/composition'))
+        .get(url('/rapports/indicateurs/absence_jours/composition'))
         .query({ ...PERIODE, departementId: juridique })
         .set('Cookie', cookieRh)
         .expect(409);
@@ -972,7 +971,7 @@ describe('Socle de reporting — indicateurs', () => {
      */
     it('refuse l’export sous le seuil, et sans rien avoir écrit — CA-6', async () => {
       const refus = await request(app.getHttpServer())
-        .get(url('/rapports/indicateurs/effectif/export'))
+        .get(url('/rapports/indicateurs/absence_jours/export'))
         .query({ ...PERIODE, departementId: juridique })
         .set('Cookie', cookieRh)
         .expect(409);
@@ -980,6 +979,12 @@ describe('Socle de reporting — indicateurs', () => {
       expect(refus.body.details?.[0]?.rule).toBe('seuil-reidentification');
       expect(refus.headers['content-disposition']).toBeUndefined();
       expect(refus.text).not.toContain(CSV_BOM);
+    });
+
+    it('ouvre la liste de l’effectif d’une petite population', async () => {
+      const petite = await composition('effectif', { departementId: juridique });
+      expect(petite.total).toBeGreaterThan(0);
+      expect(petite.total).toBeLessThan(5);
     });
 
     it('n’ouvre à un manager que la composition de son équipe — CA-8', async () => {

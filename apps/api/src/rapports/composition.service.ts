@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   COMPOSITIONS,
   INDICATEURS,
+  INDICATEURS_HORS_SEUIL,
   SEUIL_REIDENTIFICATION,
   colonnesComposition,
   motifMasquage,
@@ -152,7 +153,7 @@ export class CompositionService {
     this.indicateurs.exigerIndicateurLisible(code, droits);
 
     const contexte = await this.indicateurs.contextePour(selecteur);
-    this.exigerLeSeuil(contexte);
+    this.exigerLeSeuil(code, contexte);
 
     const dossiers = ancreSurLeDossier(code) ? await this.dossiersDu(contexte) : [];
 
@@ -168,7 +169,9 @@ export class CompositionService {
    * Le refus **nomme la population et le seuil** : « masqué » seul laisserait
    * croire à un droit manquant, et c'est au périmètre qu'il faut toucher.
    */
-  private exigerLeSeuil(contexte: ContexteDeReponse): void {
+  private exigerLeSeuil(code: CodeIndicateur, contexte: ContexteDeReponse): void {
+    // Les mouvements d'effectif n'ont pas de seuil : la portée suffit.
+    if (INDICATEURS_HORS_SEUIL.includes(code)) return;
     if (motifMasquage(contexte.population) === null) return;
 
     throw ApiException.conflict(
