@@ -7,6 +7,7 @@ import { useRessource } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
+import { Input } from '@/components/ui/input';
 
 /**
  * Compétences du poste, **proposées** au dossier recruté (`HRP-115`, `CA-5`).
@@ -122,7 +123,7 @@ export function CompetencesProposees({
             {competence.competenceId in retenues ? (
               <label className="flex items-center gap-2">
                 {t('competences.niveau')}
-                <input
+                <Input
                   type="number"
                   min={1}
                   max={NIVEAU_COMPETENCE_MAX_DEFAUT}
@@ -133,7 +134,7 @@ export function CompetencesProposees({
                       [competence.competenceId]: Number(evenement.target.value),
                     }))
                   }
-                  className="border-border w-16 rounded-md border px-2 py-1"
+                  className="w-16"
                 />
               </label>
             ) : null}

@@ -10,7 +10,7 @@ import {
   type CompetenceFiche,
   type CreerDemandePosteInput,
   type DemandePosteFiche,
-  type DepartementFiche,
+  type ReferentielDemandePoste,
   type ExigenceCompetence,
   type FicheAnnuaire,
   type ModelePosteLigne,
@@ -23,9 +23,13 @@ import * as React from 'react';
 import { FormField } from '@/components/common/form-field';
 import { useListe, useRessource } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
+import { SelecteurNiveau } from '@/components/common/selecteur-niveau';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
+import { IntitulePoste } from './intitule-poste';
 import { messageGeneral, refusParChamp } from './refus';
 
 /**
@@ -121,7 +125,8 @@ function Formulaire({
   const tErreurs = useTranslations('erreurs');
 
   const permissions = usePermissions();
-  const departements = useListe<DepartementFiche>('/departements', 0);
+  const referentiel = useRessource<ReferentielDemandePoste>('/postes/demandes/referentiel', 0);
+  const departements = referentiel.valeur?.departements ?? [];
   const modeles = useListe<ModelePosteLigne>('/postes/modeles?statut=PUBLIE', 0);
 
   /*
@@ -281,8 +286,7 @@ function Formulaire({
           enregistrée réécrirait une provenance qui ne se réécrit pas. */}
       {fiche === null ? (
         <FormField id="demande-modele" label={t('champs.modele')} hint={t('aides.modele')}>
-          <select
-            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+          <Select
             value={modeleId ?? ''}
             onChange={(evenement) => {
               if (evenement.target.value !== '') void appliquerModele(evenement.target.value);
@@ -294,7 +298,7 @@ function Formulaire({
                 {modele.intitule}
               </option>
             ))}
-          </select>
+          </Select>
         </FormField>
       ) : null}
 
@@ -305,10 +309,11 @@ function Formulaire({
           required
           error={refus['intitule']}
         >
-          <Input
+          <IntitulePoste
+            departementId={saisie.departementId}
             value={saisie.intitule}
-            readOnly={lectureSeule}
-            onChange={(evenement) => setSaisie({ ...saisie, intitule: evenement.target.value })}
+            disabled={lectureSeule}
+            onChange={(intitule) => setSaisie({ ...saisie, intitule })}
           />
         </FormField>
 
@@ -319,8 +324,7 @@ function Formulaire({
             required
             error={refus['departementId']}
           >
-            <select
-              className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+            <Select
               value={saisie.departementId}
               disabled={lectureSeule}
               onChange={(evenement) =>
@@ -328,12 +332,12 @@ function Formulaire({
               }
             >
               <option value="">{t('choisir')}</option>
-              {departements.items.map((departement) => (
+              {departements.map((departement) => (
                 <option key={departement.id} value={departement.id}>
                   {departement.nom}
                 </option>
               ))}
-            </select>
+            </Select>
           </FormField>
 
           <ChoixManager
@@ -350,8 +354,7 @@ function Formulaire({
             required
             error={refus['typeContrat']}
           >
-            <select
-              className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+            <Select
               value={saisie.typeContrat}
               disabled={lectureSeule}
               onChange={(evenement) =>
@@ -363,12 +366,11 @@ function Formulaire({
                   {t(`contrats.${type.toLowerCase()}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           </FormField>
 
           <FormField id="demande-motif" label={t('champs.motif')} required error={refus['motif']}>
-            <select
-              className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+            <Select
               value={saisie.motif}
               disabled={lectureSeule}
               onChange={(evenement) => setSaisie({ ...saisie, motif: evenement.target.value })}
@@ -378,7 +380,7 @@ function Formulaire({
                   {t(`motifs.${motif.toLowerCase()}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           </FormField>
 
           <FormField
@@ -398,8 +400,8 @@ function Formulaire({
         </div>
 
         <FormField id="demande-missions" label={t('champs.missions')} error={refus['missions']}>
-          <textarea
-            className="border-input bg-background min-h-32 w-full rounded-md border px-3 py-2 text-sm"
+          <Textarea
+            className="min-h-32"
             value={saisie.missions}
             readOnly={lectureSeule}
             onChange={(evenement) => setSaisie({ ...saisie, missions: evenement.target.value })}
@@ -686,7 +688,7 @@ function Competences({
   };
 
   return (
-    <fieldset className="border-border space-y-3 rounded-md border p-3">
+    <fieldset className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4">
       <legend className="px-1 text-sm font-semibold">{t('competences')}</legend>
 
       {erreur ? (
@@ -716,8 +718,7 @@ function Competences({
                 label={t('champs.exigence')}
                 className="min-w-40"
               >
-                <select
-                  className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+                <Select
                   value={exigence.exigence}
                   disabled={lectureSeule}
                   onChange={(evenement) =>
@@ -734,7 +735,7 @@ function Competences({
                       {t(`exigences.${valeur.toLowerCase()}`)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </FormField>
 
               <FormField
@@ -742,18 +743,11 @@ function Competences({
                 label={t('champs.niveauMin')}
                 className="min-w-28"
               >
-                <Input
-                  type="number"
-                  min={1}
-                  value={String(exigence.niveauMin)}
-                  readOnly={lectureSeule}
-                  onChange={(evenement) =>
-                    changer(
-                      remplacer(competences, index, {
-                        ...exigence,
-                        niveauMin: Number(evenement.target.value),
-                      }),
-                    )
+                <SelecteurNiveau
+                  value={exigence.niveauMin}
+                  disabled={lectureSeule}
+                  onChange={(niveauMin) =>
+                    changer(remplacer(competences, index, { ...exigence, niveauMin }))
                   }
                 />
               </FormField>

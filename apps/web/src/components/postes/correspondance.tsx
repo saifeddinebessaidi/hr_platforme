@@ -14,6 +14,7 @@ import { FormField } from '@/components/common/form-field';
 import { useListe, useRessource } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
 
 /**
@@ -77,8 +78,7 @@ export function Correspondance({ demandeId }: { demandeId: string }): React.JSX.
 
       <div className="grid gap-4 md:grid-cols-2">
         <FormField id="correspondance-departement" label={t('filtres.departement')}>
-          <select
-            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+          <Select
             value={departementId}
             onChange={(evenement) => setDepartementId(evenement.target.value)}
           >
@@ -88,22 +88,18 @@ export function Correspondance({ demandeId }: { demandeId: string }): React.JSX.
                 {departement.nom}
               </option>
             ))}
-          </select>
+          </Select>
         </FormField>
 
         <FormField id="correspondance-site" label={t('filtres.site')}>
-          <select
-            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
-            value={siteId}
-            onChange={(evenement) => setSiteId(evenement.target.value)}
-          >
+          <Select value={siteId} onChange={(evenement) => setSiteId(evenement.target.value)}>
             <option value="">{t('filtres.tousSites')}</option>
             {sites.items.map((site) => (
               <option key={site.id} value={site.id}>
                 {site.nom}
               </option>
             ))}
-          </select>
+          </Select>
         </FormField>
       </div>
 
@@ -224,7 +220,7 @@ function Ligne({
 
       {/* `CA-2` — la décomposition, composante par composante. */}
       {ouverte ? (
-        <div className="border-border space-y-2 rounded-md border p-3 text-sm">
+        <div className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4 text-sm">
           <ul className="space-y-1">
             {ligne.contributions.map((contribution) => (
               <li key={contribution.composante} className="flex flex-wrap gap-x-2">

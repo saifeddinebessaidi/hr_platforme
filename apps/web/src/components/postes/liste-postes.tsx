@@ -5,7 +5,7 @@ import {
   PERMISSIONS,
   SEUIL_POSTE_SANS_OUVERTURE_JOURS,
   STATUTS_DEMANDE_POSTE,
-  type DepartementFiche,
+  type ReferentielDemandePoste,
   type Paginated,
   type PostePilotageLigne,
   type StatutDemandePoste,
@@ -16,10 +16,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import * as React from 'react';
 import { DataTable, type DataTableColumn } from '@/components/common/data-table';
 import { FormField } from '@/components/common/form-field';
-import { useListe, useRessource } from '@/components/common/ressources';
+import { useRessource } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { BadgeStatut } from '@/components/ui/badge';
 
 /**
  * Liste des postes — écran `POS-LST-001` (`HRP-108`).
@@ -82,7 +84,8 @@ export function ListePostes(): React.JSX.Element {
 
   const permissions = usePermissions();
   const filtres = lireFiltres(parametres);
-  const departements = useListe<DepartementFiche>('/departements', 0);
+  const referentiel = useRessource<ReferentielDemandePoste>('/postes/demandes/referentiel', 0);
+  const departements = referentiel.valeur?.departements ?? [];
   const page = useRessource<Paginated<PostePilotageLigne>>(
     `/postes/demandes?${versChemin(filtres)}`,
     0,
@@ -132,7 +135,11 @@ export function ListePostes(): React.JSX.Element {
     {
       key: 'statut',
       header: t('colonnes.statut'),
-      cell: (ligne) => t(`statuts.${ligne.statut.toLowerCase()}`),
+      cell: (ligne) => (
+        <BadgeStatut statut={ligne.statut}>
+          {t(`statuts.${ligne.statut.toLowerCase()}`)}
+        </BadgeStatut>
+      ),
     },
     {
       key: 'anciennete',
@@ -201,8 +208,7 @@ export function ListePostes(): React.JSX.Element {
 
       <div className="grid gap-4 md:grid-cols-4">
         <FormField id="postes-statut" label={t('filtres.statut')}>
-          <select
-            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+          <Select
             value={filtres.statut}
             onChange={(evenement) => poser({ statut: evenement.target.value })}
           >
@@ -212,22 +218,21 @@ export function ListePostes(): React.JSX.Element {
                 {t(`statuts.${statut.toLowerCase()}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </FormField>
 
         <FormField id="postes-departement" label={t('filtres.departement')}>
-          <select
-            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+          <Select
             value={filtres.departementId}
             onChange={(evenement) => poser({ departementId: evenement.target.value })}
           >
             <option value="">{t('filtres.tousDepartements')}</option>
-            {departements.items.map((departement) => (
+            {departements.map((departement) => (
               <option key={departement.id} value={departement.id}>
                 {departement.nom}
               </option>
             ))}
-          </select>
+          </Select>
         </FormField>
 
         <FormField id="postes-du" label={t('filtres.creeeDu')}>

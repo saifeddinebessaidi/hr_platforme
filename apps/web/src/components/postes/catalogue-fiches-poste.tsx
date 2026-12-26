@@ -13,9 +13,14 @@ import * as React from 'react';
 import { FormField } from '@/components/common/form-field';
 import { useListe, useRessource } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
+import { SelecteurNiveau } from '@/components/common/selecteur-niveau';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { ApiError, apiFetch } from '@/lib/api';
+import { IntitulePoste } from './intitule-poste';
+import { formatNumber } from '@/lib/format';
 
 /**
  * Catalogue de fiches de poste — écran `POS-TPL-001` (`HRP-109`,
@@ -247,7 +252,7 @@ function Formulaire({
         {fiche.usage.delaiMoyenCentiemesDeJour === null
           ? t('delaiInconnu')
           : t('delaiMoyen', {
-              jours: (fiche.usage.delaiMoyenCentiemesDeJour / 100).toFixed(1),
+              jours: formatNumber(fiche.usage.delaiMoyenCentiemesDeJour / 100, 1),
             })}
       </p>
 
@@ -264,16 +269,17 @@ function Formulaire({
       ) : null}
 
       <FormField id="fiche-intitule" label={t('champs.intitule')} required>
-        <Input
+        <IntitulePoste
+          source="/postes/modeles/referentiel"
           value={intitule}
-          readOnly={lectureSeule}
-          onChange={(evenement) => setIntitule(evenement.target.value)}
+          disabled={lectureSeule}
+          onChange={(intitule) => setIntitule(intitule)}
         />
       </FormField>
 
       <FormField id="fiche-missions" label={t('champs.missions')} hint={t('aides.missions')}>
-        <textarea
-          className="border-input bg-background min-h-32 w-full rounded-md border px-3 py-2 text-sm"
+        <Textarea
+          className="min-h-32"
           value={missions}
           readOnly={lectureSeule}
           onChange={(evenement) => setMissions(evenement.target.value)}
@@ -421,7 +427,7 @@ function Competences({
   );
 
   return (
-    <fieldset className="border-border space-y-3 rounded-md border p-3">
+    <fieldset className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4">
       <legend className="px-1 text-sm font-semibold">{t('competences')}</legend>
 
       {competences.length === 0 ? (
@@ -449,8 +455,7 @@ function Competences({
                   label={t('champs.exigence')}
                   className="min-w-40"
                 >
-                  <select
-                    className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+                  <Select
                     value={exigence.exigence}
                     disabled={lectureSeule}
                     onChange={(evenement) =>
@@ -467,7 +472,7 @@ function Competences({
                         {t(`exigences.${valeur.toLowerCase()}`)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </FormField>
 
                 <FormField
@@ -475,18 +480,11 @@ function Competences({
                   label={t('champs.niveauMin')}
                   className="min-w-28"
                 >
-                  <Input
-                    type="number"
-                    min={1}
-                    value={String(exigence.niveauMin)}
-                    readOnly={lectureSeule}
-                    onChange={(evenement) =>
-                      changer(
-                        remplacer(competences, index, {
-                          ...exigence,
-                          niveauMin: Number(evenement.target.value),
-                        }),
-                      )
+                  <SelecteurNiveau
+                    value={exigence.niveauMin}
+                    disabled={lectureSeule}
+                    onChange={(niveauMin) =>
+                      changer(remplacer(competences, index, { ...exigence, niveauMin }))
                     }
                   />
                 </FormField>
@@ -507,8 +505,7 @@ function Competences({
 
       {lectureSeule ? null : (
         <FormField id="ajouter-competence" label={t('champs.ajouter')}>
-          <select
-            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+          <Select
             value=""
             onChange={(evenement) => {
               const choisie = evenement.target.value;
@@ -525,7 +522,7 @@ function Competences({
                 {competence.libelle}
               </option>
             ))}
-          </select>
+          </Select>
         </FormField>
       )}
     </fieldset>
