@@ -191,6 +191,7 @@ export class DecisionCongesService {
     const disponible = decompteDuSolde
       ? await this.soldeSiLisible(ligne.employeeId, fiche.typeCongeId, acteur)
       : null;
+    const engage = disponible === null ? 0 : await this.engageParLaDemande(id);
     const peutDecider =
       agissantPour !== null ||
       (await this.aLaPorteeSurLeDossier(
@@ -204,8 +205,8 @@ export class DecisionCongesService {
       demandeur,
       decompte,
       soldeLisible: disponible !== null,
-      soldeDemiJournees: disponible,
-      soldeApresDemiJournees: disponible === null ? null : disponible - fiche.demiJournees,
+      soldeDemiJournees: disponible === null ? null : disponible + engage,
+      soldeApresDemiJournees: disponible,
       decompteDuSolde,
       absencesEquipe,
       historique,
@@ -367,6 +368,7 @@ export class DecisionCongesService {
           debut: fiche.debut,
           fin: fiche.fin,
           demiJournees: fiche.demiJournees,
+          dureeMinutes: fiche.dureeMinutes,
           soumiseLe: fiche.soumiseLe,
         };
       }),
@@ -778,6 +780,26 @@ export class DecisionCongesService {
       return null;
     }
     return this.demandes.disponible(employeId, typeCongeId);
+  }
+
+  /**
+   * Ce que cette demande retient ou a consommé, en demi-journées.
+   *
+   * Le disponible est la somme de tous les mouvements (`HRP-058`) : dès le
+   * dépôt, il compte déjà la réservation. Retrancher encore la durée la
+   * compterait deux fois. Une demande refusée ou annulée ne retient plus rien.
+   *
+   * Hors portée : appelé une fois le droit sur le solde établi.
+   */
+  private async engageParLaDemande(demandeId: string): Promise<number> {
+    const total = await runWithoutAuthzScope(
+      async () =>
+        await this.prisma.db.leaveBalanceMovement.aggregate({
+          where: { requestId: demandeId },
+          _sum: { quantityHalfDays: true },
+        }),
+    );
+    return -(total._sum.quantityHalfDays ?? 0);
   }
 
   /**
