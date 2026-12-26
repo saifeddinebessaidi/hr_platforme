@@ -24,6 +24,7 @@ import { EmployesModule } from './employes/employes.module';
 import { DocumentsController } from './documents/documents.controller';
 import { DocumentsModule } from './documents/documents.module';
 import { FichiersModule } from './fichiers/fichiers.module';
+import { JustificatifsCongeController } from './conges/justificatifs.controller';
 import { ImportsController } from './imports/imports.controller';
 import { ImportsModule } from './imports/imports.module';
 import { HealthModule } from './health/health.module';
@@ -31,7 +32,6 @@ import { MailModule } from './mail/mail.module';
 import { MoiModule } from './moi/moi.module';
 import { NotificationModule } from './notifications/notification.module';
 import { EmployeCourantGuard } from './moi/employe-courant.guard';
-import { ChampsEmployeGuard } from './organisation/champs-employe.guard';
 import { PerformanceModule } from './performance/performance.module';
 import { CongesModule } from './conges/conges.module';
 import { PostesModule } from './postes/postes.module';
@@ -84,14 +84,9 @@ import { UsersModule } from './users/users.module';
     // Après la garde : il ouvre, pour la durée du handler, la portée qu'elle
     // vient de calculer. L'extension Prisma la lit de là.
     { provide: APP_INTERCEPTOR, useClass: AuthzScopeInterceptor },
-    // Liste blanche des champs modifiables par l'employé (HRP-035). Globale
-    // pour la même raison que la précédente, même si elle ne tranche que les
-    // routes marquées `@ModificationParEmploye()` : une garde de sécurité
-    // qu'il faut penser à poser protège ce à quoi on a pensé, pas le reste.
-    { provide: APP_GUARD, useClass: ChampsEmployeGuard },
     // `RG-SEC-02` — l'identité de l'employé vient de la session sous `moi/`,
-    // jamais d'un paramètre (`HRP-068`). Globale pour la même raison que les
-    // deux précédentes : une règle de forme doit valoir pour les endpoints
+    // jamais d'un paramètre (`HRP-068`). Globale pour la même raison que la
+    // précédente : une règle de forme doit valoir pour les endpoints
     // qu'on ajoutera, pas seulement pour ceux auxquels on a pensé.
     { provide: APP_GUARD, useClass: EmployeCourantGuard },
     // Limitation de débit des endpoints sensibles (`HRP-101`, `CA-6`).
@@ -136,6 +131,8 @@ export class AppModule implements NestModule {
     //
     // Le plafond laisse la place à l'encodage, qui gonfle d'un tiers le
     // maximum de 10 Mo posé par `HRP-044`.
-    consumer.apply(json({ limit: '16mb' })).forRoutes(DocumentsController, ImportsController);
+    consumer
+      .apply(json({ limit: '16mb' }))
+      .forRoutes(DocumentsController, ImportsController, JustificatifsCongeController);
   }
 }
