@@ -55,7 +55,12 @@ export const politiquesPrimeFragment = defineFragment({
         name: 'Prime annuelle de performance',
         status: 'ACTIVE',
         // Population vide : tout le monde. Une entreprise qui n'a pas encore
-        // décidé de découpage n'a rien à remplir (`HRP-099`).
+        // décidé de découpage n'a rien à remplir (`HRP-099`). Écrite en toutes
+        // lettres : ces colonnes sont `NOT NULL` sans défaut en base, et les
+        // omettre faisait échouer le seed sur une base vierge.
+        eligibleDepartmentIds: [],
+        eligibleGradeIds: [],
+        eligibleSiteIds: [],
         minTenureMonths: 6,
         eligibleStatuses: ['ACTIVE'],
         base: 'SALAIRE_ELIGIBLE',
