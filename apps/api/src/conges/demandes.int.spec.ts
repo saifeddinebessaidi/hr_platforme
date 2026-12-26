@@ -195,6 +195,32 @@ describe('Demandes de congé — endpoints', () => {
     request(app.getHttpServer()).post(url('/conges/demandes')).set('Cookie', cookie).send(corps);
 
   // -------------------------------------------------------------------------
+  // Les types proposés à qui demande un congé
+  // -------------------------------------------------------------------------
+
+  it('rend les types de congé à un salarié, sans la permission de politique', async () => {
+    const reponse = await request(app.getHttpServer())
+      .get(url('/conges/demandes/types'))
+      .set('Cookie', cookieSalarie)
+      .expect(200);
+
+    expect((reponse.body as { code: string }[]).map(({ code }) => code).sort()).toEqual([
+      'CP',
+      'MALADIE',
+      'SANS-SOLDE',
+    ]);
+    // L'écran de paramétrage, lui, reste fermé.
+    await request(app.getHttpServer())
+      .get(url('/conges/types'))
+      .set('Cookie', cookieSalarie)
+      .expect(403);
+  });
+
+  it('refuse les types de congé sans session', async () => {
+    await request(app.getHttpServer()).get(url('/conges/demandes/types')).expect(401);
+  });
+
+  // -------------------------------------------------------------------------
   // CA-1 et CA-3 — l'aperçu
   // -------------------------------------------------------------------------
 
