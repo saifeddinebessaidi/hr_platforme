@@ -194,6 +194,8 @@ model Tenant {
   invitations               Invitation[]
   sites                     Site[]
   departments               Department[]
+  teams                     Team[]
+  jobRoles                  JobRole[]
   grades                    Grade[]
   customFields              CustomField[]
   employees                 Employee[]
@@ -596,6 +598,7 @@ model MfaChallenge {
 enum EmployeeChangeType {
   POSTE
   DEPARTEMENT
+  EQUIPE
   MANAGER
   GRADE
   SITE
@@ -751,6 +754,10 @@ model Role {
   label String @db.VarChar(120)
 
   isSystem Boolean @default(false) @map("is_system")
+
+  /// Rôle fourni dont l'entreprise a ajusté les permissions : un
+  /// réalignement sur le catalogue ne doit pas défaire ce choix.
+  isCustomized Boolean @default(false) @map("is_customized")
 
   /// Portées compatibles avec ce rôle. Une attribution hors de cette liste est
   /// refusée (CA-3) : « manager de toute l'entreprise » n'est pas un manager.
@@ -1218,6 +1225,7 @@ model Department {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   employees            Employee[]            @relation("EmployeeDepartment")
+  teams                Team[]
   demandesPoste        JobRequest[]
   budgetsPrime         BonusBudget[]
   recommandationsPrime BonusRecommendation[]
@@ -1227,6 +1235,60 @@ model Department {
   @@index([tenantId, parentId])
   @@index([tenantId, status])
   @@map("department")
+}
+
+/// Équipe d'un département : le deuxième niveau de l'organisation.
+model Team {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  tenantId String @map("tenant_id") @db.Uuid
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  departmentId String     @map("department_id") @db.Uuid
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  code String @db.VarChar(32)
+  name String @db.VarChar(120)
+
+  status StructureStatus @default(ACTIVE)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  roles     JobRole[]
+  employees Employee[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, departmentId, name])
+  @@index([tenantId, status])
+  @@map("team")
+}
+
+/// Rôle RH d'une équipe : le troisième niveau. Son libellé est l'intitulé de
+/// poste du dossier employé (`job_title`), recopié à l'affectation.
+model JobRole {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  tenantId String @map("tenant_id") @db.Uuid
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  teamId String @map("team_id") @db.Uuid
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  code String @db.VarChar(32)
+  name String @db.VarChar(120)
+
+  status StructureStatus @default(ACTIVE)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  employees Employee[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, teamId, name])
+  @@index([tenantId, status])
+  @@map("job_role")
 }
 
 /// Niveau de classification d'un poste.
@@ -1341,6 +1403,22 @@ model CustomField {
   @@map("custom_field")
 }
 
+enum EmployeeGender {
+  FEMALE
+  MALE
+
+  @@map("employee_gender")
+}
+
+enum LeaveNature {
+  CONGE
+  MALADIE
+  AUTORISATION
+  AUTRE
+
+  @@map("leave_nature")
+}
+
 // ---------------------------------------------------------------------------
 // Employé — HRP-036
 // ---------------------------------------------------------------------------
@@ -1400,6 +1478,20 @@ model Employee {
   /// contrainte qui tient le refus de suppression de `HRP-033` (CA-2) le jour
   /// où des employés existent, et non le comptage applicatif, qui ne fait que
   /// le dire plus tôt et plus clairement.
+  /// Équipe et rôle RH (retours de décembre 2026). Facultatifs : les dossiers
+  /// antérieurs n'en portent pas.
+  teamId    String?  @map("team_id") @db.Uuid
+  team      Team?    @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  jobRoleId String?  @map("job_role_id") @db.Uuid
+  jobRole   JobRole? @relation(fields: [jobRoleId], references: [id], onDelete: Restrict)
+
+  /// Données personnelles : lues avec les coordonnées (`HRP-040`).
+  gender    EmployeeGender?
+  birthDate DateTime?       @map("birth_date") @db.Date
+
+  /// Régime horaire hebdomadaire : 40 ou 48 heures.
+  weeklyHours Int? @map("weekly_hours") @db.SmallInt
+
   departmentId String     @map("department_id") @db.Uuid
   department   Department @relation("EmployeeDepartment", fields: [departmentId], references: [id], onDelete: Restrict)
 
@@ -1418,6 +1510,11 @@ model Employee {
   /// `UNION`, qui s'arrête d'elle-même.
   managerId String?   @map("manager_id") @db.Uuid
   manager   Employee? @relation("EmployeeManager", fields: [managerId], references: [id], onDelete: Restrict)
+
+  /// Manager cité par un import avant d'exister : matricule ou adresse, en
+  /// minuscules. Le lien se fait à son arrivée ; un déclencheur vide la colonne
+  /// dès qu'un manager est posé.
+  pendingManagerRef String? @map("pending_manager_ref") @db.VarChar(254)
 
   directReports Employee[] @relation("EmployeeManager")
 
@@ -1531,7 +1628,7 @@ model Employee {
   anonymizedAt DateTime? @map("anonymized_at")
 
   /// Demandes d'accès portant sur ce dossier (`HRP-099`).
-  privacyRequests PrivacyRequest[] @relation("EmployeePrivacyRequests")
+  privacyRequests PrivacyRequest[]        @relation("EmployeePrivacyRequests")
   changeRequests  EmployeeChangeRequest[] @relation("EmployeeChangeRequests")
 
   /// Forme comparable du nom, du poste et du matricule, pour l'annuaire
@@ -1570,6 +1667,7 @@ model Employee {
   @@index([tenantId, departmentId, status])
   @@index([tenantId, siteId, status])
   @@index([tenantId, status])
+  @@index([tenantId, teamId])
   @@map("employee")
 }
 
@@ -1596,7 +1694,7 @@ model EmployeeChangeRequest {
   employee   Employee @relation("EmployeeChangeRequests", fields: [employeeId], references: [id], onDelete: Cascade)
 
   /// Les valeurs **au moment de la demande**, pour les seuls champs touchés.
-  before Json
+  before  Json
   /// Les valeurs demandées — sous-ensemble de poste, département, site,
   /// grade, manager.
   changes Json
@@ -2189,6 +2287,16 @@ model LeaveType {
   /// sens qu'avec `carryOver`, ce qu'une contrainte `CHECK` impose.
   carryOverCapHalfDays Int? @map("carry_over_cap_half_days")
 
+  /// Congé, maladie ou autorisation : la nature décide des réglages applicables.
+  nature LeaveNature @default(AUTRE)
+
+  /// Plafond annuel (maladie), en demi-journées.
+  annualCapHalfDays Int? @map("annual_cap_half_days")
+  /// Plafond quotidien (autorisation), en minutes.
+  dailyCapMinutes   Int? @map("daily_cap_minutes")
+  /// Créneau d'une autorisation : 30 ou 60 minutes.
+  slotMinutes       Int? @map("slot_minutes")
+
   countingMode LeaveCountingMode @default(OUVRE) @map("counting_mode")
 
   /// Délai de préavis exigé, en **jours civils** avant le premier jour
@@ -2584,6 +2692,12 @@ model LeaveRequest {
   /// Décompte **figé**, en demi-journées, tel que `HRP-059` l'a calculé au
   /// moment de la soumission.
   halfDays Int @map("half_days")
+
+  /// Autorisation : titre, heure de début et durée en minutes. `halfDays` vaut
+  /// alors zéro, et la demande tient sur un seul jour (`CHECK` en base).
+  title           String? @db.VarChar(120)
+  startMinute     Int?    @map("start_minute")
+  durationMinutes Int?    @map("duration_minutes")
 
   status LeaveRequestStatus @default(PENDING)
 
