@@ -1,4 +1,10 @@
-import { PERMISSIONS, type ApercuMatrice, type MatriceRoles, type RoleMatrice } from '@hrp/shared';
+import {
+  PERMISSIONS,
+  ROLES,
+  type ApercuMatrice,
+  type MatriceRoles,
+  type RoleMatrice,
+} from '@hrp/shared';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ClientApi from '@/lib/api';
@@ -31,6 +37,7 @@ const ADMIN: RoleMatrice = {
   code: 'tenant_admin',
   libelle: 'Administrateur',
   systeme: true,
+  ajuste: false,
   porteesAutorisees: ['ENTREPRISE'],
   porteeParDefaut: 'ENTREPRISE',
   permissions: [PERMISSIONS.ADMINISTRATION_ROLE_CONFIGURER],
@@ -43,6 +50,7 @@ const PERSONNALISE: RoleMatrice = {
   code: 'rh_local',
   libelle: 'RH local',
   systeme: false,
+  ajuste: false,
   porteesAutorisees: ['DEPARTEMENT', 'ENTREPRISE'],
   porteeParDefaut: 'DEPARTEMENT',
   permissions: [PERMISSIONS.EMPLOYES_FICHE_CONSULTER],
@@ -117,9 +125,42 @@ beforeEach(() => {
   });
 });
 
+const RESPONSABLE: RoleMatrice = {
+  ...PERSONNALISE,
+  id: 'r-rh',
+  code: ROLES.HR_MANAGER,
+  libelle: 'Responsable RH',
+  systeme: true,
+  comptesActifs: 1,
+};
+
+const avecRoles = (...roles: RoleMatrice[]): void => {
+  apiFetch.mockImplementation((chemin: string) =>
+    Promise.resolve(chemin.includes('/apercu') ? APERCU : { ...MATRICE, roles }),
+  );
+};
+
+/** Ouvre le rôle personnalisé, dans la vue par rôle. */
+async function ouvrirRhLocal(): Promise<void> {
+  await userEvent.click(await screen.findByRole('button', { name: /RH local/ }));
+}
+
+const appelDe = (chemin: string): unknown =>
+  (apiFetch.mock.calls.find((args: unknown[]) => args[0] === chemin)?.[1] as { body?: unknown })
+    ?.body;
+
 describe('CFG-ROL-001', () => {
+  it('ouvre sur le Responsable RH, modifiable sans passer par une copie', async () => {
+    avecRoles(ADMIN, RESPONSABLE, PERSONNALISE);
+    render(<MatriceRolesEcran />);
+
+    expect(await screen.findByRole('heading', { name: 'Responsable RH' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Consulter une fiche employé' })).toBeEnabled();
+  });
+
   it('range les permissions par domaine et montre la portée du rôle — CA-1', async () => {
     render(<MatriceRolesEcran />);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Vue d’ensemble' }));
     const table = await screen.findByRole('table');
 
     expect(within(table).getByRole('columnheader', { name: /Administrateur/ })).toHaveTextContent(
@@ -127,140 +168,151 @@ describe('CFG-ROL-001', () => {
     );
     expect(within(table).getByText('RH local')).toBeInTheDocument();
     expect(within(table).getByText('Employés')).toBeInTheDocument();
-    expect(within(table).getByText('Administration')).toBeInTheDocument();
     expect(
       within(table).getByRole('rowheader', { name: /Consulter un salaire/ }),
     ).toHaveTextContent('sensible');
-  });
-
-  it('coche ce que chaque rôle accorde, et ferme toutes les cases au repos', async () => {
-    render(<MatriceRolesEcran />);
-    await screen.findByRole('table');
-
-    const fiche = screen.getByRole('checkbox', {
+    const fiche = within(table).getByRole('checkbox', {
       name: 'Consulter une fiche employé — RH local',
     });
     expect(fiche).toBeChecked();
-    // Tant qu'aucune colonne n'est ouverte, rien n'est modifiable : la
-    // matrice se lit avant de s'éditer.
     expect(fiche).toBeDisabled();
   });
 
-  it('refuse l’édition d’un rôle système et propose de le dupliquer — CA-2', async () => {
+  it('verrouille le rôle Administrateur et propose d’en tirer un autre — CA-2', async () => {
     render(<MatriceRolesEcran />);
-    await screen.findByRole('table');
+    await userEvent.click(await screen.findByRole('button', { name: /Administrateur/ }));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Voir' }));
-
-    expect(screen.getByText(/ne se modifie pas/)).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(/verrouillé/);
+    expect(screen.getByRole('button', { name: 'Créer à partir de ce rôle' })).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Dupliquer pour personnaliser' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('checkbox', { name: 'Configurer les rôles — Administrateur' }),
+      screen.getByRole('checkbox', { name: 'Configurer les rôles (sensible)' }),
     ).toBeDisabled();
   });
 
-  /*
-   * `CA-5` — le bouton d'enregistrement n'existe pas avant l'aperçu : un
-   * aperçu qu'on peut sauter n'est pas un aperçu (`HRP-057`).
-   */
-  it('n’offre l’enregistrement qu’après l’aperçu — CA-5', async () => {
+  it('n’enregistre qu’après l’aperçu et la confirmation nommée — CA-3, CA-5, CA-7', async () => {
     render(<MatriceRolesEcran />);
-    await screen.findByRole('table');
-    await userEvent.click(screen.getByRole('button', { name: 'Modifier' }));
+    await ouvrirRhLocal();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Consulter un salaire/ }));
 
+    expect(screen.getByText('1 changement non enregistré')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Enregistrer' })).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Aperçu de l’impact' }));
-
-    expect(await screen.findByText(/3 compte\(s\) concerné\(s\)/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument();
-  });
-
-  it('exige de confirmer chaque permission sensible — CA-3', async () => {
-    render(<MatriceRolesEcran />);
-    await screen.findByRole('table');
-    await userEvent.click(screen.getByRole('button', { name: 'Modifier' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Aperçu de l’impact' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Vérifier avant d’enregistrer' }));
 
     const enregistrer = await screen.findByRole('button', { name: 'Enregistrer' });
-    expect(enregistrer).toBeDisabled();
+    expect(screen.getByText(/3 comptes concernés/)).toBeInTheDocument();
     expect(screen.getByText(/données confidentielles/)).toBeInTheDocument();
+    expect(enregistrer).toBeDisabled();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'J’accorde Consulter un salaire' }));
+    await userEvent.click(enregistrer);
 
-    await userEvent.click(
-      screen.getByRole('checkbox', { name: /J’accorde employes.salaire.consulter/ }),
-    );
-    expect(enregistrer).toBeEnabled();
-  });
-
-  it('envoie le jeu complet et les codes confirmés — CA-3, CA-7', async () => {
-    render(<MatriceRolesEcran />);
-    await screen.findByRole('table');
-    await userEvent.click(screen.getByRole('button', { name: 'Modifier' }));
-    await userEvent.click(
-      screen.getByRole('checkbox', { name: 'Consulter un salaire — RH local' }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Aperçu de l’impact' }));
-    await userEvent.click(
-      await screen.findByRole('checkbox', { name: /J’accorde employes.salaire.consulter/ }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
-
-    const appel = apiFetch.mock.calls.find(
-      (args: unknown[]) => args[0] === '/roles/r-custom/permissions',
-    );
-    expect(appel).toBeDefined();
-    const corps = JSON.parse(String((appel?.[1] as { body: string }).body)) as {
-      permissions: string[];
-      confirmerSensibles: string[];
-    };
-    expect(corps.permissions.sort()).toEqual([
+    // L'objet lui-même : une chaîne serait encodée deux fois par `apiFetch`.
+    const corps = appelDe('/roles/r-custom/permissions') as Record<string, string[]>;
+    expect([...corps['permissions']!].sort()).toEqual([
       PERMISSIONS.EMPLOYES_FICHE_CONSULTER,
       PERMISSIONS.EMPLOYES_SALAIRE_CONSULTER,
     ]);
-    expect(corps.confirmerSensibles).toEqual([PERMISSIONS.EMPLOYES_SALAIRE_CONSULTER]);
+    expect(corps['confirmerSensibles']).toEqual([PERMISSIONS.EMPLOYES_SALAIRE_CONSULTER]);
+    expect(await screen.findByText('Permissions enregistrées.')).toBeInTheDocument();
   });
 
-  it('périme l’aperçu dès qu’on retouche la grille', async () => {
+  it('périme l’aperçu dès qu’on retouche la saisie', async () => {
     render(<MatriceRolesEcran />);
-    await screen.findByRole('table');
-    await userEvent.click(screen.getByRole('button', { name: 'Modifier' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Aperçu de l’impact' }));
+    await ouvrirRhLocal();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Consulter un salaire/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Vérifier avant d’enregistrer' }));
     await screen.findByRole('button', { name: 'Enregistrer' });
 
-    await userEvent.click(
-      screen.getByRole('checkbox', { name: 'Consulter une fiche employé — RH local' }),
-    );
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Consulter une fiche employé' }));
 
     expect(screen.queryByRole('button', { name: 'Enregistrer' })).not.toBeInTheDocument();
+  });
+
+  it('coche un domaine entier, puis rend la saisie d’origine', async () => {
+    render(<MatriceRolesEcran />);
+    await ouvrirRhLocal();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tout cocher : Employés' }));
+    expect(screen.getByRole('checkbox', { name: /Consulter un salaire/ })).toBeChecked();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.getByRole('checkbox', { name: /Consulter un salaire/ })).not.toBeChecked();
+  });
+
+  it('rétablit les droits d’origine d’un rôle ajusté', async () => {
+    avecRoles({ ...RESPONSABLE, ajuste: true, permissions: [] });
+    render(<MatriceRolesEcran />);
+    expect(await screen.findByText('Ajusté')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Rétablir les droits d’origine' }));
+
+    expect(screen.getByRole('checkbox', { name: 'Consulter une fiche employé' })).toBeChecked();
+  });
+
+  it('crée un rôle depuis un autre, sous un nom libre', async () => {
+    render(<MatriceRolesEcran />);
+    await ouvrirRhLocal();
+    await userEvent.click(screen.getByRole('button', { name: 'Nouveau rôle' }));
+    const dialogue = await screen.findByRole('dialog');
+    const nom = within(dialogue).getByLabelText(/Nom du rôle/);
+
+    await userEvent.type(nom, 'rh LOCAL');
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Créer le rôle' }));
+    expect(within(dialogue).getByText('Un rôle porte déjà ce nom.')).toBeInTheDocument();
+    expect(appelDe('/roles/r-custom/dupliquer')).toBeUndefined();
+
+    await userEvent.clear(nom);
+    await userEvent.type(nom, 'Chargée de paie');
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Créer le rôle' }));
+
+    expect(appelDe('/roles/r-custom/dupliquer')).toEqual({
+      code: 'chargee_de_paie',
+      libelle: 'Chargée de paie',
+    });
+  });
+
+  it('supprime un rôle créé par l’entreprise après confirmation, jamais un rôle fourni', async () => {
+    avecRoles(RESPONSABLE, PERSONNALISE);
+    render(<MatriceRolesEcran />);
+    await screen.findByRole('heading', { name: 'Responsable RH' });
+    expect(screen.queryByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument();
+
+    await ouvrirRhLocal();
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Supprimer' }),
+    );
+
+    expect(apiFetch).toHaveBeenCalledWith('/roles/r-custom', { method: 'DELETE' });
   });
 
   it('n’ouvre aucune édition à qui ne fait que consulter', async () => {
     permissions.mockReturnValue(new Set([PERMISSIONS.ADMINISTRATION_ROLE_CONSULTER]));
     render(<MatriceRolesEcran />);
-    await screen.findByRole('table');
+    await ouvrirRhLocal();
 
-    expect(screen.queryByRole('button', { name: 'Modifier' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Voir' })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Consulter une fiche employé' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Nouveau rôle' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tout cocher/ })).not.toBeInTheDocument();
   });
 
-  it('filtre les lignes par la recherche', async () => {
+  it('filtre par la recherche, sans tenir compte des accents', async () => {
     render(<MatriceRolesEcran />);
-    await screen.findByRole('table');
+    await ouvrirRhLocal();
 
-    await userEvent.type(screen.getByLabelText('Rechercher une permission'), 'salaire');
+    await userEvent.type(screen.getByLabelText('Rechercher une permission'), 'EMPLOYÉ');
 
-    expect(screen.getByText('Consulter un salaire')).toBeInTheDocument();
+    expect(screen.getByText('Consulter une fiche employé')).toBeInTheDocument();
     expect(screen.queryByText('Configurer les rôles')).not.toBeInTheDocument();
     // Un domaine vidé par la recherche ne s'affiche pas.
     expect(screen.queryByText('Administration')).not.toBeInTheDocument();
   });
 
-  it('ne pose aucune violation d’accessibilité', async () => {
+  it('ne pose aucune violation d’accessibilité, dans les deux vues', async () => {
     const { container } = render(<MatriceRolesEcran />);
-    await screen.findByRole('table');
+    await ouvrirRhLocal();
+    attendreAucuneViolation(container, 'CFG-ROL-001');
 
+    await userEvent.click(screen.getByRole('tab', { name: 'Vue d’ensemble' }));
     attendreAucuneViolation(container, 'CFG-ROL-001');
   });
 });
