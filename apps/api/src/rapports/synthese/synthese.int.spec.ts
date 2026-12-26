@@ -318,15 +318,14 @@ describe('HRP-131 — synthèses de rapports', () => {
 
       expect(reponse.porte).toBe('EQUIPE');
       expect(reponse.statut).toBe('GENEREE');
-      // Trois collaborateurs : l'effectif se lit (l'annuaire le montre déjà),
-      // le turnover non.
+      // Trois collaborateurs : l'effectif se lit, le solde moyen non.
       expect(reponse.sources.find((fait) => fait.code === 'effectif')?.valeur).toBe(3);
       expect(reponse.exclus).toContainEqual({
-        code: 'turnover',
-        libelle: 'Turnover',
+        code: 'solde_moyen',
+        libelle: 'Solde moyen disponible',
         motif: 'EFFECTIF_INSUFFISANT',
       });
-      expect(chargesRecues[0]?.faits.some((fait) => fait.code === 'turnover')).toBe(false);
+      expect(chargesRecues[0]?.faits.some((fait) => fait.code === 'solde_moyen')).toBe(false);
     });
 
     it('CA-1 — chaque porte déclare sa permission : le manager ne prend pas celle des RH', async () => {
