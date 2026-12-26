@@ -24,6 +24,7 @@ import {
   type PrevisualiserCandidatsInput,
   type PourvoirDemandePosteInput,
   type PreRemplissageEmploye,
+  type ReferentielDemandePoste,
 } from '@hrp/shared';
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
@@ -97,6 +98,18 @@ export class DemandesPosteController {
     @Body(zodPipe(previsualiserCandidatsSchema)) corps: PrevisualiserCandidatsInput,
   ): Promise<ApercuCandidatsInterne> {
     return this.candidats.previsualiser(corps);
+  }
+
+  /**
+   * Départements et rôles proposés par le formulaire et par les filtres.
+   *
+   * Le manager dépose des demandes mais ne détient pas
+   * `organisation.structure.consulter` : ses listes restaient vides.
+   */
+  @Get('referentiel')
+  @RequierePermission(PERMISSIONS.POSTES_DEMANDE_CONSULTER)
+  async referentiel(): Promise<ReferentielDemandePoste> {
+    return this.postes.referentiel();
   }
 
   /**

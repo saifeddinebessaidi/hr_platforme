@@ -12,6 +12,7 @@ import {
   type ModelePosteLigne,
   type ModifierModelePosteInput,
   type PreRemplissageDemandePoste,
+  type ReferentielDemandePoste,
 } from '@hrp/shared';
 import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
@@ -20,6 +21,7 @@ import { RequierePermission } from '../authz/permission.decorator';
 import { ApiException } from '../common/errors/api-exception';
 import { zodPipe } from '../common/pipes/zod-validation.pipe';
 import { ModelesPosteService } from './modeles.service';
+import { PostesService } from './postes.service';
 
 /**
  * Modèles de fiches de poste (`HRP-109`, `EXI-POS-02`, écran `POS-TPL-001`).
@@ -48,7 +50,10 @@ const idSchema = z.uuid();
 
 @Controller('postes/modeles')
 export class ModelesPosteController {
-  constructor(private readonly modeles: ModelesPosteService) {}
+  constructor(
+    private readonly modeles: ModelesPosteService,
+    private readonly postes: PostesService,
+  ) {}
 
   @Get()
   @RequierePermission(PERMISSIONS.POSTES_MODELE_CONSULTER)
@@ -57,6 +62,13 @@ export class ModelesPosteController {
     @Req() requete: Request,
   ): Promise<ModelePosteLigne[]> {
     return this.modeles.lister(query, peutConfigurer(requete));
+  }
+
+  /** Les intitulés proposés : l'administrateur ne lit pas les demandes de poste. */
+  @Get('referentiel')
+  @RequierePermission(PERMISSIONS.POSTES_MODELE_CONSULTER)
+  async referentiel(): Promise<ReferentielDemandePoste> {
+    return this.postes.referentiel();
   }
 
   @Get(':id')

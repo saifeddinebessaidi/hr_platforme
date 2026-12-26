@@ -845,6 +845,23 @@ describe('Modèles de fiches de poste — HRP-109', () => {
       ).toBe(403);
     });
 
+    it('l’administrateur crée un modèle et lit les intitulés proposés', async () => {
+      const admin = (
+        await auth.createUser({ tenantId: TENANT_A, email: 'adm@a.tn', password: MOT_DE_PASSE })
+      ).id;
+      await runWithTenant(TENANT_A, () =>
+        app.get(RoleAssignmentService).assignSystemRole(admin, ROLES.TENANT_ADMIN),
+      );
+      const cookie = `hrp_session=${(await auth.ouvrirSession(admin)).token}`;
+
+      expect((await creerModele(corpsModele(), cookie)).status).toBe(201);
+      const intitules = await request(app.getHttpServer())
+        .get(url('/postes/modeles/referentiel'))
+        .set('Cookie', cookie);
+      expect(intitules.status).toBe(200);
+      expect(intitules.body).toHaveProperty('roles');
+    });
+
     it('un salarié sans rôle n’ouvre pas le catalogue', async () => {
       expect((await listerModeles('', cookieEmploye)).status).toBe(403);
     });

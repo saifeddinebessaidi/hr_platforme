@@ -219,6 +219,31 @@ describe('Demandes de poste — HRP-106', () => {
     await app.close();
   });
 
+  describe('Référentiel du formulaire', () => {
+    const referentiel = (cookie: string) =>
+      request(app.getHttpServer()).get(url('/postes/demandes/referentiel')).set('Cookie', cookie);
+
+    it('rend les départements actifs à un manager', async () => {
+      const reponse = await referentiel(cookieChef);
+
+      expect(reponse.status).toBe(200);
+      expect(reponse.body).toEqual({
+        departements: [{ id: departementId, nom: 'Technique' }],
+        roles: [],
+      });
+    });
+
+    it('le refuse à un salarié, qui ne dépose pas de demande', async () => {
+      const salarie = (
+        await auth.createUser({ tenantId: TENANT_A, email: 's@a.tn', password: MOT_DE_PASSE })
+      ).id;
+      await runWithTenant(TENANT_A, () => attributions.assignSystemRole(salarie, ROLES.EMPLOYEE));
+      const session = `hrp_session=${(await auth.ouvrirSession(salarie)).token}`;
+
+      expect((await referentiel(session)).status).toBe(403);
+    });
+  });
+
   // -------------------------------------------------------------------------
   // CA-1 — RG-POS-01
   // -------------------------------------------------------------------------

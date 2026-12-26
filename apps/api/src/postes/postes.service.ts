@@ -32,6 +32,7 @@ import {
   type ModifierDemandePosteInput,
   type Paginated,
   type PostePilotageLigne,
+  type ReferentielDemandePoste,
   type StatutDemandePoste,
 } from '@hrp/shared';
 import { runWithoutAuthzScope } from '../authz/authz-context';
@@ -101,6 +102,26 @@ export class PostesService {
   // -------------------------------------------------------------------------
   // Lecture
   // -------------------------------------------------------------------------
+
+  /** Les noms de la structure active, pour le formulaire et les filtres. */
+  async referentiel(): Promise<ReferentielDemandePoste> {
+    const [departements, roles] = await Promise.all([
+      this.prisma.db.department.findMany({
+        where: { status: 'ACTIVE' },
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.db.jobRole.findMany({
+        where: { status: 'ACTIVE', team: { status: 'ACTIVE' } },
+        select: { name: true, team: { select: { departmentId: true } } },
+        orderBy: { name: 'asc' },
+      }),
+    ]);
+    return {
+      departements: departements.map(({ id, name }) => ({ id, nom: name })),
+      roles: roles.map(({ name, team }) => ({ nom: name, departementId: team.departmentId })),
+    };
+  }
 
   /**
    * Les demandes qu'on a le droit de lire.
