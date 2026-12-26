@@ -2,37 +2,49 @@
 
 import {
   DEMI_JOURNEES_PAR_JOUR,
+  GENRES,
   PERMISSIONS,
+  REGIMES_HORAIRES,
   RYTHME_COMPLET,
-  type ChampPersonnaliseFiche,
+  bornesEmbauche,
+  cleLibelle,
+  rythmePourRegime,
   type ChangementDemande,
+  type DepartementFiche,
   type EmployeFiche,
+  type EquipeFiche,
   type FicheEmployeComplete,
   type GradeFiche,
   type PreRemplissageEmploye,
+  type RegimeHoraire,
   type ReponseSalaire,
+  type RoleRhFiche,
   type SiteFiche,
-  type DepartementFiche,
-  type ValeurChamp,
 } from '@hrp/shared';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
+import { ChampCode } from '@/components/common/champ-code';
 import { FormField } from '@/components/common/form-field';
+import { SelecteurDevise, SelecteurPays, SelecteurVille } from '@/components/common/lieu';
 import { useListe, useRessource } from '@/components/common/ressources';
+import { SelecteurAjout, type OptionListe } from '@/components/common/selecteur-ajout';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import { ChangementEnAttente, champsEnAttente, messageChangement } from './changements-dossier';
+import { messageDErreur } from '@/components/organisation/commun';
 import { messageGeneral, refusParChamp } from './commun';
 
 /**
  * Écran `EMP-PRO-002` — créer ou modifier un dossier employé (HRP-039).
  *
  * **Un seul composant pour les deux gestes**, et ce n'est pas une économie de
- * lignes : les deux formulaires portent les mêmes sections, les mêmes
- * rattachements et les mêmes champs personnalisés. Les dédoubler ferait
+ * lignes : les deux formulaires portent les mêmes sections et les mêmes
+ * rattachements. Les dédoubler ferait
  * diverger la création de la modification au premier champ ajouté — et c'est
  * toujours celui qu'on oublie de l'autre côté.
  *
@@ -58,12 +70,23 @@ const COORDONNEES = [
   'emailPersonnel',
   'adresse',
   'codePostal',
-  'ville',
   'pays',
+  'ville',
   'contactUrgenceNom',
   'contactUrgenceLien',
   'contactUrgenceTelephone',
 ] as const;
+
+/** Liens proposés pour le contact d'urgence ; on peut en écrire un autre. */
+const LIENS_CONTACT: readonly string[] = [
+  'Conjoint(e)',
+  'Père',
+  'Mère',
+  'Enfant',
+  'Frère',
+  'Sœur',
+  'Ami(e)',
+];
 
 type Texte = Record<string, string>;
 
@@ -107,10 +130,15 @@ function depuisLaFiche(fiche: EmployeFiche | null): Texte {
     emailPro: fiche.emailPro,
     poste: fiche.poste,
     departementId: fiche.departementId,
+    equipeId: texteDe(fiche.equipeId),
+    roleId: texteDe(fiche.roleId),
     siteId: fiche.siteId,
     gradeId: texteDe(fiche.gradeId),
     managerId: texteDe(fiche.managerId),
     dateEmbauche: fiche.dateEmbauche,
+    regimeHeures: texteDe(fiche.regimeHeures),
+    genre: texteDe(fiche.genre),
+    dateNaissance: texteDe(fiche.dateNaissance),
   };
   for (const cle of COORDONNEES) depart[cle] = texteDe(fiche[cle]);
   return depart;
@@ -149,10 +177,12 @@ export function FormulaireEmploye({
       : null,
     0,
   );
-  const sites = useListe<SiteFiche>('/sites', 0);
-  const departements = useListe<DepartementFiche>('/departements', 0);
-  const grades = useListe<GradeFiche>('/grades', 0);
-  const champs = useListe<ChampPersonnaliseFiche>('/champs-personnalises', 0);
+  // Archivés compris : le rattachement d'un ancien dossier reste nommé.
+  const sites = useListe<SiteFiche>('/sites?inclureArchives=true', 0);
+  const departements = useListe<DepartementFiche>('/departements?inclureArchives=true', 0);
+  const equipes = useListe<EquipeFiche>('/equipes?inclureArchives=true', 0);
+  const roles = useListe<RoleRhFiche>('/roles-rh?inclureArchives=true', 0);
+  const grades = useListe<GradeFiche>('/grades?inclureArchives=true', 0);
   const collegues = useListe<EmployeFiche>('/employes', 0);
   const salaire = useRessource<ReponseSalaire>(
     !creation && peutLireSalaire ? `/employes/${employeId}/salaire` : null,
@@ -187,8 +217,9 @@ export function FormulaireEmploye({
         fiche={charge}
         sites={sites.items}
         departements={departements.items}
+        equipes={equipes.items}
+        roles={roles.items}
         grades={grades.items}
-        champs={champs.items.filter((champ) => champ.statut === 'ACTIVE')}
         collegues={collegues.items}
       />
 
@@ -217,8 +248,9 @@ interface SaisieProps {
   fiche: EmployeFiche | null;
   sites: readonly SiteFiche[];
   departements: readonly DepartementFiche[];
+  equipes: readonly EquipeFiche[];
+  roles: readonly RoleRhFiche[];
   grades: readonly GradeFiche[];
-  champs: readonly ChampPersonnaliseFiche[];
   collegues: readonly EmployeFiche[];
 }
 
@@ -228,13 +260,15 @@ function Saisie({
   fiche,
   sites,
   departements,
+  equipes,
+  roles,
   grades,
-  champs,
   collegues,
 }: SaisieProps): React.JSX.Element {
   const t = useTranslations('employes');
   const tErreurs = useTranslations('erreurs');
   const tChangements = useTranslations('changementsDossier');
+  const tStructure = useTranslations('parametres');
   const router = useRouter();
   // Relit le bandeau des quatre yeux après chaque enregistrement.
   const [versionChangement, setVersionChangement] = React.useState(0);
@@ -248,23 +282,85 @@ function Saisie({
    */
   const coordonneesOuvertes = creation || fiche?.coordonneesLisibles === true;
 
+  const peutConfigurer = usePermissions().has(PERMISSIONS.ORGANISATION_STRUCTURE_CONFIGURER);
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const bornes = bornesEmbauche(aujourdhui);
+
   const [saisie, setSaisie] = React.useState<Texte>(() => ({
+    ...(creation ? { regimeHeures: '40' } : {}),
     ...depuisLaFiche(fiche),
     ...depuisLePreRemplissage(preRemplissage),
   }));
-  const [valeursChamps, setValeursChamps] = React.useState<Record<string, ValeurChamp>>(
-    () => (fiche?.champsPersonnalises ?? {}) as Record<string, ValeurChamp>,
-  );
-  // Le rythme n'est pas un texte : il vit à côté de `saisie`, comme les
-  // champs personnalisés, plutôt que d'être sérialisé puis relu.
+  // Lignes créées depuis ce formulaire : elles rejoignent les listes reçues.
+  const [ajouts, setAjouts] = React.useState<Ajouts>(SANS_AJOUT);
+  // Le rythme n'est pas un texte : il vit à côté de `saisie`, plutôt
+  // que d'être sérialisé puis relu.
   const [rythme, setRythme] = React.useState<number[]>(() => rythmeDe(fiche));
   const [refus, setRefus] = React.useState<Record<string, string>>({});
   const [bandeau, setBandeau] = React.useState<string | null>(null);
   const [succes, setSucces] = React.useState<string | null>(null);
   const [enCours, setEnCours] = React.useState(false);
 
-  const poser = (cle: string, valeur: string): void =>
-    setSaisie((precedent) => ({ ...precedent, [cle]: valeur }));
+  const poserTout = (valeurs: Texte): void =>
+    setSaisie((precedent) => ({ ...precedent, ...valeurs }));
+  const poser = (cle: string, valeur: string): void => poserTout({ [cle]: valeur });
+  const lire = (cle: string): string => saisie[cle] ?? '';
+
+  const tousDepartements = [...departements, ...ajouts.departements];
+  const toutesEquipes = [...equipes, ...ajouts.equipes];
+  const tousRoles = [...roles, ...ajouts.roles];
+  const tousGrades = [...grades, ...ajouts.grades];
+  const equipesDuDepartement = toutesEquipes.filter(
+    (equipe) => equipe.departementId === lire('departementId'),
+  );
+  const rolesDeLEquipe = tousRoles.filter((role) => role.equipeId === lire('equipeId'));
+
+  /** Changer de niveau vide les niveaux du dessous : ils n'en relèvent plus. */
+  const choisirDepartement = (id: string): void =>
+    poserTout({ departementId: id, equipeId: '', roleId: '', poste: '' });
+  const choisirEquipe = (id: string): void => {
+    // Un poste déjà connu (recrutement, ancien dossier) garde sa place s'il
+    // correspond à un rôle de l'équipe choisie.
+    const role = tousRoles.find(
+      (candidat) =>
+        candidat.equipeId === id &&
+        candidat.statut === 'ACTIVE' &&
+        cleLibelle(candidat.nom) === cleLibelle(lire('poste')),
+    );
+    poserTout({
+      equipeId: id,
+      roleId: role?.id ?? '',
+      poste: role?.nom ?? (lire('roleId') === '' ? lire('poste') : ''),
+    });
+  };
+  const choisirRole = (valeur: string): void => {
+    const role = tousRoles.find((candidat) => candidat.id === valeur);
+    // Sans rôle connu, la valeur **est** l'intitulé du poste.
+    poserTout({ roleId: role?.id ?? '', poste: role?.nom ?? valeur });
+  };
+
+  /** Crée la ligne manquante au référentiel, puis la choisit. */
+  async function ajouter<N extends keyof Ajouts>(
+    niveau: N,
+    corps: Record<string, string>,
+    choisir: (cree: Ajouts[N][number]) => void,
+  ): Promise<void> {
+    const champ = CHAMP_DU_NIVEAU[niveau];
+    setRefus((precedent) => ({ ...precedent, [champ]: '' }));
+    try {
+      const cree = await apiFetch<Ajouts[N][number]>(CHEMIN_DU_NIVEAU[niveau], {
+        method: 'POST',
+        body: corps,
+      });
+      setAjouts((precedent) => ({ ...precedent, [niveau]: [...precedent[niveau], cree] }));
+      choisir(cree);
+    } catch (cause) {
+      setRefus((precedent) => ({
+        ...precedent,
+        [champ]: messageDErreur(cause, tStructure, tErreurs),
+      }));
+    }
+  }
 
   /** Les autres dossiers : un employé ne figure pas dans sa propre liste de managers. */
   const managers = collegues.filter((collegue) => collegue.id !== employeId);
@@ -282,20 +378,24 @@ function Saisie({
       emailPro: saisie['emailPro'] ?? '',
       poste: saisie['poste'] ?? '',
       departementId: saisie['departementId'] ?? '',
+      equipeId: nullSiVide(lire('equipeId')),
+      roleId: nullSiVide(lire('roleId')),
       siteId: saisie['siteId'] ?? '',
       gradeId: nullSiVide(saisie['gradeId'] ?? ''),
       managerId: nullSiVide(saisie['managerId'] ?? ''),
-      champsPersonnalises: valeursChamps,
       rythmeTravail: rythme,
+      regimeHeures: lire('regimeHeures') === '' ? null : Number(lire('regimeHeures')),
       ...(coordonneesOuvertes
-        ? Object.fromEntries(COORDONNEES.map((cle) => [cle, nullSiVide(saisie[cle] ?? '')]))
+        ? {
+            genre: nullSiVide(lire('genre')),
+            dateNaissance: nullSiVide(lire('dateNaissance')),
+            ...Object.fromEntries(COORDONNEES.map((cle) => [cle, nullSiVide(lire(cle))])),
+          }
         : {}),
-      // Ni le matricule ni la date d'embauche ne se modifient : le premier est
-      // la référence que citent les imports et les dossiers, la seconde est un
-      // fait. Ils ne partent donc qu'à la création.
+      // Le matricule n'est jamais envoyé : le serveur l'attribue. La date
+      // d'embauche est un fait, elle ne part qu'à la création.
       ...(creation
         ? {
-            matricule: saisie['matricule'] ?? '',
             dateEmbauche: saisie['dateEmbauche'] ?? '',
             /*
              * `CA-3` — le rattachement voyage avec la création et non par un
@@ -323,14 +423,13 @@ function Saisie({
         router.push(
           preRemplissage
             ? `/employes/${enregistre.id}/modifier?demandePosteId=${preRemplissage.demandeId}`
-            : `/employes/${enregistre.id}/modifier`,
+            : `/employes/${enregistre.id}`,
         );
       } else {
         // Réamorcé depuis la **réponse** et non depuis la saisie : le serveur
         // normalise (majuscules, espaces), et garder la frappe à l'écran
         // laisserait croire que ce qui est en base est ce qu'on a tapé.
         setSaisie(depuisLaFiche(enregistre));
-        setValeursChamps((enregistre.champsPersonnalises ?? {}) as Record<string, ValeurChamp>);
         setRythme(rythmeDe(enregistre));
         /*
          * Quatre yeux : poste, département, site, grade et manager ne sont pas
@@ -371,9 +470,7 @@ function Saisie({
         </p>
       ) : null}
 
-      {employeId ? (
-        <ChangementEnAttente employeId={employeId} version={versionChangement} />
-      ) : null}
+      {employeId ? <ChangementEnAttente employeId={employeId} version={versionChangement} /> : null}
 
       {/*
         D'où vient ce formulaire. **Dit et non deviné** : un formulaire
@@ -403,15 +500,12 @@ function Saisie({
       ) : null}
 
       <Section titre={t('sections.identite')}>
-        <FormField id="matricule" label={t('champs.matricule')} required error={refus['matricule']}>
-          <Input
-            value={saisie['matricule'] ?? ''}
-            onChange={(evenement) => poser('matricule', evenement.target.value)}
-            // Référence stable : il se corrige par une reprise de dossier, pas
-            // par une frappe dans un formulaire.
-            disabled={!creation}
-          />
-        </FormField>
+        <ChampCode
+          id="matricule"
+          chemin="/employes/prochain-matricule"
+          label={t('champs.matricule')}
+          valeur={fiche?.matricule}
+        />
         <FormField id="prenom" label={t('champs.prenom')} required error={refus['prenom']}>
           <Input
             value={saisie['prenom'] ?? ''}
@@ -431,13 +525,109 @@ function Saisie({
             onChange={(evenement) => poser('emailPro', evenement.target.value)}
           />
         </FormField>
+        {coordonneesOuvertes ? (
+          <>
+            <Choix
+              id="genre"
+              label={t('champs.genre')}
+              erreur={refus['genre']}
+              valeur={lire('genre')}
+              onChange={(valeur) => poser('genre', valeur)}
+              options={GENRES.map((genre) => ({
+                value: genre,
+                label: t(`genres.${genre.toLowerCase()}`),
+              }))}
+              vide={t('choix.aucun')}
+            />
+            <FormField
+              id="dateNaissance"
+              label={t('champs.dateNaissance')}
+              error={refus['dateNaissance']}
+            >
+              <Input
+                type="date"
+                max={aujourdhui}
+                value={lire('dateNaissance')}
+                onChange={(evenement) => poser('dateNaissance', evenement.target.value)}
+              />
+            </FormField>
+          </>
+        ) : null}
       </Section>
 
       <Section titre={t('sections.contrat')}>
-        <FormField id="poste" label={t('champs.poste')} required error={refus['poste']}>
-          <Input
-            value={saisie['poste'] ?? ''}
-            onChange={(evenement) => poser('poste', evenement.target.value)}
+        <FormField
+          id="departementId"
+          label={t('champs.departement')}
+          required
+          error={refus['departementId']}
+        >
+          <SelecteurAjout
+            value={lire('departementId')}
+            options={optionsDe(tousDepartements, lire('departementId'))}
+            dejaPris={tousDepartements.map((ligne) => ligne.nom)}
+            onChange={choisirDepartement}
+            onAjouter={
+              peutConfigurer
+                ? (nom) => ajouter('departements', { nom }, (cree) => choisirDepartement(cree.id))
+                : undefined
+            }
+          />
+        </FormField>
+        <FormField required id="equipeId" label={t('champs.equipe')} error={refus['equipeId']}>
+          <SelecteurAjout
+            value={lire('equipeId')}
+            options={optionsDe(equipesDuDepartement, lire('equipeId'))}
+            dejaPris={equipesDuDepartement.map((ligne) => ligne.nom)}
+            placeholder={lire('departementId') === '' ? t('choix.departementDAbord') : undefined}
+            disabled={lire('departementId') === ''}
+            onChange={choisirEquipe}
+            onAjouter={
+              peutConfigurer
+                ? (nom) =>
+                    ajouter('equipes', { nom, departementId: lire('departementId') }, (cree) =>
+                      choisirEquipe(cree.id),
+                    )
+                : undefined
+            }
+          />
+        </FormField>
+        <FormField
+          id="roleId"
+          label={t('champs.role')}
+          required
+          error={refus['roleId'] || refus['poste']}
+        >
+          <SelecteurAjout
+            value={lire('roleId') || lire('poste')}
+            options={optionsDe(rolesDeLEquipe, lire('roleId'))}
+            dejaPris={rolesDeLEquipe.map((ligne) => ligne.nom)}
+            placeholder={lire('equipeId') === '' ? t('choix.equipeDAbord') : undefined}
+            // Qui ne configure pas la structure peut encore écrire l'intitulé
+            // du poste ; les autres passent par une équipe et un rôle.
+            disabled={lire('departementId') === '' || (peutConfigurer && lire('equipeId') === '')}
+            onChange={choisirRole}
+            onAjouter={
+              peutConfigurer
+                ? (nom) =>
+                    ajouter('roles', { nom, equipeId: lire('equipeId') }, (cree) =>
+                      poserTout({ roleId: cree.id, poste: cree.nom }),
+                    )
+                : (nom) => poserTout({ roleId: '', poste: nom })
+            }
+          />
+        </FormField>
+        <FormField id="gradeId" label={t('champs.grade')} error={refus['gradeId']}>
+          <SelecteurAjout
+            value={lire('gradeId')}
+            options={optionsDe(tousGrades, lire('gradeId'))}
+            dejaPris={tousGrades.map((ligne) => ligne.nom)}
+            onChange={(valeur) => poser('gradeId', valeur)}
+            onAjouter={
+              peutConfigurer
+                ? (nom) => ajouter('grades', { nom }, (cree) => poser('gradeId', cree.id))
+                : undefined
+            }
           />
         </FormField>
         <FormField
@@ -445,28 +635,38 @@ function Saisie({
           label={t('champs.dateEmbauche')}
           required
           error={refus['dateEmbauche']}
+          hint={creation ? t('aides.dateEmbauche', { annee: bornes.max.slice(0, 4) }) : undefined}
         >
           <Input
             type="date"
+            {...(creation ? { min: bornes.min, max: bornes.max } : {})}
             value={saisie['dateEmbauche'] ?? ''}
             onChange={(evenement) => poser('dateEmbauche', evenement.target.value)}
             disabled={!creation}
           />
         </FormField>
+        <FormField id="regimeHeures" label={t('champs.regimeHeures')} error={refus['regimeHeures']}>
+          <Select
+            value={lire('regimeHeures')}
+            onChange={(evenement) => {
+              const valeur = evenement.target.value;
+              poser('regimeHeures', valeur);
+              // Le régime propose ses jours ; on les ajuste ensuite.
+              if (valeur !== '') setRythme([...rythmePourRegime(Number(valeur) as RegimeHoraire)]);
+            }}
+          >
+            <option value="">{t('choix.aucun')}</option>
+            {REGIMES_HORAIRES.map((heures) => (
+              <option key={heures} value={heures}>
+                {t('regime', { heures })}
+              </option>
+            ))}
+          </Select>
+        </FormField>
         <RythmeTravail valeur={rythme} onChange={setRythme} erreur={refus['rythmeTravail']} />
       </Section>
 
       <Section titre={t('sections.rattachement')}>
-        <Choix
-          id="departementId"
-          label={t('champs.departement')}
-          required
-          erreur={refus['departementId']}
-          valeur={saisie['departementId'] ?? ''}
-          onChange={(valeur) => poser('departementId', valeur)}
-          options={departements.map((item) => ({ valeur: item.id, libelle: item.nom }))}
-          vide={t('choix.aucun')}
-        />
         <Choix
           id="siteId"
           label={t('champs.site')}
@@ -474,16 +674,7 @@ function Saisie({
           erreur={refus['siteId']}
           valeur={saisie['siteId'] ?? ''}
           onChange={(valeur) => poser('siteId', valeur)}
-          options={sites.map((item) => ({ valeur: item.id, libelle: item.nom }))}
-          vide={t('choix.aucun')}
-        />
-        <Choix
-          id="gradeId"
-          label={t('champs.grade')}
-          erreur={refus['gradeId']}
-          valeur={saisie['gradeId'] ?? ''}
-          onChange={(valeur) => poser('gradeId', valeur)}
-          options={grades.map((item) => ({ valeur: item.id, libelle: item.nom }))}
+          options={optionsDe(sites, lire('siteId'))}
           vide={t('choix.aucun')}
         />
         <Choix
@@ -493,8 +684,8 @@ function Saisie({
           valeur={saisie['managerId'] ?? ''}
           onChange={(valeur) => poser('managerId', valeur)}
           options={managers.map((item) => ({
-            valeur: item.id,
-            libelle: `${item.prenom} ${item.nom}`,
+            value: item.id,
+            label: `${item.prenom} ${item.nom} — ${item.poste}`,
           }))}
           vide={t('choix.sansManager')}
         />
@@ -504,27 +695,34 @@ function Saisie({
         <Section titre={t('sections.coordonnees')}>
           {COORDONNEES.map((cle) => (
             <FormField key={cle} id={cle} label={t(`champs.${cle}`)} error={refus[cle]}>
-              <Input
-                value={saisie[cle] ?? ''}
-                onChange={(evenement) => poser(cle, evenement.target.value)}
-              />
+              {cle === 'pays' ? (
+                <SelecteurPays
+                  value={lire('pays')}
+                  onChange={(pays) => poserTout({ pays, ville: '' })}
+                />
+              ) : cle === 'ville' ? (
+                <SelecteurVille
+                  pays={lire('pays')}
+                  value={lire('ville')}
+                  onChange={(ville) => poser('ville', ville)}
+                />
+              ) : cle === 'contactUrgenceLien' ? (
+                <SelecteurAjout
+                  value={lire(cle)}
+                  options={LIENS_CONTACT.map((lien) => ({ value: lien, label: lien }))}
+                  onChange={(lien) => poser(cle, lien)}
+                  onAjouter={(lien) => poser(cle, lien)}
+                />
+              ) : (
+                <Input
+                  type={
+                    cle === 'emailPersonnel' ? 'email' : /telephone/i.test(cle) ? 'tel' : 'text'
+                  }
+                  value={lire(cle)}
+                  onChange={(evenement) => poser(cle, evenement.target.value)}
+                />
+              )}
             </FormField>
-          ))}
-        </Section>
-      ) : null}
-
-      {champs.length > 0 ? (
-        <Section titre={t('sections.champsPersonnalises')}>
-          {champs.map((champ) => (
-            <ChampPersonnalise
-              key={champ.id}
-              champ={champ}
-              valeur={valeursChamps[champ.code] ?? null}
-              erreur={refus[champ.code]}
-              onChange={(valeur) =>
-                setValeursChamps((precedent) => ({ ...precedent, [champ.code]: valeur }))
-              }
-            />
           ))}
         </Section>
       ) : null}
@@ -550,14 +748,45 @@ function Section({
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <fieldset className="border-border space-y-4 rounded-md border p-4">
+    <fieldset className="border-border-soft bg-card shadow-card space-y-4 rounded-xl border p-4">
       <legend className="px-1 text-sm font-semibold">{titre}</legend>
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
   );
 }
 
-const CLASSE_CHOIX = 'border-input bg-background h-10 w-full rounded-md border px-3 text-sm';
+interface Ajouts {
+  departements: readonly DepartementFiche[];
+  equipes: readonly EquipeFiche[];
+  roles: readonly RoleRhFiche[];
+  grades: readonly GradeFiche[];
+}
+
+const SANS_AJOUT: Ajouts = { departements: [], equipes: [], roles: [], grades: [] };
+
+const CHEMIN_DU_NIVEAU: Readonly<Record<keyof Ajouts, string>> = {
+  departements: '/departements',
+  equipes: '/equipes',
+  roles: '/roles-rh',
+  grades: '/grades',
+};
+
+const CHAMP_DU_NIVEAU: Readonly<Record<keyof Ajouts, string>> = {
+  departements: 'departementId',
+  equipes: 'equipeId',
+  roles: 'roleId',
+  grades: 'gradeId',
+};
+
+/** Les lignes actives, plus celle que le dossier porte déjà. */
+function optionsDe(
+  lignes: readonly { id: string; nom: string; statut: string }[],
+  courante: string,
+): OptionListe[] {
+  return lignes
+    .filter((ligne) => ligne.statut === 'ACTIVE' || ligne.id === courante)
+    .map((ligne) => ({ value: ligne.id, label: ligne.nom }));
+}
 
 /**
  * Le rythme d'une fiche, ou la semaine de cinq jours pleines.
@@ -575,12 +804,9 @@ function rythmeDe(fiche: EmployeFiche | null): number[] {
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'] as const;
 
 /**
- * Rythme de travail (`HRP-059`).
- *
- * Sept listes déroulantes et non sept cases à cocher : une case ne sait dire
- * que « travaillé » ou « non », et la semaine de quatre jours et demi existe.
- * Chaque jour porte son propre libellé visible — un en-tête de colonne seul
- * laisserait un lecteur d'écran annoncer sept fois le même champ.
+ * Jours travaillés (`HRP-059`) : sept boutons à bascule, plusieurs actifs à la
+ * fois. Une demi-journée déjà enregistrée reste affichée comme telle tant
+ * qu'on ne touche pas à son jour.
  */
 function RythmeTravail({
   valeur,
@@ -594,9 +820,9 @@ function RythmeTravail({
   const t = useTranslations('employes');
   const idDescription = React.useId();
 
-  const poser = (index: number, demiJournees: number): void => {
+  const basculer = (index: number): void => {
     const suivant = [...valeur];
-    suivant[index] = demiJournees;
+    suivant[index] = (suivant[index] ?? 0) > 0 ? 0 : DEMI_JOURNEES_PAR_JOUR;
     onChange(suivant);
   };
 
@@ -606,24 +832,29 @@ function RythmeTravail({
       <p id={idDescription} className="text-muted-foreground text-xs">
         {t('rythme.description')}
       </p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-        {JOURS.map((jour, index) => (
-          <label key={jour} className="space-y-1 text-xs">
-            <span className="block">{t(`rythme.jours.${jour}`)}</span>
-            <select
-              className={CLASSE_CHOIX}
+      <div className="flex flex-wrap gap-2">
+        {JOURS.map((jour, index) => {
+          const demiJournees = valeur[index] ?? 0;
+          return (
+            <button
+              key={jour}
+              type="button"
+              aria-pressed={demiJournees > 0}
               aria-describedby={idDescription}
-              value={String(valeur[index] ?? 0)}
-              onChange={(evenement) => poser(index, Number(evenement.target.value))}
+              onClick={() => basculer(index)}
+              className={cn(
+                'focus-visible:ring-ring rounded-full border px-4 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none',
+                demiJournees > 0
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'border-input bg-background text-muted-foreground hover:bg-muted',
+              )}
             >
-              {Array.from({ length: DEMI_JOURNEES_PAR_JOUR + 1 }, (_, demi) => (
-                <option key={demi} value={demi}>
-                  {t(`rythme.valeurs.${demi}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
+              {demiJournees === 1
+                ? t('rythme.matin', { jour: t(`rythme.jours.${jour}`) })
+                : t(`rythme.jours.${jour}`)}
+            </button>
+          );
+        })}
       </div>
       {erreur ? (
         <p role="alert" className="text-destructive text-xs">
@@ -650,91 +881,19 @@ function Choix({
   erreur?: string | undefined;
   valeur: string;
   onChange: (valeur: string) => void;
-  options: readonly { valeur: string; libelle: string }[];
+  options: readonly OptionListe[];
   vide: string;
 }): React.JSX.Element {
   return (
     <FormField id={id} label={label} required={required} error={erreur}>
-      <select
-        className={CLASSE_CHOIX}
-        value={valeur}
-        onChange={(evenement) => onChange(evenement.target.value)}
-      >
+      <Select value={valeur} onChange={(evenement) => onChange(evenement.target.value)}>
         <option value="">{vide}</option>
         {options.map((option) => (
-          <option key={option.valeur} value={option.valeur}>
-            {option.libelle}
+          <option key={option.value} value={option.value}>
+            {option.label}
           </option>
         ))}
-      </select>
-    </FormField>
-  );
-}
-
-/**
- * Un champ personnalisé, rendu selon son type (`HRP-035`).
- *
- * Les champs **sensibles** que l'appelant n'a pas le droit de lire ne
- * figurent pas dans la liste : l'API les a retirés, et non masqués. L'écran
- * n'a donc rien à cacher lui-même — il affiche ce qu'il a reçu.
- */
-function ChampPersonnalise({
-  champ,
-  valeur,
-  erreur,
-  onChange,
-}: {
-  champ: ChampPersonnaliseFiche;
-  valeur: ValeurChamp;
-  erreur?: string | undefined;
-  onChange: (valeur: ValeurChamp) => void;
-}): React.JSX.Element {
-  const id = `champ-${champ.code}`;
-
-  if (champ.type === 'BOOLEAN') {
-    return (
-      <FormField id={id} label={champ.libelle} required={champ.obligatoire} error={erreur}>
-        <input
-          type="checkbox"
-          checked={valeur === true}
-          onChange={(evenement) => onChange(evenement.target.checked)}
-        />
-      </FormField>
-    );
-  }
-
-  if (champ.type === 'LIST') {
-    return (
-      <FormField id={id} label={champ.libelle} required={champ.obligatoire} error={erreur}>
-        <select
-          className={CLASSE_CHOIX}
-          value={valeur === null ? '' : String(valeur)}
-          onChange={(evenement) => onChange(nullSiVide(evenement.target.value))}
-        >
-          <option value="" />
-          {champ.valeursPossibles.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      </FormField>
-    );
-  }
-
-  const type = champ.type === 'NUMBER' ? 'number' : champ.type === 'DATE' ? 'date' : 'text';
-
-  return (
-    <FormField id={id} label={champ.libelle} required={champ.obligatoire} error={erreur}>
-      <Input
-        type={type}
-        value={valeur === null ? '' : String(valeur)}
-        onChange={(evenement) => {
-          const brut = evenement.target.value;
-          if (champ.type === 'NUMBER') onChange(brut === '' ? null : Number(brut));
-          else onChange(nullSiVide(brut));
-        }}
-      />
+      </Select>
     </FormField>
   );
 }
@@ -786,7 +945,7 @@ function SectionSalaire({
   }
 
   return (
-    <fieldset className="border-border space-y-4 rounded-md border p-4">
+    <fieldset className="border-border-soft bg-card shadow-card space-y-4 rounded-xl border p-4">
       <legend className="px-1 text-sm font-semibold">{t('sections.salaire')}</legend>
 
       {erreur ? (
@@ -805,11 +964,7 @@ function SectionSalaire({
           />
         </FormField>
         <FormField id="salaire-devise" label={t('champs.devise')} required>
-          <Input
-            value={devise}
-            onChange={(evenement) => setDevise(evenement.target.value)}
-            disabled={!modifiable}
-          />
+          <SelecteurDevise value={devise} onChange={setDevise} disabled={!modifiable} />
         </FormField>
         <FormField id="salaire-effet" label={t('champs.effetAu')} required>
           <Input
