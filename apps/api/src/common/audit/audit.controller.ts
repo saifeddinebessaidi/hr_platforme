@@ -3,6 +3,7 @@ import {
   PERMISSIONS,
   auditQuerySchema,
   type AuditEntryResponse,
+  type AuditFiltresResponse,
   type AuditQueryInput,
   type Paginated,
 } from '@hrp/shared';
@@ -73,6 +74,17 @@ export class AuditController {
       ...page,
       items: page.items.map(enReponse),
     };
+  }
+
+  /**
+   * Les valeurs présentes au journal, sous la **même restriction** que la
+   * liste : proposer un auteur dont on ne peut lire aucune ligne dirait qu'il
+   * a agi. Rien n'est consigné — aucune entrée n'est montrée.
+   */
+  @Get('filtres')
+  @RequierePermission(PERMISSIONS.SECURITE_JOURNAL_CONSULTER)
+  async filtres(@Req() request: Request): Promise<AuditFiltresResponse> {
+    return this.audit.filtresDisponibles(this.restrictionDePortee(request));
   }
 
   /**
