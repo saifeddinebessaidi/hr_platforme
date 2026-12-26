@@ -17,6 +17,7 @@ import {
   type DemandeFiche,
   type RefuserDemandeInput,
   type SimulerDemandeInput,
+  type TypeCongeFiche,
   type ValiderDemandeInput,
 } from '@hrp/shared';
 import type { Request } from 'express';
@@ -26,6 +27,7 @@ import { zodPipe } from '../common/pipes/zod-validation.pipe';
 import { PrismaService } from '../prisma/prisma.service';
 import { DecisionCongesService } from './decision.service';
 import { DemandeCongesService } from './demande.service';
+import { PolitiqueCongesService } from './politique.service';
 
 /**
  * Demandes de congé — écran `LEA-REQ-001` (HRP-060).
@@ -56,6 +58,7 @@ export class DemandesCongeController {
   constructor(
     private readonly demandes: DemandeCongesService,
     private readonly decisions: DecisionCongesService,
+    private readonly politique: PolitiqueCongesService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -81,6 +84,20 @@ export class DemandesCongeController {
     @Body(zodPipe(simulerDemandeSchema)) body: SimulerDemandeInput,
   ): Promise<ApercuDemande> {
     return this.demandes.simuler(await this.monDossier(requete), body);
+  }
+
+  /**
+   * Les types qu'on peut demander.
+   *
+   * `GET /conges/types` est l'écran de **configuration** et porte sa
+   * permission : un employé y recevait 403, et son formulaire de demande une
+   * liste vide. Demander un congé suppose d'en lire les types ouverts — eux
+   * seuls, les archivés n'ont rien à y faire. Déclarée avant `:id`.
+   */
+  @Get('types')
+  @RequierePermission(SOUMETTRE)
+  async types(): Promise<TypeCongeFiche[]> {
+    return this.politique.listerTypes();
   }
 
   /** L'envoi (`CA-5`). */
