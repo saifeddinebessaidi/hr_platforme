@@ -286,10 +286,10 @@ describe('Décision sur une demande de congé — LEA-REQ-002', () => {
     expect(detail.decompte.demiJournees).toBe(4);
     expect(detail.decompte.jours).toHaveLength(2);
     expect(detail.soldeLisible).toBe(true);
-    // 20 acquis − 4 réservés : le disponible *avant* est ce qui reste
-    // aujourd'hui, et la demande en attente l'a déjà retenu.
-    expect(detail.soldeDemiJournees).toBe(16);
-    expect(detail.soldeApresDemiJournees).toBe(12);
+    // 20 acquis, 4 demandés : la réservation est déjà au registre, elle ne se
+    // retranche pas une seconde fois. Mêmes chiffres que l'aperçu du demandeur.
+    expect(detail.soldeDemiJournees).toBe(20);
+    expect(detail.soldeApresDemiJournees).toBe(16);
     expect(detail.absencesEquipe).toEqual([
       {
         employeId: expect.any(String) as unknown as string,
@@ -300,6 +300,38 @@ describe('Décision sur une demande de congé — LEA-REQ-002', () => {
     ]);
     expect(detail.peutDecider).toBe(true);
     expect(detail.decision).toBeNull();
+  });
+
+  it('garde le même solde avant / après une fois validée, et rien de retenu une fois refusée', async () => {
+    await crediter(20);
+    const lire = async (id: string): Promise<DemandeDetail> =>
+      (
+        await request(app.getHttpServer())
+          .get(url(`/conges/demandes/${id}`))
+          .set('Cookie', cookieManager)
+          .expect(200)
+      ).body as DemandeDetail;
+    const trancher = (id: string, geste: string, body: object) =>
+      request(app.getHttpServer())
+        .post(url(`/conges/demandes/${id}/${geste}`))
+        .set('Cookie', cookieManager)
+        .send(body);
+
+    const refusee = await demander({ debut: '2027-05-03', fin: '2027-05-04' });
+    expect(
+      (await trancher(refusee.id, 'refuser', { motif: 'Effectif insuffisant' })).status,
+    ).toBeLessThan(300);
+    expect(await lire(refusee.id)).toMatchObject({
+      soldeDemiJournees: 20,
+      soldeApresDemiJournees: 20,
+    });
+
+    const validee = await demander();
+    expect((await trancher(validee.id, 'valider', {})).status).toBeLessThan(300);
+    expect(await lire(validee.id)).toMatchObject({
+      soldeDemiJournees: 20,
+      soldeApresDemiJournees: 16,
+    });
   });
 
   it('rend l’historique des demandes du demandeur, sans celle qu’on regarde', async () => {
