@@ -480,18 +480,28 @@ describe('Générateur de rapports — HRP-132', () => {
     });
 
     it('masque la cellule de deux personnes, zéro compris — CA-4', async () => {
-      const rapport = await calculer(definition({ dimensions: ['DEPARTEMENT'] }));
-      const jur = rapport.cellules[0];
+      const conges = await calculer(
+        definition({
+          domaine: 'CONGES',
+          indicateurs: ['absence_jours', 'solde_moyen'],
+          dimensions: ['DEPARTEMENT'],
+        }),
+      );
+      const jur = conges.cellules[0];
       expect(jur?.population).toBe(2);
-      for (const code of ['entrees', 'sorties', 'turnover'] as const) {
+      for (const code of ['absence_jours', 'solde_moyen'] as const) {
         expect(chiffre(jur?.valeurs ?? [], code)).toMatchObject({
           masque: true,
           valeur: null,
           motifMasquage: 'EFFECTIF_INSUFFISANT',
         });
       }
-      // L'effectif par département se lit déjà dans l'annuaire (`HRP-095`).
-      expect(chiffre(jur?.valeurs ?? [], 'effectif').masque).toBe(false);
+
+      // Les mouvements d'effectif, eux, se lisent (`INDICATEURS_HORS_SEUIL`).
+      const effectifs = await calculer(definition({ dimensions: ['DEPARTEMENT'] }));
+      for (const code of ['effectif', 'entrees', 'sorties', 'turnover'] as const) {
+        expect(chiffre(effectifs.cellules[0]?.valeurs ?? [], code).masque).toBe(false);
+      }
     });
 
     it('masque même l’effectif dès qu’on découpe par grade, « sans grade » en dernier', async () => {
@@ -881,7 +891,7 @@ describe('Générateur de rapports — HRP-132', () => {
       expect(nomme.body.details?.[0]?.rule).toBe(REFUS_GENERATEUR.RESERVE_A_L_AUTEUR);
     });
 
-    it('exporte en CSV, cases masquées vides, et le trace — CA-5', async () => {
+    it('exporte en CSV et le trace — CA-5', async () => {
       const reponse = await get(`/rapports/composes/${rapport.id}/export`, cookieRh).expect(200);
       expect(reponse.headers['content-type']).toContain('text/csv');
       expect(reponse.headers['content-disposition']).toContain(
@@ -890,7 +900,6 @@ describe('Générateur de rapports — HRP-132', () => {
       expect(reponse.text.startsWith(CSV_BOM)).toBe(true);
       expect(reponse.text).toContain('"Département";"Indicateur"');
       expect(reponse.text).toContain('"Total";');
-      expect(reponse.text).toContain('EFFECTIF_INSUFFISANT');
 
       const traces = await journal('exporter');
       expect(traces.at(-1)).toMatchObject({ resourceId: rapport.id });
