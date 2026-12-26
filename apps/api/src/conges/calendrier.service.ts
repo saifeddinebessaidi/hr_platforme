@@ -83,6 +83,9 @@ export class CalendrierCongesService {
     const lignes = await this.prisma.db.leaveRequest.findMany({
       where: {
         status: { in: [...STATUTS_AU_CALENDRIER] },
+        // Une autorisation d'absence de quelques heures n'est pas un jour
+        // d'absence : elle ne remplit ni une case, ni la tension du jour.
+        durationMinutes: null,
         // Intersection d'intervalles : deux périodes se chevauchent si
         // chacune commence avant que l'autre ne finisse.
         startDate: { lte: versDate(fin) },
@@ -164,6 +167,7 @@ export class CalendrierCongesService {
     const lignes = await this.prisma.db.leaveRequest.findMany({
       where: {
         status: 'APPROVED',
+        durationMinutes: null,
         startDate: { lte: versDate(fin) },
         endDate: { gte: versDate(debut) },
         employee: population,
