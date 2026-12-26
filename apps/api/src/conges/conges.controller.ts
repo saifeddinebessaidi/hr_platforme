@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   PERMISSIONS,
+  type ProchainCode,
   changerStatutStructureSchema,
   creerCalendrierFeriesSchema,
   creerRegleAcquisitionSchema,
@@ -74,6 +75,13 @@ export class TypesCongeController {
    * demandes déjà posées, elles, restent valides et leur type reste lisible,
    * puisqu'il n'a pas été supprimé.
    */
+  /** Le code qu'aura le prochain type : affiché, jamais saisi. */
+  @Get('prochain-code')
+  @RequierePermission(CONFIGURER)
+  async prochainCode(): Promise<ProchainCode> {
+    return { code: await this.politique.prochainCode('TYPE_CONGE') };
+  }
+
   @Get()
   @RequierePermission(LIRE)
   async lister(
@@ -173,6 +181,12 @@ export class ReglesAcquisitionController {
 @Controller('calendriers-feries')
 export class CalendriersFeriesController {
   constructor(private readonly politique: PolitiqueCongesService) {}
+
+  @Get('prochain-code')
+  @RequierePermission(CONFIGURER)
+  async prochainCode(): Promise<ProchainCode> {
+    return { code: await this.politique.prochainCode('CALENDRIER') };
+  }
 
   @Get()
   @RequierePermission(LIRE)
