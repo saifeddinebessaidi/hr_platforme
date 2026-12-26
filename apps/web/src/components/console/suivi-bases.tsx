@@ -69,7 +69,7 @@ export function SuiviBasesConsole(): React.JSX.Element {
           <p className="text-sm">
             {t('versionAttendue', { version: suivi.versionAttendue ?? t('aucuneVersion') })}
           </p>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">{t('legende')}</caption>
               <thead>

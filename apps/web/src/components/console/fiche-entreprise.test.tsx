@@ -45,6 +45,18 @@ const SUSPENDUE = {
 
 const MOTIF = 'impayé de la facture de novembre';
 
+/** Un motif hors liste s'ajoute, puis se valide avec Entrée. */
+async function saisirMotif(
+  utilisateur: ReturnType<typeof userEvent.setup>,
+  motif: string,
+): Promise<void> {
+  await utilisateur.selectOptions(screen.getByLabelText(/^motif/i), '+ Ajouter…');
+  await utilisateur.type(screen.getByLabelText(/^motif/i), `${motif}{Enter}`);
+}
+
+// La section a son propre test ; ici, elle ajouterait un appel aux scénarios.
+vi.mock('./administrateurs-entreprise', () => ({ AdministrateursEntreprise: () => null }));
+
 describe('FicheEntreprise', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -79,7 +91,7 @@ describe('FicheEntreprise', () => {
 
     const utilisateur = userEvent.setup();
     await utilisateur.click(screen.getByRole('button', { name: /suspendre/i }));
-    await utilisateur.type(screen.getByLabelText(/^motif/i), 'x');
+    await saisirMotif(utilisateur, 'x');
     await utilisateur.click(screen.getByRole('button', { name: /^confirmer$/i }));
 
     // Un seul appel : celui du chargement initial.
@@ -100,7 +112,7 @@ describe('FicheEntreprise', () => {
 
     const utilisateur = userEvent.setup();
     await utilisateur.click(screen.getByRole('button', { name: /suspendre/i }));
-    await utilisateur.type(screen.getByLabelText(/^motif/i), MOTIF);
+    await saisirMotif(utilisateur, MOTIF);
     await utilisateur.click(screen.getByRole('button', { name: /^confirmer$/i }));
 
     await waitFor(() => expect(fetchSimule).toHaveBeenCalledTimes(3));
@@ -143,7 +155,7 @@ describe('FicheEntreprise', () => {
 
     const utilisateur = userEvent.setup();
     await utilisateur.click(screen.getByRole('button', { name: /suspendre/i }));
-    await utilisateur.type(screen.getByLabelText(/^motif/i), MOTIF);
+    await saisirMotif(utilisateur, MOTIF);
     await utilisateur.click(screen.getByRole('button', { name: /^confirmer$/i }));
 
     expect(await screen.findByText(/déjà dans cet état/i)).toBeInTheDocument();
@@ -161,7 +173,7 @@ describe('FicheEntreprise', () => {
 
     await utilisateur.type(screen.getByLabelText(/employés inclus/i), '50');
     await utilisateur.click(screen.getByLabelText('Performance'));
-    await utilisateur.type(screen.getByLabelText(/^motif/i), 'passage à l’offre Essentiel');
+    await saisirMotif(utilisateur, 'passage à l’offre Essentiel');
     await utilisateur.click(screen.getByRole('button', { name: /enregistrer l’offre/i }));
 
     await waitFor(() => expect(fetchSimule).toHaveBeenCalledTimes(3));

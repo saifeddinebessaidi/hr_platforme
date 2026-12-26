@@ -5,6 +5,7 @@ import {
   TENANT_STATUSES,
   type EntrepriseConsole,
   type Paginated,
+  type SyntheseConsole,
   type TenantStatus,
 } from '@hrp/shared';
 import { Building2, Database } from 'lucide-react';
@@ -12,11 +13,14 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import * as React from 'react';
 import { DataTable, type DataTableColumn } from '@/components/common/data-table';
+import { useRessource } from '@/components/common/ressources';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { apiFetch, ApiError, type ClientErrorCode } from '@/lib/api';
 import { formatDateTime, formatNumber } from '@/lib/format';
+import { BadgeStatut } from '@/components/ui/badge';
 
 /**
  * Écran `OPS-CMP-001` — liste des entreprises clientes (HRP-019).
@@ -96,6 +100,8 @@ export function ListeEntreprises(): React.JSX.Element {
     return () => controleur.abort();
   }, [filtres, page, requete]);
 
+  const synthese = useRessource<SyntheseConsole>('/console/entreprises/synthese', rechargement);
+
   const chargement = reponse?.requete !== requete;
   const resultat = reponse?.requete === requete ? (reponse.page ?? null) : null;
   const erreur = reponse?.requete === requete ? reponse.erreur : undefined;
@@ -124,7 +130,11 @@ export function ListeEntreprises(): React.JSX.Element {
       // Clé en minuscules : les clés de traduction suivent la convention du
       // catalogue de messages, l'énumération vient de PostgreSQL. Les deux
       // n'ont pas à se ressembler, seulement à se correspondre.
-      cell: (ligne) => t(`statuts.${libelleStatut(ligne.statut)}`),
+      cell: (ligne) => (
+        <BadgeStatut statut={ligne.statut}>
+          {t(`statuts.${libelleStatut(ligne.statut)}`)}
+        </BadgeStatut>
+      ),
     },
     {
       key: 'utilisateursActifs',
@@ -182,10 +192,26 @@ export function ListeEntreprises(): React.JSX.Element {
         </Link>
       </div>
 
+      {synthese.valeur ? (
+        <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {(['total', 'actives', 'suspendues', 'creeesCeMois'] as const).map((cle) => (
+            <div
+              key={cle}
+              className="border-border-soft bg-card shadow-card flex flex-col-reverse rounded-xl border p-4"
+            >
+              <dt className="text-muted-foreground text-sm">{t(`synthese.${cle}`)}</dt>
+              <dd className="text-2xl font-semibold">
+                {formatNumber(synthese.valeur?.[cle] ?? 0)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+
       <form
         aria-label={t('filtres.titre')}
         onSubmit={appliquer}
-        className="border-border grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-3"
+        className="border-border-soft bg-card shadow-card grid gap-4 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-3"
       >
         <div className="space-y-1">
           <Label htmlFor="filtre-recherche">{t('filtres.recherche')}</Label>
@@ -199,13 +225,12 @@ export function ListeEntreprises(): React.JSX.Element {
 
         <div className="space-y-1">
           <Label htmlFor="filtre-statut">{t('filtres.statut')}</Label>
-          <select
+          <Select
             id="filtre-statut"
             value={saisie.statut}
             onChange={(evenement) =>
               setSaisie({ ...saisie, statut: evenement.target.value as TenantStatus | '' })
             }
-            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
           >
             <option value="">{t('filtres.tousStatuts')}</option>
             {TENANT_STATUSES.map((statut) => (
@@ -213,7 +238,7 @@ export function ListeEntreprises(): React.JSX.Element {
                 {t(`statuts.${libelleStatut(statut)}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div className="flex items-end gap-2">

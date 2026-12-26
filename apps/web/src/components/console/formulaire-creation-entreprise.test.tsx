@@ -20,11 +20,8 @@ function reponse(status: number, corps?: unknown): Response {
 
 const SAISIE = {
   'Raison sociale': 'Medina Textile',
-  'Identifiant d’URL': 'medina-textile',
   'Identifiant légal': 'TN-123456',
-  // Le pays pré-remplit la devise et le fuseau : ils ne se saisissent pas.
-  Pays: 'tn',
-  'Adresse du Propriétaire': 'proprietaire@medina.tn',
+  'Adresse de l’administrateur': 'proprietaire@medina.tn',
 };
 
 const CREEE = {
@@ -42,6 +39,8 @@ describe('FormulaireCreationEntreprise', () => {
     for (const [libelle, valeur] of Object.entries(SAISIE)) {
       await utilisateur.type(screen.getByLabelText(new RegExp(`^${libelle}`, 'i')), valeur);
     }
+    // Le pays pré-remplit la devise et le fuseau : ils ne se saisissent pas.
+    await utilisateur.selectOptions(screen.getByLabelText(/^Pays/i), 'TN');
   };
 
   it('ne demande aucun mot de passe de propriétaire', () => {
@@ -64,9 +63,6 @@ describe('FormulaireCreationEntreprise', () => {
     const [url, options] = fetchSimule.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('/console/entreprises');
     const corps = JSON.parse(options.body as string);
-    // Le pays et la devise partent en majuscules : `tn` et `TN` sont le même
-    // pays, et laisser les deux entrer en base rendrait toute comparaison
-    // douteuse.
     expect(corps).toMatchObject({
       pays: 'TN',
       devise: 'TND',
@@ -75,34 +71,32 @@ describe('FormulaireCreationEntreprise', () => {
     expect(corps).not.toHaveProperty('motDePasse');
   });
 
-  it('retrouve le pays par son nom et en déduit devise et fuseau, modifiables', async () => {
+  it('déduit la devise et le fuseau du pays choisi', async () => {
     const utilisateur = userEvent.setup();
     render(<FormulaireCreationEntreprise />);
 
-    await utilisateur.type(screen.getByLabelText(/^Pays/i), 'tunisie');
+    await utilisateur.selectOptions(screen.getByLabelText(/^Pays/i), 'TN');
 
-    expect(screen.getByLabelText(/^Devise/i)).toHaveValue('TND');
     expect(screen.getByLabelText(/^Fuseau horaire/i)).toHaveValue('Africa/Tunis');
-
-    // Une suggestion, pas une règle : la devise se corrige à la main.
     const devise = screen.getByLabelText(/^Devise/i);
-    await utilisateur.clear(devise);
-    await utilisateur.type(devise, 'EUR');
+    expect(devise).toHaveValue('TND');
+
+    // Une proposition, pas une règle : on peut facturer dans une autre devise.
+    await utilisateur.selectOptions(devise, 'EUR');
     expect(devise).toHaveValue('EUR');
   });
 
-  it('laisse l’identifiant d’URL facultatif et annonce celui qui sera tiré du nom', async () => {
+  it('tire l’identifiant d’URL du nom, en lecture seule, et laisse le serveur l’attribuer', async () => {
     const fetchSimule = vi.fn().mockResolvedValue(reponse(201, CREEE));
     vi.stubGlobal('fetch', fetchSimule);
 
     const utilisateur = userEvent.setup();
     render(<FormulaireCreationEntreprise />);
-    for (const [libelle, valeur] of Object.entries(SAISIE)) {
-      if (libelle === 'Identifiant d’URL') continue;
-      await utilisateur.type(screen.getByLabelText(new RegExp(`^${libelle}`, 'i')), valeur);
-    }
+    await remplir(utilisateur);
 
-    expect(screen.getByText(/ce sera « medina-textile »/i)).toBeInTheDocument();
+    const slug = screen.getByLabelText(/^Identifiant d’URL/i);
+    expect(slug).toHaveValue('medina-textile');
+    expect(slug).toHaveAttribute('readonly');
 
     await utilisateur.click(screen.getByRole('button', { name: /créer et inviter/i }));
     await waitFor(() => expect(fetchSimule).toHaveBeenCalled());

@@ -55,7 +55,13 @@ const page = (items: EntrepriseConsole[]): Paginated<EntrepriseConsole> => ({
 describe('Liste des entreprises — console opérateur', () => {
   beforeEach(() => {
     apiFetch.mockReset();
-    apiFetch.mockResolvedValue(page([MEDINA, SAHEL]));
+    apiFetch.mockImplementation((chemin: string) =>
+      Promise.resolve(
+        chemin.endsWith('/synthese')
+          ? { total: 7, actives: 5, suspendues: 2, creeesCeMois: 1 }
+          : page([MEDINA, SAHEL]),
+      ),
+    );
   });
 
   // CA-1
@@ -70,6 +76,13 @@ describe('Liste des entreprises — console opérateur', () => {
     expect(screen.getByRole('cell', { name: 'Active' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'Suspendue' })).toBeInTheDocument();
     expect(screen.getByText('2 entreprises')).toBeInTheDocument();
+  });
+
+  it('résume le parc en tête d’écran', async () => {
+    render(<ListeEntreprises />);
+
+    expect((await screen.findByText('Créées ce mois-ci')).parentElement).toHaveTextContent('1');
+    expect(screen.getByText('Suspendues').parentElement).toHaveTextContent('2');
   });
 
   it('écrit « Jamais » plutôt qu’une case vide quand aucun administrateur ne s’est connecté', async () => {
@@ -135,7 +148,7 @@ describe('Liste des entreprises — console opérateur', () => {
 
     await utilisateur.type(screen.getByLabelText('Nom ou identifiant légal'), 'medina');
     await utilisateur.click(screen.getByRole('button', { name: 'Appliquer' }));
-    await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(String(apiFetch.mock.lastCall?.[0])).toContain('recherche=medina'));
 
     await utilisateur.click(screen.getByRole('button', { name: 'Réinitialiser' }));
 

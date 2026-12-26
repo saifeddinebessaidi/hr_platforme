@@ -1,9 +1,19 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import type * as React from 'react';
 import { BoutonDeconnexion } from '@/components/auth/bouton-deconnexion';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
+import { cn } from '@/lib/utils';
+
+/** Trois écrans, dans l'ordre d'usage. Le plus précis l'emporte. */
+const LIENS = [
+  { cle: 'entreprises', href: '/console/entreprises' },
+  { cle: 'nouvelle', href: '/console/entreprises/nouvelle' },
+  { cle: 'bases', href: '/console/bases' },
+] as const;
 
 export interface ConsoleShellProps {
   /** Titre de la console, déjà traduit. */
@@ -14,16 +24,16 @@ export interface ConsoleShellProps {
 /**
  * Gabarit de la console d'exploitation (HRP-019).
  *
- * Volontairement dépouillé, et pas par manque de temps : il n'y a **rien** à
- * mettre dans une barre latérale tant que la console n'a qu'un écran, et une
- * navigation vers des écrans à venir serait une promesse en l'air. Les écrans
- * de `HRP-020` et `HRP-021` partent de la liste, pas d'un menu.
+ * Volontairement dépouillé : trois écrans tiennent dans l'en-tête, une barre
+ * latérale n'aurait rien de plus à montrer.
  *
  * Le bandeau porte une mention explicite : l'opérateur doit voir, sans avoir à
  * le déduire, qu'il n'est pas dans l'application d'un client.
  */
 export function ConsoleShell({ titre, children }: ConsoleShellProps): React.JSX.Element {
   const t = useTranslations();
+  const chemin = usePathname();
+  const actif = LIENS.filter((lien) => chemin.startsWith(lien.href)).at(-1)?.cle;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -36,6 +46,25 @@ export function ConsoleShell({ titre, children }: ConsoleShellProps): React.JSX.
         <span className="border-border text-muted-foreground hidden rounded-full border px-2 py-0.5 text-xs sm:inline">
           {t('console.horsDonneesRh')}
         </span>
+
+        <nav
+          aria-label={t('console.navigation.legende')}
+          className="flex min-w-0 gap-1 overflow-x-auto"
+        >
+          {LIENS.map((lien) => (
+            <Link
+              key={lien.cle}
+              href={lien.href}
+              aria-current={actif === lien.cle ? 'page' : undefined}
+              className={cn(
+                'hover:bg-muted rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap',
+                actif === lien.cle ? 'bg-muted' : 'text-muted-foreground',
+              )}
+            >
+              {t(`console.navigation.${lien.cle}`)}
+            </Link>
+          ))}
+        </nav>
 
         <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />

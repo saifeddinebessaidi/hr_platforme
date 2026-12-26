@@ -12,6 +12,8 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import * as React from 'react';
 import { FormField } from '@/components/common/form-field';
+import { AdministrateursEntreprise } from './administrateurs-entreprise';
+import { SelecteurAjout } from '@/components/common/selecteur-ajout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,6 +45,16 @@ interface SaisieOffre {
   maxEmployes: string;
   modulesActifs: readonly ModuleOptionnel[];
 }
+
+/** Motifs courants ; « Ajouter » en accepte un autre. */
+const MOTIFS_PROPOSES = [
+  'impaye',
+  'demande',
+  'essai',
+  'regularisation',
+  'offre',
+  'erreur',
+] as const;
 
 export function FicheEntreprise({ id }: { id: string }): React.JSX.Element {
   const t = useTranslations('console.fiche');
@@ -120,7 +132,7 @@ export function FicheEntreprise({ id }: { id: string }): React.JSX.Element {
     setErreurAction(null);
   }
 
-  async function envoyer(chemin: string, corps: unknown, message: string): Promise<void> {
+  async function envoyer(chemin: string, corps: object, message: string): Promise<void> {
     setEnCours(true);
     setErreurAction(null);
     try {
@@ -179,10 +191,14 @@ export function FicheEntreprise({ id }: { id: string }): React.JSX.Element {
       required
       {...(erreurAction ? { error: erreurAction } : {})}
     >
-      <Input
-        name="motif"
+      <SelecteurAjout
         value={motif}
-        onChange={(evenement) => setMotif(evenement.target.value)}
+        options={MOTIFS_PROPOSES.map((cle) => ({
+          value: t(`motifs.${cle}`),
+          label: t(`motifs.${cle}`),
+        }))}
+        onChange={setMotif}
+        onAjouter={setMotif}
         disabled={enCours}
       />
     </FormField>
@@ -205,6 +221,7 @@ export function FicheEntreprise({ id }: { id: string }): React.JSX.Element {
           {t('sectionIdentite')}
         </h2>
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <Donnee libelle={t('nom')} valeur={fiche.nom} />
           <Donnee libelle={t('slug')} valeur={fiche.slug} />
           <Donnee libelle={t('identifiantLegal')} valeur={fiche.identifiantLegal} />
           <Donnee libelle={t('pays')} valeur={fiche.pays} />
@@ -217,6 +234,8 @@ export function FicheEntreprise({ id }: { id: string }): React.JSX.Element {
           />
         </dl>
       </section>
+
+      <AdministrateursEntreprise entrepriseId={id} />
 
       {/* `HRP-136`, `CA-7` : le mode d'hébergement se lit sur la fiche. */}
       <section className="space-y-3" aria-labelledby="hebergement">
