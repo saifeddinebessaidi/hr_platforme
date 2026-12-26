@@ -3,6 +3,7 @@ import {
   GARDE_DERNIER_CONFIGURATEUR,
   PERMISSIONS,
   PERMISSION_IRREPARABLE,
+  REFUS_NOM_DE_ROLE,
   REFUS_ROLE_SYSTEME,
   REFUS_SENSIBLES_NON_CONFIRMEES,
   ROLES,
@@ -44,6 +45,7 @@ describe('Matrice rôles et permissions', () => {
   let prisma: PrismaService;
   let auth: AuthService;
   let attributions: RoleAssignmentService;
+  let roles: RolesService;
 
   const MOT_DE_PASSE = 'mot-de-passe-de-test-valide';
   const url = (chemin: string) => `/${API_PREFIX}${chemin}`;
@@ -98,6 +100,7 @@ describe('Matrice rôles et permissions', () => {
     prisma = module.get(PrismaService);
     auth = module.get(AuthService);
     attributions = module.get(RoleAssignmentService);
+    roles = module.get(RolesService);
 
     await resetDatabase(prisma);
     await seedTenants(prisma);
@@ -221,6 +224,46 @@ describe('Matrice rôles et permissions', () => {
     // Refusé, donc rien n'a bougé : un refus qui réécrirait à moitié serait
     // pire que le changement qu'on refuse.
     expect((await roleDe(ROLES.TENANT_ADMIN)).permissions).toEqual(admin.permissions);
+  });
+
+  it('ajuste le Responsable RH sur place, et un réalignement ne le défait pas', async () => {
+    const origine = await roleDe(ROLES.HR_MANAGER);
+    const retiree = PERMISSIONS.CONGES_DEMANDE_VALIDER;
+    const realigner = () => runWithTenant(TENANT_A, () => roles.provisionSystemRoles());
+
+    const ajuste = await modifier(origine.id, {
+      permissions: origine.permissions.filter((code) => code !== retiree),
+    }).expect(200);
+    expect(ajuste.body).toMatchObject({ ajuste: true, systeme: true });
+
+    await realigner();
+    expect((await roleDe(ROLES.HR_MANAGER)).permissions).not.toContain(retiree);
+
+    // Les droits d'origine rendus, le rôle suit de nouveau le catalogue.
+    await modifier(origine.id, {
+      permissions: [...origine.permissions],
+      confirmerSensibles: [...origine.permissions],
+    }).expect(200);
+    const rendu = await roleDe(ROLES.HR_MANAGER);
+    expect(rendu.ajuste).toBe(false);
+    expect([...rendu.permissions].sort()).toEqual([...origine.permissions].sort());
+  });
+
+  it.each([ROLES.OWNER, ROLES.EMPLOYEE])('garde le rôle %s verrouillé', async (code) => {
+    const role = await roleDe(code);
+    await modifier(role.id, { permissions: [] }).expect(409);
+  });
+
+  it('refuse un nom de rôle déjà pris, aux accents et à la casse près', async () => {
+    const source = await roleDe(ROLES.HR_MANAGER);
+    await dupliquer(ROLES.HR_MANAGER, 'chargee_paie', 'Chargée de paie');
+
+    const refus = await request(app.getHttpServer())
+      .post(url(`/roles/${source.id}/dupliquer`))
+      .set('Cookie', cookieAdmin)
+      .send({ code: 'autre', libelle: 'chargee DE paie' })
+      .expect(409);
+    expect(refus.body.details?.[0]?.rule).toBe(REFUS_NOM_DE_ROLE);
   });
 
   it('duplique un rôle système en rôle personnalisé, permissions comprises — CA-2', async () => {
