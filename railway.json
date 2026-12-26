@@ -1,0 +1,13 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "RAILPACK",
+    "buildCommand": "pnpm --filter @hrp/shared build && pnpm --filter @hrp/api exec prisma generate && pnpm --filter @hrp/api build"
+  },
+  "deploy": {
+    "preDeployCommand": "pnpm --filter @hrp/api exec prisma migrate deploy",
+    "startCommand": "pnpm --filter @hrp/api start",
+    "healthcheckPath": "/api/v1/health",
+    "restartPolicyType": "ON_FAILURE"
+  }
+}
