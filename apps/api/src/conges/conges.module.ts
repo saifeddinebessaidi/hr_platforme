@@ -18,6 +18,8 @@ import { SoldeCongesService } from './solde.service';
 import { CollecteurCongesReaffectation, ReaffectationValideurWorker } from './reaffectation.worker';
 import { RappelsCongesWorker } from './rappels.worker';
 import { ResolveurValideur } from './valideur.service';
+import { FichiersModule } from '../fichiers/fichiers.module';
+import { JustificatifsCongeController } from './justificatifs.controller';
 import { WorkflowModule } from '../workflow/workflow.module';
 import { MesSoldesController, SoldesEmployeController } from './soldes.controller';
 
@@ -45,7 +47,7 @@ import { DelegationsWorker } from './delegations.worker';
   // `WorkflowModule` : le moteur de circuits a quitté ce module avec
   // `HRP-106`, qui en est le second domaine — il n'avait jamais rien de
   // congés, et l'y laisser aurait fait dépendre les postes des absences.
-  imports: [AuthzModule, WorkflowModule],
+  imports: [AuthzModule, FichiersModule, WorkflowModule],
   controllers: [
     TypesCongeController,
     ReglesAcquisitionController,
@@ -57,6 +59,7 @@ import { DelegationsWorker } from './delegations.worker';
     DemandesCongeController,
     DemandesCongeEmployeController,
     CalendrierCongeController,
+    JustificatifsCongeController,
     DelegationsCongeController,
   ],
   providers: [
