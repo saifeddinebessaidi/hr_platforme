@@ -76,6 +76,15 @@ export interface RoleDetenu {
   scopeRef: string | null;
 }
 
+/** Un rôle attribuable, fourni ou créé par l'entreprise (`HRP-098`). */
+export interface RoleAttribuable {
+  code: string;
+  libelle: string;
+  systeme: boolean;
+  porteesAutorisees: readonly Scope[];
+  porteeParDefaut: Scope;
+}
+
 /**
  * Une ligne de l'écran d'administration.
  *
