@@ -106,7 +106,7 @@ export function Arbre<T extends NoeudArbre>({
     <ul
       role="tree"
       aria-label={label}
-      className="border-border divide-border divide-y rounded-lg border"
+      className="border-border-soft bg-card shadow-card divide-border divide-y rounded-xl border"
     >
       {lignes.map(({ valeur, profondeur, aDesEnfants }) => {
         const deplie = deplies === undefined || deplies.has(valeur.id);

@@ -28,7 +28,7 @@ export async function EcranAVenir({
 
   return (
     <div className="max-w-xl space-y-4">
-      <h1 className="text-2xl font-semibold">{titre}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{titre}</h1>
 
       <div className="border-border bg-muted/40 text-muted-foreground flex gap-3 rounded-md border px-4 py-3 text-sm">
         <Construction aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
