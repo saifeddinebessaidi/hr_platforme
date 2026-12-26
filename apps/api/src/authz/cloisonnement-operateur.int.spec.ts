@@ -141,7 +141,8 @@ describe('Cloisonnement de la console opérateur', () => {
       }
 
       expect(passantes).toEqual([]);
-    });
+      // Une requête par route, en série : la durée croît avec le produit.
+    }, 60_000);
 
     /**
      * Sans ce contre-témoin, la suite précédente passerait au vert si la
