@@ -121,18 +121,14 @@ export interface CompetenceDetenue {
   motifLectureSeule: MotifLectureSeuleCompetence | null;
 }
 
-/**
- * Deux motifs et non un (`HRP-070`, `HRP-090`, même arbitrage) : « votre
- * manager l'a validée » appelle une conversation, « vous n'avez pas ce
- * droit » n'appelle rien. Les confondre ferait écrire aux RH pour demander
- * ce qui ne se demande pas.
- */
-export const MOTIFS_LECTURE_SEULE_COMPETENCE = ['CONFIRMEE_PAR_MANAGER', 'DROIT_MANQUANT'] as const;
+export const MOTIFS_LECTURE_SEULE_COMPETENCE = ['DROIT_MANQUANT'] as const;
 export type MotifLectureSeuleCompetence = (typeof MOTIFS_LECTURE_SEULE_COMPETENCE)[number];
 
 export interface CompetencesDuDossier {
   employeId: string;
   /** Le palier le plus haut de l'échelle de l'entreprise (`CA-2`). */
   niveauMax: number;
+  /** L'appelant peut-il ajouter ou réécrire une compétence ici ? */
+  modifiable: boolean;
   competences: CompetenceDetenue[];
 }

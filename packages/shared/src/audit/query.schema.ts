@@ -48,6 +48,14 @@ export interface AuditEntryResponse {
   traceId: string | null;
 }
 
+/** Ce que contient le journal, pour proposer des filtres plutôt que des codes à taper. */
+export interface AuditFiltresResponse {
+  /** `nom` vaut celui du dossier employé, à défaut l'adresse du compte. */
+  acteurs: readonly { id: string; nom: string }[];
+  typesRessource: readonly string[];
+  actions: readonly string[];
+}
+
 /** Une ligne de la différence affichée champ par champ (`CA-2`). */
 export interface AuditDiffLine {
   champ: string;

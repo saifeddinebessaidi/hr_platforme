@@ -126,6 +126,9 @@ export const CHAMPS_ANONYMISES = [
   'emergencyContactName',
   'emergencyContactRelation',
   'emergencyContactPhone',
+  'gender',
+  'birthDate',
+  'pendingManagerRef',
   'customFields',
 ] as const;
 
@@ -147,6 +150,9 @@ export interface RemplacementDossier {
   emergencyContactName: null;
   emergencyContactRelation: null;
   emergencyContactPhone: null;
+  gender: null;
+  birthDate: null;
+  pendingManagerRef: null;
   customFields: Record<string, never>;
 }
 
@@ -206,6 +212,10 @@ export function anonymiserDossier(id: string): RemplacementDossier {
     emergencyContactName: null,
     emergencyContactRelation: null,
     emergencyContactPhone: null,
+    gender: null,
+    birthDate: null,
+    // Peut porter l'adresse d'un tiers.
+    pendingManagerRef: null,
     // Un champ personnalisé peut tout porter (`HRP-035`) : on ne trie pas,
     // on vide. Trier aurait demandé de décider, champ par champ et entreprise
     // par entreprise, ce qui est identifiant — personne ne peut le savoir.

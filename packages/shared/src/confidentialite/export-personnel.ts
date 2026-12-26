@@ -82,6 +82,10 @@ export interface InformationsExportees {
   dateDepart: string | null;
   /** Demi-journées travaillées, du lundi au dimanche (`HRP-059`). */
   rythmeTravail: readonly number[];
+  equipe: string | null;
+  genre: string | null;
+  dateNaissance: string | null;
+  regimeHeures: number | null;
   telephoneProfessionnel: string | null;
   telephonePersonnel: string | null;
   courrielPersonnel: string | null;
@@ -105,6 +109,8 @@ export interface AbsenceExportee {
   debut: string;
   fin: string;
   demiJournees: number;
+  /** Autorisation d'absence : sa durée, quand elle se compte en minutes. */
+  dureeMinutes: number | null;
   statut: string;
   demandeeLe: string;
   decideeLe: string | null;

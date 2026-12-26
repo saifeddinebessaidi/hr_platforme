@@ -116,12 +116,13 @@ export const SOUS_TRAITANTS: Readonly<Record<CodeSousTraitant, SousTraitant>> = 
     donnees:
       'Adresse du destinataire et gabarit unique sans donnée RH ; pièce jointe des rapports planifiés si l’entreprise l’autorise (`HRP-129`)',
     statut: 'PREVU',
-    fournisseur: null,
+    fournisseur: 'Brevo',
     region: null,
     contrat: null,
     transfertHorsEee: null,
     ticket: 'HRP-138',
-    aujourdhui: 'Transport « fichier » imposé hors production, aucun envoi',
+    aujourdhui:
+      'Transport `fournisseur` (API Brevo) branché, actif en production avec `MAIL_TRANSPORT=fournisseur` ; « fichier » imposé hors production. Passer `EN_SERVICE` avec la référence du DPA Brevo, la région et le transfert.',
   },
   modele_ia: {
     code: 'modele_ia',

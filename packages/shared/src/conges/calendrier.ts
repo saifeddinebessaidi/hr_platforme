@@ -289,6 +289,8 @@ export interface DemandeEnAttente {
   debut: string;
   fin: string;
   demiJournees: number;
+  /** Durée d'une autorisation ; `demiJournees` vaut alors zéro. */
+  dureeMinutes: number | null;
   soumiseLe: string;
   /** Jours civils écoulés depuis la soumission. Dérivé, jamais stocké. */
   joursDAttente: number;

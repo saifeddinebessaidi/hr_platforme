@@ -6,9 +6,7 @@ import type { SourceCompetence } from './referentiel';
  * Qui peut écrire la compétence de qui (`HRP-105`, `CA-2`, `CA-3`, `CA-7`).
  *
  * **La relation décide, pas la portée** (`HRP-045`, `HRP-055`, même
- * arbitrage). `employes.competence.renseigner` est accordée à tout le monde
- * en portée `propre` : s'y fier ferait répondre 404 au responsable RH sur le
- * dossier d'autrui, et surtout la portée ne sait pas dire **à quel titre** on
+ * arbitrage) : la portée ne sait pas dire **à quel titre** on
  * ouvre un dossier — or c'est tout le sujet, puisque la source enregistrée
  * dépend précisément de ce titre.
  *
@@ -44,42 +42,22 @@ export function sourcePour(relation: RelationAuDossier): SourceCompetence | null
   }
 }
 
-/** L'état d'une ligne existante, pour décider si elle se réécrit. */
-export interface LigneExistante {
-  readonly source: SourceCompetence;
-  readonly confirmeeParUnManager: boolean;
-}
-
 export interface VerdictEcriture {
   autorise: boolean;
   motif: MotifLectureSeuleCompetence | null;
 }
 
 /**
- * `CA-7` : l'employé déclare, **mais ne retouche pas un niveau validé par son
- * manager**.
- *
- * La règle est posée sur la **confirmation** et non sur la source : une ligne
- * que l'employé a déclarée puis que son manager a confirmée garde la source
- * `EMPLOYE` — c'est bien lui qui l'a déclarée, et `CA-3` demande que les deux
- * faits restent lisibles. Tester la source aurait donc laissé l'employé
- * réécrire exactement la ligne que son manager venait de valider.
- *
- * Un manager ou les RH réécrivent sans condition : défaire une confirmation
- * est leur geste, et le leur interdire aurait figé une erreur pour toujours.
+ * Seuls le manager direct et les RH écrivent. L'employé consulte ses
+ * compétences, il n'en déclare plus : décision de décembre 2026, qui l'emporte
+ * sur `CA-7`. Les lignes déclarées avant gardent leur source `EMPLOYE`.
  */
-export function peutEcrire(
-  relation: RelationAuDossier,
-  existante: LigneExistante | null,
-): VerdictEcriture {
+export function peutEcrire(relation: RelationAuDossier): VerdictEcriture {
   if (relation === 'aucune') return { autorise: false, motif: 'DROIT_MANQUANT' };
   if (relation === 'tous' || relation === 'equipe') return { autorise: true, motif: null };
 
-  // Reste le titulaire, et lui seul.
-  if (existante?.confirmeeParUnManager === true) {
-    return { autorise: false, motif: 'CONFIRMEE_PAR_MANAGER' };
-  }
-  return { autorise: true, motif: null };
+  // Reste le titulaire : il lit, il n'écrit pas (retour de test, décembre 2026).
+  return { autorise: false, motif: 'DROIT_MANQUANT' };
 }
 
 /**

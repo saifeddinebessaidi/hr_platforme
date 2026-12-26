@@ -361,7 +361,7 @@ export interface DemandeDetail extends DemandeFiche {
   soldeLisible: boolean;
   /** Disponible **avant** la demande, en demi-journées. `null` si fermé. */
   soldeDemiJournees: number | null;
-  /** Ce qu'il restera si la demande est validée. `null` si fermé. */
+  /** Ce qu'il reste une fois la demande déduite — elle l'est dès son dépôt. `null` si fermé. */
   soldeApresDemiJournees: number | null;
   /** Le type retranche-t-il un solde ? Faux pour un congé sans solde. */
   decompteDuSolde: boolean;

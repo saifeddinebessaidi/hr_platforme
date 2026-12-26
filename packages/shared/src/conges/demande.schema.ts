@@ -29,6 +29,7 @@ import { motifSchema } from '../console/abonnement.schema';
 import { idStructureSchema } from '../organisation/structure.schema';
 import type { RefusControle } from './controles';
 import { periodeAbsenceSchema, type Decompte } from './decompte';
+import { PLAFOND_JOURNALIER_MAX_MINUTES, type NatureConge } from './politique.schema';
 import type { SourceValideur } from './valideur';
 
 // ---------------------------------------------------------------------------
@@ -60,6 +61,7 @@ export const statutDemandeSchema = z.enum(STATUTS_DEMANDE);
 export const STATUTS_DEMANDE_ACTIFS: readonly StatutDemande[] = ['EN_ATTENTE', 'VALIDEE'];
 
 export const MOTIF_DEMANDE_MAX = 500;
+export const TITRE_DEMANDE_MAX = 120;
 
 /** Codes de refus, portés par `details[].rule`. */
 export const REFUS_DEMANDE = {
@@ -79,6 +81,12 @@ export const REFUS_DEMANDE = {
 
 const FORME_DEMANDE = {
   typeCongeId: idStructureSchema,
+  /** Titre court. Exigé par une autorisation d'absence. */
+  titre: z.string().trim().min(1).max(TITRE_DEMANDE_MAX).nullish(),
+  /** Autorisation : début, en minutes depuis minuit. */
+  heureDebutMinutes: z.int().min(0).max(1439).nullish(),
+  /** Autorisation : durée, multiple du créneau du type. */
+  dureeMinutes: z.int().min(1).max(PLAFOND_JOURNALIER_MAX_MINUTES).nullish(),
   /** Motif libre, **facultatif**. Une absence n'a pas à se justifier. */
   motif: z.string().trim().max(MOTIF_DEMANDE_MAX).nullish(),
   /**
@@ -118,6 +126,14 @@ export const creerDemandeSchema = simulerDemandeSchema.safeExtend({
 
 export type CreerDemandeInput = z.infer<typeof creerDemandeSchema>;
 
+/** Dépôt d'une pièce justificative, avant l'envoi de la demande. */
+export const deposerJustificatifSchema = z.object({
+  nomFichier: z.string().trim().min(1).max(255),
+  contenuBase64: z.string().min(1),
+});
+
+export type DeposerJustificatifInput = z.infer<typeof deposerJustificatifSchema>;
+
 // ---------------------------------------------------------------------------
 // Sortie
 // ---------------------------------------------------------------------------
@@ -152,6 +168,8 @@ export interface AbsenceCollegue {
  */
 export interface ApercuDemande {
   decompte: Decompte;
+  /** Durée d'une autorisation. `null` pour une absence en jours. */
+  dureeMinutes: number | null;
   /** Solde disponible **avant** la demande, en demi-journées. */
   soldeAvantDemiJournees: number;
   /** Ce qu'il resterait si la demande était acceptée. Peut être négatif. */
@@ -182,6 +200,11 @@ export interface DemandeFiche {
   typeCode: string;
   typeLibelle: string;
   typeCouleur: string;
+  typeNature: NatureConge;
+  titre: string | null;
+  heureDebutMinutes: number | null;
+  /** Durée d'une autorisation ; `demiJournees` vaut alors zéro. */
+  dureeMinutes: number | null;
   debut: string;
   fin: string;
   debutDemiJournee: 'MATIN' | 'APRES_MIDI';

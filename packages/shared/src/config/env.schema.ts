@@ -128,6 +128,12 @@ export const serverEnvSchema = z.object({
   MAIL_FROM: z.string().min(3).default('Plateforme RH <no-reply@plateforme-rh.local>'),
   /** Dossier du transport `fichier`, relatif à la racine du dépôt. */
   MAIL_DEV_DIR: z.string().min(1).default('.mail-dev'),
+  /**
+   * Clé API du fournisseur (Brevo), exigée par `MAIL_TRANSPORT=fournisseur`.
+   * Vide par défaut : le transport `fichier` n'en a pas besoin, et le serveur
+   * refuse de démarrer en `fournisseur` sans elle.
+   */
+  MAIL_API_KEY: z.string().default(''),
 });
 
 /**

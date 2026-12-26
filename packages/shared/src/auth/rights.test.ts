@@ -89,7 +89,7 @@ describe('droits effectifs (HRP-016)', () => {
 
     expect(droits.get(PERMISSIONS.CONGES_DEMANDE_CONSULTER)?.scope).toBe(SCOPES.ENTREPRISE);
     // Mon espace reste propre : aucun rôle ne l'élargit.
-    expect(droits.get(PERMISSIONS.MOI_DOSSIER_MODIFIER)?.scope).toBe(SCOPES.PROPRE);
+    expect(droits.get(PERMISSIONS.MOI_DOSSIER_CONSULTER)?.scope).toBe(SCOPES.PROPRE);
   });
 
   it('n’ajoute pas le rôle Employé quand l’appelant l’exclut', () => {

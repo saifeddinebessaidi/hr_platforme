@@ -31,6 +31,18 @@ import { decalerDeJours } from '../calculs/dates';
 
 /** Codes de refus, portés par `details[].rule`. Un par règle violée. */
 export const REFUS_CONTROLE = {
+  /** Autorisation : titre, motif, heure et durée sont exigés. */
+  AUTORISATION_INCOMPLETE: 'controle-autorisation-incomplete',
+  /** Autorisation : une seule journée, et la fin avant minuit. */
+  AUTORISATION_HORS_JOUR: 'controle-autorisation-hors-jour',
+  /** Autorisation : la durée n'est pas un multiple du créneau. */
+  CRENEAU_NON_RESPECTE: 'controle-creneau',
+  /** Autorisation : le total du jour dépasse le plafond. */
+  PLAFOND_JOURNALIER: 'controle-plafond-journalier',
+  /** Autorisation : le jour demandé n'est pas travaillé. */
+  JOUR_NON_TRAVAILLE: 'controle-jour-non-travaille',
+  /** Maladie : le total de l'année dépasse le plafond. */
+  PLAFOND_ANNUEL: 'controle-plafond-annuel',
   /** `CA-7` — l'employé n'est ni actif ni en préavis. */
   EMPLOYE_INELIGIBLE: 'controle-employe-ineligible',
   /** `CA-6` — la période est passée et la politique ne régularise pas. */
@@ -69,6 +81,9 @@ export const STATUTS_DEMANDEURS: readonly string[] = ['ACTIVE', 'NOTICE'];
 export interface Intervalle {
   debut: string;
   fin: string;
+  /** Autorisation : début et durée. Absents pour une absence en jours. */
+  heureDebutMinutes?: number | null | undefined;
+  dureeMinutes?: number | null | undefined;
 }
 
 /** Une demande déjà posée, telle que le contrôle de chevauchement la voit. */
@@ -101,7 +116,23 @@ export interface PolitiqueControle {
  * fuseau à se tromper.
  */
 export function seChevauchent(gauche: Intervalle, droite: Intervalle): boolean {
-  return gauche.debut <= droite.fin && droite.debut <= gauche.fin;
+  if (gauche.debut > droite.fin || droite.debut > gauche.fin) return false;
+
+  // Deux autorisations du même jour cohabitent si leurs heures ne se touchent
+  // pas. Une autorisation posée sur un jour d'absence, elle, chevauche.
+  const [a, b] = [gauche, droite];
+  if (
+    a.heureDebutMinutes == null ||
+    a.dureeMinutes == null ||
+    b.heureDebutMinutes == null ||
+    b.dureeMinutes == null
+  ) {
+    return true;
+  }
+  return (
+    a.heureDebutMinutes < b.heureDebutMinutes + b.dureeMinutes &&
+    b.heureDebutMinutes < a.heureDebutMinutes + a.dureeMinutes
+  );
 }
 
 /**
@@ -146,6 +177,97 @@ export interface EntreeControles {
   motifDerogation?: string | null;
   /** Une pièce justificative est-elle jointe ? */
   justificatifJoint: boolean;
+  /** Présent pour un type de nature `AUTORISATION`, et pour lui seul. */
+  autorisation?: ControleAutorisation | undefined;
+  /** Présent quand le type porte un plafond annuel. */
+  plafondAnnuel?: ControlePlafondAnnuel | undefined;
+}
+
+export interface ControleAutorisation {
+  creneauMinutes: number;
+  plafondJournalierMinutes: number;
+  titre: string | null;
+  motif: string | null;
+  /** Le jour demandé est-il travaillé, au rythme et au calendrier de l'employé ? */
+  jourTravaille: boolean;
+  /** Minutes déjà demandées ce jour-là sur ce type, demandes actives seules. */
+  minutesDejaPosees: number;
+}
+
+export interface ControlePlafondAnnuel {
+  annee: number;
+  plafondDemiJournees: number;
+  /** Déjà posé sur ce type cette année, demandes actives seules. */
+  dejaPoseDemiJournees: number;
+  /** Ce que la demande ajoute à **cette** année. */
+  demandeDemiJournees: number;
+}
+
+function refusDAutorisation(entree: EntreeControles): RefusControle[] {
+  const regle = entree.autorisation;
+  if (!regle) return [];
+
+  const { debut, fin, heureDebutMinutes, dureeMinutes } = entree.periode;
+  if (heureDebutMinutes == null || dureeMinutes == null) {
+    return [
+      {
+        code: REFUS_CONTROLE.AUTORISATION_INCOMPLETE,
+        champ: heureDebutMinutes == null ? 'heureDebutMinutes' : 'dureeMinutes',
+      },
+    ];
+  }
+
+  const refus: RefusControle[] = [];
+  // Un texte manquant n'empêche pas de juger la durée : l'aperçu dit tout.
+  if (!regle.titre || !regle.motif) {
+    refus.push({
+      code: REFUS_CONTROLE.AUTORISATION_INCOMPLETE,
+      champ: regle.titre ? 'motif' : 'titre',
+    });
+  }
+  if (debut !== fin || heureDebutMinutes + dureeMinutes > 1440) {
+    refus.push({ code: REFUS_CONTROLE.AUTORISATION_HORS_JOUR, champ: 'dureeMinutes' });
+  }
+  if (dureeMinutes % regle.creneauMinutes !== 0) {
+    refus.push({
+      code: REFUS_CONTROLE.CRENEAU_NON_RESPECTE,
+      champ: 'dureeMinutes',
+      params: { creneauMinutes: regle.creneauMinutes },
+    });
+  }
+  if (regle.minutesDejaPosees + dureeMinutes > regle.plafondJournalierMinutes) {
+    refus.push({
+      code: REFUS_CONTROLE.PLAFOND_JOURNALIER,
+      champ: 'dureeMinutes',
+      params: {
+        plafondMinutes: regle.plafondJournalierMinutes,
+        dejaPoseMinutes: regle.minutesDejaPosees,
+      },
+    });
+  }
+  if (!regle.jourTravaille) {
+    refus.push({ code: REFUS_CONTROLE.JOUR_NON_TRAVAILLE, champ: 'debut' });
+  }
+  return refus;
+}
+
+function refusDePlafondAnnuel(entree: EntreeControles): RefusControle[] {
+  const regle = entree.plafondAnnuel;
+  if (!regle) return [];
+  if (regle.dejaPoseDemiJournees + regle.demandeDemiJournees <= regle.plafondDemiJournees) {
+    return [];
+  }
+  return [
+    {
+      code: REFUS_CONTROLE.PLAFOND_ANNUEL,
+      champ: 'debut',
+      params: {
+        annee: String(regle.annee),
+        plafondDemiJournees: regle.plafondDemiJournees,
+        dejaPoseDemiJournees: regle.dejaPoseDemiJournees,
+      },
+    },
+  ];
 }
 
 /**
@@ -184,6 +306,7 @@ export function controler(entree: EntreeControles): RefusControle[] {
     });
   }
 
+  refus.push(...refusDAutorisation(entree));
   refus.push(...refusDePreavis(entree));
 
   // `CA-2`, `RG-CON-01` — nommer **la** demande en conflit et ses dates : un
@@ -196,6 +319,8 @@ export function controler(entree: EntreeControles): RefusControle[] {
       params: { demandeId: conflit.id, debut: conflit.debut, fin: conflit.fin },
     });
   }
+
+  refus.push(...refusDePlafondAnnuel(entree));
 
   // `CA-4` — la pièce est exigée par le **type**, pas par l'écran.
   if (politique.justificatifRequis && !entree.justificatifJoint) {

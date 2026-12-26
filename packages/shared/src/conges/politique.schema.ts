@@ -119,8 +119,54 @@ export const couleurCongeSchema = z
 // Types de congé
 // ---------------------------------------------------------------------------
 
+/**
+ * Nature d'un type : elle décide de **ce qui se règle**.
+ *
+ *  • `CONGE` s'acquiert — au mois ou à l'année ;
+ *  • `MALADIE` se plafonne à l'année et ne retranche aucun solde ;
+ *  • `AUTORISATION` se compte en **minutes**, par créneaux, sous un plafond
+ *    journalier ;
+ *  • `AUTRE` garde les réglages génériques.
+ */
+export const NATURES_CONGE = ['CONGE', 'MALADIE', 'AUTORISATION', 'AUTRE'] as const;
+
+export type NatureConge = (typeof NATURES_CONGE)[number];
+
+/** Durée d'un créneau d'autorisation. */
+export const CRENEAUX_AUTORISATION = [30, 60] as const;
+
+/** Plafond journalier maximal d'une autorisation : au-delà, c'est une absence. */
+export const PLAFOND_JOURNALIER_MAX_MINUTES = 720;
+
+/**
+ * Couleurs proposées, en pastilles. Une palette fermée à l'écran : un choix
+ * libre donne des calendriers où deux types se confondent.
+ */
+export const PALETTE_CONGES = [
+  '#2563eb',
+  '#0891b2',
+  '#0d9488',
+  '#16a34a',
+  '#65a30d',
+  '#ca8a04',
+  '#ea580c',
+  '#dc2626',
+  '#db2777',
+  '#9333ea',
+  '#4f46e5',
+  '#475569',
+] as const;
+
 const typeCongeBaseSchema = z.object({
-  code: codeStructureSchema,
+  /** Absent : attribué par le serveur. */
+  code: codeStructureSchema.optional(),
+  nature: z.enum(NATURES_CONGE).optional(),
+  /** Maladie : demi-journées admises par année civile. */
+  plafondAnnuelDemiJournees: z.int().min(1).max(DEMI_JOURNEES_MAX).nullish(),
+  /** Autorisation : minutes admises par jour. */
+  plafondJournalierMinutes: z.int().min(30).max(PLAFOND_JOURNALIER_MAX_MINUTES).nullish(),
+  /** Autorisation : pas de la durée, trente minutes ou une heure. */
+  creneauMinutes: z.union([z.literal(30), z.literal(60)]).nullish(),
   libelle: nomStructureSchema,
   couleur: couleurCongeSchema,
   /**
@@ -151,7 +197,8 @@ const typeCongeBaseSchema = z.object({
    * chemin d'écriture.
    */
   plafondReportDemiJournees: demiJourneesSchema.nullish(),
-  modeDecompte: modeDecompteSchema,
+  /** Absent : jours ouvrés du rythme de l'employé. */
+  modeDecompte: modeDecompteSchema.optional(),
   /**
    * Délai de préavis exigé, en **jours civils** avant le premier jour
    * d'absence (`HRP-061`, `CA-3`). `0` : aucun préavis.
@@ -180,7 +227,52 @@ const typeCongeBaseSchema = z.object({
   regularisationAutorisee: z.boolean().default(false),
 });
 
-export const creerTypeCongeSchema = typeCongeBaseSchema;
+/** Acquisition posée **avec** le type : tant par mois, ou tant par an. */
+export const acquisitionTypeSchema = z.object({
+  mode: z.enum(['MENSUEL', 'FORFAIT_ANNUEL']),
+  valeurDemiJournees: z.int().min(1).max(DEMI_JOURNEES_MAX),
+  /** Absente : le premier janvier de l'année en cours. */
+  dateEffet: dateCivileSchema.optional(),
+});
+
+export type AcquisitionTypeInput = z.infer<typeof acquisitionTypeSchema>;
+
+/** Ce que la nature exige ou interdit. La base porte la même règle. */
+export function incoherencesDeNature(valeur: {
+  nature: NatureConge;
+  decompteLeSolde: boolean;
+  plafondAnnuelDemiJournees?: number | null | undefined;
+  plafondJournalierMinutes?: number | null | undefined;
+  creneauMinutes?: number | null | undefined;
+}): { champ: string; regle: string }[] {
+  const plafond = valeur.plafondJournalierMinutes ?? null;
+  const creneau = valeur.creneauMinutes ?? null;
+
+  if (valeur.nature !== 'AUTORISATION') {
+    return plafond === null && creneau === null
+      ? []
+      : [{ champ: 'plafondJournalierMinutes', regle: REFUS_CONGES.HEURES_SANS_AUTORISATION }];
+  }
+
+  const problemes: { champ: string; regle: string }[] = [];
+  if (valeur.decompteLeSolde) {
+    problemes.push({ champ: 'decompteLeSolde', regle: REFUS_CONGES.AUTORISATION_SANS_SOLDE });
+  }
+  if (creneau === null) {
+    problemes.push({ champ: 'creneauMinutes', regle: REFUS_CONGES.CRENEAU_REQUIS });
+  }
+  if (plafond === null || (creneau !== null && plafond % creneau !== 0)) {
+    problemes.push({
+      champ: 'plafondJournalierMinutes',
+      regle: REFUS_CONGES.PLAFOND_JOURNALIER_INVALIDE,
+    });
+  }
+  return problemes;
+}
+
+export const creerTypeCongeSchema = typeCongeBaseSchema.extend({
+  acquisition: acquisitionTypeSchema.nullish(),
+});
 
 export type CreerTypeCongeInput = z.infer<typeof creerTypeCongeSchema>;
 
@@ -191,13 +283,26 @@ export type CreerTypeCongeInput = z.infer<typeof creerTypeCongeSchema>;
  * demandes, les mouvements de solde et les fichiers d'import. Le renommer
  * délierait silencieusement ce qui le cite ; le libellé, lui, se corrige.
  */
-export const modifierTypeCongeSchema = typeCongeBaseSchema.omit({ code: true }).partial();
+export const modifierTypeCongeSchema = typeCongeBaseSchema
+  .omit({ code: true })
+  .partial()
+  // Les défauts de la création s'appliqueraient aux clés **absentes** : une
+  // correction de couleur aurait remis le préavis à zéro.
+  .extend({
+    preavisJours: z.int().min(0).max(PREAVIS_MAX_JOURS).optional(),
+    derogationPreavisAutorisee: z.boolean().optional(),
+    regularisationAutorisee: z.boolean().optional(),
+  });
 
 export type ModifierTypeCongeInput = z.infer<typeof modifierTypeCongeSchema>;
 
 export interface TypeCongeFiche {
   id: string;
   code: string;
+  nature: NatureConge;
+  plafondAnnuelDemiJournees: number | null;
+  plafondJournalierMinutes: number | null;
+  creneauMinutes: number | null;
   libelle: string;
   couleur: string;
   decompteLeSolde: boolean;
@@ -364,7 +469,8 @@ export function incoherencesDeRegle(valeur: {
 // ---------------------------------------------------------------------------
 
 export const creerCalendrierFeriesSchema = z.object({
-  code: codeStructureSchema,
+  /** Absent : attribué par le serveur. */
+  code: codeStructureSchema.optional(),
   nom: nomStructureSchema,
   pays: paysSchema,
 });
@@ -423,6 +529,15 @@ export interface JourFerieFiche {
 
 /** Codes de refus propres au domaine, pour que l'écran nomme la cause. */
 export const REFUS_CONGES = {
+  /** Créneau ou plafond horaire sur un type qui n'est pas une autorisation. */
+  HEURES_SANS_AUTORISATION: 'conges-heures-sans-autorisation',
+  /** Une autorisation ne retranche aucun solde de jours. */
+  AUTORISATION_SANS_SOLDE: 'conges-autorisation-sans-solde',
+  CRENEAU_REQUIS: 'conges-creneau-requis',
+  /** Absent, ou pas un multiple du créneau. */
+  PLAFOND_JOURNALIER_INVALIDE: 'conges-plafond-journalier-invalide',
+  /** Un type de même libellé existe déjà, archivés compris. */
+  LIBELLE_EN_DOUBLE: 'conges-libelle-en-double',
   /**
    * Une dérogation au préavis déclarée sur un type qui n'en exige aucun
    * (`HRP-061`). Elle ne lèverait rien, et un réglage sans effet est un
