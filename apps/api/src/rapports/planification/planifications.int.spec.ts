@@ -623,6 +623,7 @@ describe('HRP-129 — rapports planifiés', () => {
 
     it('sous le seuil de ré-identification, la composition ne sort pas : le lien part seul', async () => {
       const id = await creerId(cookieRh, {
+        indicateur: 'absence_jours',
         format: 'CSV',
         departementId: juridique,
         destinataires: [compteRh],
