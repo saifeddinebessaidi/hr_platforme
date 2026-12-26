@@ -36,7 +36,7 @@ describe('Lien manager — refus de boucle', () => {
   const audit = new AuditService(prisma);
   const sessions = new SessionService(prisma);
   const abonnement = new AbonnementService(prisma, sessions, audit);
-  const champs = new ChampsService(prisma, audit);
+  const champs = new ChampsService(prisma);
   const historique = new HistoriqueService(prisma);
   const checklists = new ChecklistService(
     prisma,

@@ -24,7 +24,7 @@ import { requireTenantId } from '../common/tenant/tenant-context';
 import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PopulationService } from '../workflow/population.service';
-import { EmployesService, type TransactionModification } from './employes.service';
+import { EmployesService, etatStructurel, type TransactionModification } from './employes.service';
 
 const logger = createLogger('ChangementsDossierService');
 
@@ -122,18 +122,27 @@ export class ChangementsDossierService {
   ): Promise<ChangementPrepare | null> {
     const employe = await this.prisma.db.employee.findFirst({
       where: { id: employeId },
-      select: { jobTitle: true, departmentId: true, siteId: true, gradeId: true, managerId: true },
+      select: {
+        jobTitle: true,
+        departmentId: true,
+        teamId: true,
+        jobRoleId: true,
+        siteId: true,
+        gradeId: true,
+        managerId: true,
+      },
     });
     if (!employe) throw ApiException.notFound('employee');
 
-    const actuel = {
-      poste: employe.jobTitle,
-      departementId: employe.departmentId,
-      siteId: employe.siteId,
-      gradeId: employe.gradeId,
-      managerId: employe.managerId,
-    };
-    const changes = differenceStructurelle(actuel, structurels);
+    const actuel = etatStructurel(employe);
+    const demandes = differenceStructurelle(actuel, structurels);
+    if (Object.keys(demandes).length === 0) return null;
+    // Les conséquences font partie de la demande : l'approbateur doit lire
+    // que changer de département retire l'équipe et le rôle.
+    const changes = differenceStructurelle(
+      actuel,
+      await this.employes.resoudreAffectation(actuel, demandes),
+    );
     if (Object.keys(changes).length === 0) return null;
 
     const enAttente = await this.prisma.db.employeeChangeRequest.findFirst({
@@ -477,17 +486,23 @@ export class ChangementsDossierService {
       return [...valeurs];
     };
     const comptes = [
-      ...new Set(
-        lignes.flatMap((l) => [l.requestedByUserId, l.decidedByUserId]).filter(nonNul),
-      ),
+      ...new Set(lignes.flatMap((l) => [l.requestedByUserId, l.decidedByUserId]).filter(nonNul)),
     ];
 
-    const [departements, sites, grades, managers, dossiersComptes, emails] =
+    const [departements, equipes, roles, sites, grades, managers, dossiersComptes, emails] =
       await runWithoutAuthzScope(
         async () =>
           await Promise.all([
             this.prisma.db.department.findMany({
               where: { id: { in: ids('departementId') } },
+              select: { id: true, name: true },
+            }),
+            this.prisma.db.team.findMany({
+              where: { id: { in: ids('equipeId') } },
+              select: { id: true, name: true },
+            }),
+            this.prisma.db.jobRole.findMany({
+              where: { id: { in: ids('roleId') } },
               select: { id: true, name: true },
             }),
             this.prisma.db.site.findMany({
@@ -516,6 +531,8 @@ export class ChangementsDossierService {
     const libelles: Record<ChampSousValidation, Map<string, string>> = {
       poste: new Map(),
       departementId: new Map(departements.map((d) => [d.id, d.name])),
+      equipeId: new Map(equipes.map((e) => [e.id, e.name])),
+      roleId: new Map(roles.map((r) => [r.id, r.name])),
       siteId: new Map(sites.map((s) => [s.id, s.name])),
       gradeId: new Map(grades.map((g) => [g.id, g.name])),
       managerId: new Map(managers.map((m) => [m.id, `${m.firstName} ${m.lastName}`])),

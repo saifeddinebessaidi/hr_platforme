@@ -209,7 +209,7 @@ describe('Export de l’annuaire', () => {
       // Sinon le journal que `HRP-027` donne à lire au client se remplirait
       // d'incidents d'exploitation.
       await request(app.getHttpServer())
-        .get(url('/champs-personnalises'))
+        .get(url('/departements'))
         .set('Cookie', cookieSalarie)
         .expect(403);
 

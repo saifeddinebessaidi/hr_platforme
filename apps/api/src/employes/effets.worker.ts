@@ -52,10 +52,13 @@ interface EffetEchu {
   valueAfterRef: string | null;
 }
 
+type ClientAffectation = Pick<PrismaService['db'], 'employee' | 'jobRole'>;
+
 /** Colonne de la fiche portée par chaque type de changement. */
 const COLONNE: Partial<Record<TypeChangement, string>> = {
   POSTE: 'jobTitle',
   DEPARTEMENT: 'departmentId',
+  EQUIPE: 'teamId',
   SITE: 'siteId',
   GRADE: 'gradeId',
   MANAGER: 'managerId',
@@ -216,7 +219,10 @@ export class EffetsWorker implements OnModuleInit, OnModuleDestroy {
 
       await tx.employee.update({
         where: { id: effet.employeeId },
-        data: { [colonne]: valeur } as never,
+        data: {
+          [colonne]: valeur,
+          ...(await this.affectationQuiSuit(tx as unknown as ClientAffectation, effet)),
+        } as never,
       });
       await tx.employeeHistory.update({
         where: { id: effet.id },
@@ -244,6 +250,37 @@ export class EffetsWorker implements OnModuleInit, OnModuleDestroy {
     // messagerie ne doit pas annuler un effet qu'on vient d'appliquer.
     await this.evenements.notifier(suites);
     return porte;
+  }
+
+  /**
+   * Équipe et rôle, mis d'accord avec l'effet qu'on applique.
+   *
+   * Chaque entrée se suffit : département, équipe et poste datés du même jour
+   * s'appliquent dans n'importe quel ordre et finissent au même endroit.
+   */
+  private async affectationQuiSuit(
+    tx: ClientAffectation,
+    effet: EffetEchu,
+  ): Promise<{ teamId?: string | null; jobRoleId?: string | null }> {
+    const ref = effet.valueAfterRef;
+
+    if (effet.changeType === 'POSTE') {
+      if (ref === null) return { jobRoleId: null };
+      const role = await tx.jobRole.findFirst({ where: { id: ref }, select: { teamId: true } });
+      return role ? { teamId: role.teamId, jobRoleId: ref } : { jobRoleId: null };
+    }
+    if (effet.changeType !== 'DEPARTEMENT' && effet.changeType !== 'EQUIPE') return {};
+
+    const dossier = await tx.employee.findFirst({
+      where: { id: effet.employeeId },
+      select: { teamId: true, team: { select: { departmentId: true } } },
+    });
+    const conserve =
+      effet.changeType === 'EQUIPE'
+        ? dossier?.teamId === ref
+        : dossier?.team == null || dossier.team.departmentId === ref;
+    if (conserve) return {};
+    return effet.changeType === 'EQUIPE' ? { jobRoleId: null } : { teamId: null, jobRoleId: null };
   }
 
   private async abandonner(id: string, motif: string, maintenant: Date): Promise<void> {

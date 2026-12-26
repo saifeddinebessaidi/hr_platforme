@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import {
   REFUS_EMPLOYE,
+  naissanceCoherente,
+  type EtatStructurel,
+  type Genre,
+  type RegimeHoraire,
   creerEmployeSchema,
   modifierEmployeSchema,
   STATUT_INITIAL,
@@ -26,6 +30,7 @@ import {
 } from '@hrp/shared';
 import { AUDIT_ACTIONS, AUDIT_RESOURCES, type Valeurs } from '../common/audit/audit-entry';
 import { AuditService, type ClientAudit } from '../common/audit/audit.service';
+import { annoncerCode, attribuerCode } from '../common/codes';
 import { ApiException } from '../common/errors/api-exception';
 import { createLogger } from '../common/logger/logger';
 import { requireTenantId } from '../common/tenant/tenant-context';
@@ -35,7 +40,11 @@ import { verifierBoucleManager, verrouillerLaHierarchie, type ClientSql } from '
 import { runWithoutAuthzScope } from '../authz/authz-context';
 import { ChampsService } from '../organisation/champs.service';
 import { ChecklistService } from './checklist.service';
-import { EvenementsDossierService } from './evenements';
+import {
+  EvenementsDossierService,
+  type ClientTransactionDossier,
+  type SuiteDeDossier,
+} from './evenements';
 import {
   HistoriqueService,
   jourDe,
@@ -439,7 +448,8 @@ export class EmployesService {
     // la porte HTTP — et `e-001` importé coexisterait avec `E-001` saisi,
     // deux dossiers pour une personne là où l'unicité croit n'en garder
     // qu'un. Reparser une entrée déjà valide ne coûte rien et ne change rien.
-    const input = this.valider(creerEmployeSchema, saisie);
+    const input = await this.resoudreAffectation(null, this.valider(creerEmployeSchema, saisie));
+    this.verifierNaissance(input.dateNaissance ?? null, input.dateEmbauche);
 
     // Avant toute écriture : le plafond de l'offre (`HRP-021`, CA-4). Il
     // appartient au contrat d'abonnement, pas à ce domaine — d'où l'appel
@@ -462,23 +472,31 @@ export class EmployesService {
 
     // `HRP-039`, CA-5 — les champs personnalisés sont validés contre la
     // configuration de l'entreprise, pas acceptés tels quels.
-    const champsPersonnalises = await this.validerLesChamps(input.champsPersonnalises, {});
+    const champsPersonnalises =
+      input.champsPersonnalises === undefined
+        ? {}
+        : await this.validerLesChamps(input.champsPersonnalises, {});
 
     const demandePosteId = input.demandePosteId ?? null;
 
     const { resultat: cree, suites } = await this.prisma.db.$transaction(async (tx) => {
+      const matricule =
+        input.matricule ??
+        (await attribuerCode(tx, 'EMPLOYE', (prefixe) => this.matricules(tx, prefixe)));
       const employe = await this.creerOuRefuserLeDouble(() =>
         tx.employee.create({
           data: {
             // Écrit parce que le type Prisma l'exige ; la valeur est de toute
             // façon réécrite sur le tenant en portée (`HRP-011`).
             tenantId: requireTenantId(),
-            employeeNumber: input.matricule,
+            employeeNumber: matricule,
             firstName: input.prenom,
             lastName: input.nom,
             workEmail: input.emailPro,
             jobTitle: input.poste,
             departmentId: input.departementId,
+            teamId: input.equipeId ?? null,
+            jobRoleId: input.roleId ?? null,
             siteId: input.siteId,
             gradeId: input.gradeId ?? null,
             managerId,
@@ -491,6 +509,7 @@ export class EmployesService {
             // colonne : la semaine de cinq jours pleines.
             ...(input.rythmeTravail !== undefined ? { workPattern: input.rythmeTravail } : {}),
             customFields: champsPersonnalises as object,
+            ...etatCivil(input),
             ...coordonnees(input),
           },
         }),
@@ -514,7 +533,17 @@ export class EmployesService {
               demandePosteId,
             });
 
-      return { resultat, suites };
+      // Par l'adresse seule : un matricule attribué par la série peut tomber
+      // sur celui qu'un fichier citait pour quelqu'un d'autre.
+      const attendus = await this.rattacherEnAttente(tx, [
+        {
+          id: resultat.id,
+          nom: `${resultat.prenom} ${resultat.nom}`,
+          references: [resultat.emailPro],
+        },
+      ]);
+
+      return { resultat, suites: [...suites, ...attendus.suites] };
     });
 
     await this.evenements.notifier(suites);
@@ -526,6 +555,111 @@ export class EmployesService {
     await this.instancierLaChecklist(cree.id, 'INTEGRATION', cree.dateEmbauche);
 
     return cree;
+  }
+
+  /**
+   * Rattache aux nouveaux venus les employés importés **avant** eux et qui les
+   * citaient comme manager.
+   *
+   * Hors portée d'autorisation : c'est la conséquence d'une arrivée, et les
+   * collaborateurs peuvent être sur un site que l'auteur ne gère pas. Un lien
+   * qui fermerait une boucle est laissé en attente, jamais forcé.
+   */
+  async rattacherEnAttente(
+    tx: ClientTransactionDossier,
+    arrivants: readonly { id: string; nom: string; references: readonly string[] }[],
+  ): Promise<{ rattaches: number; suites: readonly SuiteDeDossier[] }> {
+    const parReference = new Map(
+      arrivants.flatMap((arrivant) =>
+        arrivant.references.map((reference) => [reference.trim().toLowerCase(), arrivant] as const),
+      ),
+    );
+    if (parReference.size === 0) return { rattaches: 0, suites: [] };
+
+    return runWithoutAuthzScope(async () => {
+      const enAttente = await tx.employee.findMany({
+        where: {
+          managerId: null,
+          pendingManagerRef: { in: [...parReference.keys()] },
+          status: { not: STATUT_TERMINAL },
+        },
+        select: { id: true, pendingManagerRef: true },
+      });
+      if (enAttente.length === 0) return { rattaches: 0, suites: [] };
+
+      const client = tx as unknown as ClientSql;
+      const suites: SuiteDeDossier[] = [];
+      let rattaches = 0;
+      await verrouillerLaHierarchie(client, requireTenantId());
+
+      for (const employe of enAttente) {
+        const manager = parReference.get(employe.pendingManagerRef ?? '');
+        if (!manager) continue;
+        const verdict = await verifierBoucleManager(
+          client,
+          requireTenantId(),
+          employe.id,
+          manager.id,
+        );
+        if (verdict.chemin !== null || verdict.tronquee) {
+          logger.warn('Manager attendu non rattaché : boucle', { employeId: employe.id });
+          continue;
+        }
+
+        await tx.employee.update({ where: { id: employe.id }, data: { managerId: manager.id } });
+        await this.historique.consigner(tx as unknown as ClientHistorique, [
+          {
+            employeId: employe.id,
+            type: 'MANAGER',
+            avant: null,
+            apres: manager.nom,
+            refApres: manager.id,
+            dateEffet: jourDe(new Date()),
+            motif: 'manager cité à l’import, arrivé depuis',
+            applique: true,
+          },
+        ]);
+        await this.consigner(
+          tx,
+          AUDIT_ACTIONS.CHANGER_MANAGER,
+          employe.id,
+          { managerId: null },
+          { managerId: manager.id },
+        );
+        suites.push(
+          ...(await this.evenements.managerChangeDans(tx, {
+            employeId: employe.id,
+            ancienManagerId: null,
+            nouveauManagerId: manager.id,
+          })),
+        );
+        rattaches += 1;
+      }
+      return { rattaches, suites };
+    });
+  }
+
+  /** À appeler une fois la transaction close (`HRP-060`). */
+  async notifierLesSuites(suites: readonly SuiteDeDossier[]): Promise<void> {
+    await this.evenements.notifier(suites);
+  }
+
+  /** L'offre couvre-t-elle `nouveaux` employés de plus ? */
+  async exigerCapacite(nouveaux: number): Promise<void> {
+    if (nouveaux <= 0) return;
+    const actifs = await runWithoutAuthzScope(async () =>
+      this.prisma.db.employee.count({ where: { status: { not: STATUT_TERMINAL } } }),
+    );
+    await this.abonnement.assurerCapaciteEmploye(requireTenantId(), actifs + nouveaux - 1);
+  }
+
+  /** Le manager cité à l'import et pas encore arrivé. */
+  async managerAttendu(id: string): Promise<string | null> {
+    const ligne = await this.prisma.db.employee.findFirst({
+      where: { id },
+      select: { pendingManagerRef: true },
+    });
+    return ligne?.pendingManagerRef ?? null;
   }
 
   /**
@@ -579,8 +713,14 @@ export class EmployesService {
      */
     avantEcriture?: (tx: TransactionModification) => Promise<void>,
   ): Promise<EmployeFiche> {
-    const input = this.valider(modifierEmployeSchema, saisie);
     const avant = await this.exiger(id);
+    const input = await this.resoudreAffectation(
+      etatStructurel(avant),
+      this.valider(modifierEmployeSchema, saisie),
+    );
+    if (input.dateNaissance !== undefined) {
+      this.verifierNaissance(input.dateNaissance, dateCivile(avant.hireDate) as string);
+    }
 
     // `CA-2` de `HRP-043` — une date d'effet future **n'est pas appliquée**.
     // Elle entre à l'historique comme à venir, et la tâche quotidienne la
@@ -632,6 +772,8 @@ export class EmployesService {
       const structurels = {
         ...(input.poste !== undefined ? { jobTitle: input.poste } : {}),
         ...(input.departementId !== undefined ? { departmentId: input.departementId } : {}),
+        ...(input.equipeId !== undefined ? { teamId: input.equipeId ?? null } : {}),
+        ...(input.roleId !== undefined ? { jobRoleId: input.roleId ?? null } : {}),
         ...(input.siteId !== undefined ? { siteId: input.siteId } : {}),
         ...(input.gradeId !== undefined ? { gradeId: input.gradeId ?? null } : {}),
         ...(input.managerId !== undefined ? { managerId: input.managerId ?? null } : {}),
@@ -649,6 +791,7 @@ export class EmployesService {
             ...(champsPersonnalises !== undefined
               ? { customFields: champsPersonnalises as object }
               : {}),
+            ...etatCivil(input),
             ...coordonnees(input),
           },
         }),
@@ -924,12 +1067,21 @@ export class EmployesService {
     const changements: ChangementAConsigner[] = [];
     const commun = { employeId: avant.id, dateEffet, motif, applique };
 
-    if (input.poste !== undefined && input.poste !== avant.jobTitle) {
-      changements.push({ ...commun, type: 'POSTE', avant: avant.jobTitle, apres: input.poste });
+    const roleChange = input.roleId !== undefined && (input.roleId ?? null) !== avant.jobRoleId;
+    if ((input.poste !== undefined && input.poste !== avant.jobTitle) || roleChange) {
+      changements.push({
+        ...commun,
+        type: 'POSTE',
+        avant: avant.jobTitle,
+        apres: input.poste ?? avant.jobTitle,
+        // Le rôle voyage avec l'intitulé qu'il donne : un effet différé doit
+        // poser les deux le même jour.
+        refApres: (input.roleId === undefined ? avant.jobRoleId : input.roleId) ?? null,
+      });
     }
 
     const reference = async (
-      type: 'DEPARTEMENT' | 'SITE' | 'GRADE',
+      type: TypeRattachement,
       ancien: string | null,
       nouveau: string | null | undefined,
     ): Promise<void> => {
@@ -944,6 +1096,7 @@ export class EmployesService {
     };
 
     await reference('DEPARTEMENT', avant.departmentId, input.departementId);
+    await reference('EQUIPE', avant.teamId, input.equipeId);
     await reference('SITE', avant.siteId, input.siteId);
     await reference('GRADE', avant.gradeId, input.gradeId);
 
@@ -961,10 +1114,7 @@ export class EmployesService {
   }
 
   /** Libellé d'une entité de structure, ou `null` si elle n'était pas posée. */
-  private async libelle(
-    type: 'DEPARTEMENT' | 'SITE' | 'GRADE',
-    id: string | null,
-  ): Promise<string | null> {
+  private async libelle(type: TypeRattachement, id: string | null): Promise<string | null> {
     if (id === null) return null;
 
     if (type === 'DEPARTEMENT') {
@@ -972,6 +1122,10 @@ export class EmployesService {
         where: { id },
         select: { name: true },
       });
+      return ligne?.name ?? null;
+    }
+    if (type === 'EQUIPE') {
+      const ligne = await this.prisma.db.team.findFirst({ where: { id }, select: { name: true } });
       return ligne?.name ?? null;
     }
     if (type === 'SITE') {
@@ -1005,6 +1159,98 @@ export class EmployesService {
   ): Promise<Record<string, ValeurChamp>> {
     const champs = await this.champs.listerChamps(false, true);
     return this.valider(schemaValeursChamps(champs, existantes), saisie ?? {});
+  }
+
+  /** Le matricule qu'aurait le prochain dossier. Affiché, jamais réservé. */
+  async prochainMatricule(): Promise<string> {
+    return annoncerCode('EMPLOYE', (prefixe) => this.matricules(this.prisma.db, prefixe));
+  }
+
+  /**
+   * Les matricules de la série, **hors portée** : sous celle d'un responsable
+   * de site, le rang suivant serait déjà pris par un autre site.
+   */
+  async matricules(client: Pick<ClientEmploye, 'employee'>, prefixe: string): Promise<string[]> {
+    const lignes = await runWithoutAuthzScope(
+      async () =>
+        await client.employee.findMany({
+          where: { employeeNumber: { startsWith: `${prefixe}-` } },
+          select: { employeeNumber: true },
+        }),
+    );
+    return lignes.map((ligne) => ligne.employeeNumber);
+  }
+
+  /**
+   * Met d'accord département, équipe, rôle et poste.
+   *
+   * Un seul endroit pour la création, la modification et la demande de
+   * changement : le rôle entraîne son équipe et donne son intitulé au poste ;
+   * changer de département ou d'équipe retire ce qui n'en relève plus.
+   */
+  async resoudreAffectation<T extends Affectation>(
+    actuel: Pick<EtatStructurel, 'poste' | 'departementId' | 'equipeId' | 'roleId'> | null,
+    input: T,
+  ): Promise<T> {
+    const departementId = input.departementId ?? actuel?.departementId;
+
+    if (input.roleId != null) {
+      const role = await this.prisma.db.jobRole.findFirst({
+        where: { id: input.roleId },
+        include: { team: true },
+      });
+      if (!role) throw ApiException.notFound('job role');
+      if (input.equipeId != null && input.equipeId !== role.teamId) {
+        this.refuserAffectation('roleId', REFUS_EMPLOYE.ROLE_HORS_EQUIPE);
+      }
+      if (role.team.departmentId !== departementId) {
+        this.refuserAffectation('equipeId', REFUS_EMPLOYE.EQUIPE_HORS_DEPARTEMENT);
+      }
+      if (input.roleId !== actuel?.roleId) {
+        this.refuserSiArchive('roleId', role.status);
+        this.refuserSiArchive('equipeId', role.team.status);
+      }
+      return { ...input, equipeId: role.teamId, poste: role.name };
+    }
+
+    const suite = { ...input };
+
+    if (input.equipeId != null) {
+      const equipe = await this.prisma.db.team.findFirst({ where: { id: input.equipeId } });
+      if (!equipe) throw ApiException.notFound('team');
+      if (equipe.departmentId !== departementId) {
+        this.refuserAffectation('equipeId', REFUS_EMPLOYE.EQUIPE_HORS_DEPARTEMENT);
+      }
+      if (input.equipeId !== actuel?.equipeId) this.refuserSiArchive('equipeId', equipe.status);
+      if (actuel?.roleId && input.equipeId !== actuel.equipeId) suite.roleId = null;
+    } else if (input.equipeId === null) {
+      if (actuel?.roleId) suite.roleId = null;
+    } else if (actuel?.equipeId && departementId !== actuel.departementId) {
+      suite.equipeId = null;
+      if (actuel.roleId) suite.roleId = null;
+    }
+
+    // Un intitulé saisi à la main n'est plus celui du rôle.
+    if (
+      suite.roleId === undefined &&
+      actuel?.roleId &&
+      input.poste !== undefined &&
+      input.poste !== actuel.poste
+    ) {
+      suite.roleId = null;
+    }
+    return suite;
+  }
+
+  private refuserAffectation(champ: string, regle: string): never {
+    throw ApiException.validation([{ field: champ, rule: regle }]);
+  }
+
+  private verifierNaissance(naissance: string | null, embauche: string): void {
+    if (naissance === null || naissanceCoherente(naissance, embauche)) return;
+    throw ApiException.validation([
+      { field: 'dateNaissance', rule: REFUS_EMPLOYE.DATE_NAISSANCE_INCOHERENTE },
+    ]);
   }
 
   private async exiger(id: string) {
@@ -1213,6 +1459,52 @@ function coordonnees(input: Record<string, unknown>): Record<string, unknown> {
   return donnees;
 }
 
+/** Genre, naissance et régime, du contrat vers les colonnes. */
+function etatCivil(input: {
+  genre?: Genre | null | undefined;
+  dateNaissance?: string | null | undefined;
+  regimeHeures?: RegimeHoraire | null | undefined;
+}): { gender?: Genre | null; birthDate?: Date | null; weeklyHours?: number | null } {
+  return {
+    ...(input.genre === undefined ? {} : { gender: input.genre }),
+    ...(input.dateNaissance === undefined
+      ? {}
+      : { birthDate: input.dateNaissance === null ? null : versDate(input.dateNaissance) }),
+    ...(input.regimeHeures === undefined ? {} : { weeklyHours: input.regimeHeures }),
+  };
+}
+
+type TypeRattachement = 'DEPARTEMENT' | 'EQUIPE' | 'SITE' | 'GRADE';
+
+/** La part d'une saisie que `resoudreAffectation` met d'accord. */
+interface Affectation {
+  poste?: string | undefined;
+  departementId?: string | undefined;
+  equipeId?: string | null | undefined;
+  roleId?: string | null | undefined;
+}
+
+/** Les rattachements d'un dossier, dans le vocabulaire du contrat. */
+export function etatStructurel(ligne: {
+  jobTitle: string;
+  departmentId: string;
+  teamId: string | null;
+  jobRoleId: string | null;
+  siteId: string;
+  gradeId: string | null;
+  managerId: string | null;
+}): EtatStructurel {
+  return {
+    poste: ligne.jobTitle,
+    departementId: ligne.departmentId,
+    equipeId: ligne.teamId,
+    roleId: ligne.jobRoleId,
+    siteId: ligne.siteId,
+    gradeId: ligne.gradeId,
+    managerId: ligne.managerId,
+  };
+}
+
 interface LigneEmploye {
   id: string;
   employeeNumber: string;
@@ -1221,6 +1513,11 @@ interface LigneEmploye {
   workEmail: string;
   jobTitle: string;
   departmentId: string;
+  teamId: string | null;
+  jobRoleId: string | null;
+  gender: Genre | null;
+  birthDate: Date | null;
+  weeklyHours: number | null;
   siteId: string;
   gradeId: string | null;
   managerId: string | null;
@@ -1252,6 +1549,8 @@ function fiche(ligne: LigneEmploye): EmployeFiche {
     emailPro: ligne.workEmail,
     poste: ligne.jobTitle,
     departementId: ligne.departmentId,
+    equipeId: ligne.teamId,
+    roleId: ligne.jobRoleId,
     siteId: ligne.siteId,
     gradeId: ligne.gradeId,
     managerId: ligne.managerId,
@@ -1265,6 +1564,9 @@ function fiche(ligne: LigneEmploye): EmployeFiche {
     // retire, pas ce convertisseur (`HRP-040`, CA-3).
     coordonneesLisibles: true,
     rythmeTravail: ligne.workPattern,
+    regimeHeures: ligne.weeklyHours as RegimeHoraire | null,
+    genre: ligne.gender,
+    dateNaissance: dateCivile(ligne.birthDate),
     telephone: ligne.phone,
     telephonePersonnel: ligne.personalPhone,
     emailPersonnel: ligne.personalEmail,

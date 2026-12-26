@@ -77,7 +77,7 @@ describe('Dossier employé — endpoints', () => {
     poste: 'Développeuse',
     departementId: socle.departementId,
     siteId: socle.siteId,
-    dateEmbauche: '2026-03-01',
+    dateEmbauche: `${new Date().getUTCFullYear() + 1}-03-01`,
     ...surcharge,
   });
 
@@ -384,22 +384,45 @@ describe('Dossier employé — endpoints', () => {
   // -------------------------------------------------------------------------
 
   describe('CA-5 — un champ obligatoire non renseigné désigne le champ', () => {
-    const declarer = (corps: Record<string, unknown>) =>
-      request(app.getHttpServer())
-        .post(url('/champs-personnalises'))
-        .set('Cookie', cookieAdmin)
-        .send(corps);
+    // On ne déclare plus de champ (retour produit) : ceux qui existent déjà
+    // restent contrôlés, d'où une écriture directe en base.
+    const declarer = (corps: {
+      code: string;
+      label: string;
+      type: 'LIST' | 'TEXT';
+      options?: string[];
+      required?: boolean;
+      sensitive?: boolean;
+    }) =>
+      runWithTenant(TENANT_A, () =>
+        prisma.db.customField.create({ data: { tenantId: TENANT_A, ...corps } }),
+      );
+
+    it('accepte une embauche passée, refuse au-delà de l’an prochain', async () => {
+      const passee = await creerDossier({ dateEmbauche: '2015-03-01' });
+      expect(passee.status).toBe(201);
+      expect((passee.body as { dateEmbauche: string }).dateEmbauche).toBe('2015-03-01');
+
+      const annee = new Date().getUTCFullYear() + 2;
+      const refus = await creerDossier({
+        matricule: 'e-777',
+        emailPro: 'loin@a.tn',
+        dateEmbauche: `${annee}-01-01`,
+      });
+      expect(refus.status).toBe(422);
+      expect(refus.body.details[0].field).toBe('dateEmbauche');
+    });
 
     it('refuse la création en nommant le champ manquant', async () => {
       await declarer({
-        code: 'taille_tshirt',
-        libelle: 'Taille de t-shirt',
+        code: 'TAILLE_TSHIRT',
+        label: 'Taille de t-shirt',
         type: 'LIST',
-        valeursPossibles: ['S', 'M', 'L'],
-        obligatoire: true,
-      }).expect(201);
+        options: ['S', 'M', 'L'],
+        required: true,
+      });
 
-      const refus = await creerDossier();
+      const refus = await creerDossier({ champsPersonnalises: {} });
 
       expect(refus.status).toBe(422);
       expect(refus.body.details?.[0]).toMatchObject({
@@ -410,11 +433,11 @@ describe('Dossier employé — endpoints', () => {
 
     it('refuse une valeur hors de la liste déclarée', async () => {
       await declarer({
-        code: 'contrat',
-        libelle: 'Type de contrat',
+        code: 'CONTRAT',
+        label: 'Type de contrat',
         type: 'LIST',
-        valeursPossibles: ['CDI', 'CDD'],
-      }).expect(201);
+        options: ['CDI', 'CDD'],
+      });
 
       const refus = await creerDossier({ champsPersonnalises: { CONTRAT: 'STAGE' } });
 
@@ -424,11 +447,11 @@ describe('Dossier employé — endpoints', () => {
 
     it('retire de la réponse un champ sensible, sans effacer sa valeur', async () => {
       await declarer({
-        code: 'dossier_medical',
-        libelle: 'Dossier médical',
+        code: 'DOSSIER_MEDICAL',
+        label: 'Dossier médical',
         type: 'TEXT',
-        sensible: true,
-      }).expect(201);
+        sensitive: true,
+      });
 
       const employe = (await creerDossier({ champsPersonnalises: { DOSSIER_MEDICAL: 'suivi' } }))
         .body as EmployeFiche;
