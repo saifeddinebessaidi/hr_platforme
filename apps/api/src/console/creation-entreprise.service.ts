@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   AVERTISSEMENT_IDENTIFIANT_LEGAL,
   ERROR_CODES,
-  ROLES,
+  ROLES_ADMINISTRATEUR_PRINCIPAL,
   SCOPES,
   type CreerEntrepriseInput,
   type EntrepriseCreee,
@@ -80,7 +80,15 @@ export class CreationEntrepriseService {
           await this.roles.provisionSystemRoles(tx);
 
           const { envoyees, refusees } = await this.invitations.inviter(
-            [{ email, roles: [{ code: ROLES.OWNER, scope: SCOPES.ENTREPRISE }] }],
+            [
+              {
+                email,
+                roles: ROLES_ADMINISTRATEUR_PRINCIPAL.map((code) => ({
+                  code,
+                  scope: SCOPES.ENTREPRISE,
+                })),
+              },
+            ],
             operateurId,
             new Date(),
             tx as ClientInvitation,
