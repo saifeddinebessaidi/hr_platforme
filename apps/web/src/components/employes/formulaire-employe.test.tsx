@@ -1,16 +1,10 @@
-import {
-  PERMISSIONS,
-  SCOPES,
-  type ChampPersonnaliseFiche,
-  type ContexteUtilisateur,
-  type EmployeFiche,
-} from '@hrp/shared';
+import { PERMISSIONS, SCOPES, type ContexteUtilisateur, type EmployeFiche } from '@hrp/shared';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ClientApi from '@/lib/api';
 import { FournisseurContexte } from '@/components/layout/contexte-utilisateur';
 import { FormulaireEmploye } from './formulaire-employe';
-import { render, screen, waitFor } from '@/test/render';
+import { render, screen, waitFor, within } from '@/test/render';
 
 /**
  * Écran `EMP-PRO-002` (HRP-039).
@@ -20,7 +14,7 @@ import { render, screen, waitFor } from '@/test/render';
  *
  *  • le **salaire** n'apparaît que là où la permission existe (`CA-2`) ;
  *  • un refus du serveur s'affiche **sous le champ qu'il désigne**, et la
- *    boucle de managers est **nommée** (`CA-3`, `CA-5`) ;
+ *    boucle de managers est **nommée** (`CA-3`) ;
  *  • le matricule et la date d'embauche ne se modifient pas — l'écran le dit
  *    en les fermant, le serveur le garantit en les refusant.
  */
@@ -44,6 +38,9 @@ const EMPLOYE: EmployeFiche = {
   poste: 'Développeuse',
   departementId: 'd-1',
   siteId: 's-1',
+  equipeId: null,
+  roleId: null,
+  regimeHeures: null,
   gradeId: null,
   managerId: null,
   userId: null,
@@ -66,19 +63,6 @@ const EMPLOYE: EmployeFiche = {
   contactUrgenceTelephone: null,
 };
 
-const TAILLE: ChampPersonnaliseFiche = {
-  id: 'c-1',
-  code: 'TAILLE_TSHIRT',
-  libelle: 'Taille de t-shirt',
-  type: 'LIST',
-  obligatoire: true,
-  sensible: false,
-  modifiableParEmploye: false,
-  valeursPossibles: ['S', 'M', 'L'],
-  ordre: 0,
-  statut: 'ACTIVE',
-};
-
 function contexte(permissions: readonly string[]): ContexteUtilisateur {
   return {
     userId: '01930000-0000-7000-8000-00000000a001',
@@ -96,7 +80,6 @@ interface Options {
   permissions?: readonly string[];
   /** `false` : le serveur n'a pas rendu les coordonnées (`HRP-040`, CA-3). */
   coordonnees?: boolean;
-  champs?: ChampPersonnaliseFiche[];
   salaire?: { montant: string; devise: string; effetAu: string } | null;
 }
 
@@ -105,6 +88,7 @@ function router(options: Options = {}): void {
   apiFetch.mockImplementation((chemin: string, appel?: { method?: string }) => {
     if (appel?.method && appel.method !== 'GET') return Promise.resolve(EMPLOYE);
     if (chemin === '/moi/contexte') return Promise.resolve(contexte(permissions));
+    if (chemin === '/employes/prochain-matricule') return Promise.resolve({ code: 'E-0002' });
     if (chemin.endsWith('/salaire')) return Promise.resolve({ salaire: options.salaire ?? null });
     if (chemin.startsWith('/employes/'))
       return Promise.resolve({
@@ -113,9 +97,23 @@ function router(options: Options = {}): void {
         onglets: ['informations'],
       });
     if (chemin === '/employes') return Promise.resolve([EMPLOYE]);
-    if (chemin.startsWith('/champs-personnalises')) return Promise.resolve(options.champs ?? []);
-    if (chemin.startsWith('/sites')) return Promise.resolve([{ id: 's-1', nom: 'Siège' }]);
-    if (chemin.startsWith('/departements')) return Promise.resolve([{ id: 'd-1', nom: 'Tech' }]);
+    if (chemin.startsWith('/sites'))
+      return Promise.resolve([{ id: 's-1', nom: 'Siège', statut: 'ACTIVE' }]);
+    if (chemin.startsWith('/departements'))
+      return Promise.resolve([
+        { id: 'd-1', nom: 'Tech', statut: 'ACTIVE' },
+        { id: 'd-2', nom: 'RH', statut: 'ACTIVE' },
+      ]);
+    if (chemin.startsWith('/equipes'))
+      return Promise.resolve([
+        { id: 'q-1', nom: 'Développement', departementId: 'd-1', statut: 'ACTIVE' },
+        { id: 'q-2', nom: 'Recrutement', departementId: 'd-2', statut: 'ACTIVE' },
+      ]);
+    if (chemin.startsWith('/roles-rh'))
+      return Promise.resolve([
+        { id: 'r-1', nom: 'Développeuse', equipeId: 'q-1', statut: 'ACTIVE' },
+        { id: 'r-2', nom: 'Recruteuse', equipeId: 'q-2', statut: 'ACTIVE' },
+      ]);
     return Promise.resolve([]);
   });
 }
@@ -126,6 +124,13 @@ function rendre(employeId?: string): void {
       <FormulaireEmploye {...(employeId ? { employeId } : {})} />
     </FournisseurContexte>,
   );
+}
+
+/** Une liste déroulante, une fois l'option attendue arrivée du serveur. */
+async function choix(libelle: RegExp, option: string): Promise<HTMLElement> {
+  const liste = screen.getByLabelText(libelle);
+  await within(liste).findByRole('option', { name: option });
+  return liste;
 }
 
 describe('FormulaireEmploye', () => {
@@ -142,19 +147,58 @@ describe('FormulaireEmploye', () => {
     router();
     rendre();
 
-    await userEvent.type(screen.getByLabelText(/^Matricule/), 'e-001');
-    await userEvent.type(screen.getByLabelText(/^Prénom/), 'Amina');
+    await userEvent.type(await screen.findByLabelText(/^Prénom/), 'Amina');
     await userEvent.type(screen.getByLabelText(/^Nom/), 'Ben Salah');
     await userEvent.type(screen.getByLabelText(/Adresse professionnelle/), 'amina@a.tn');
-    await userEvent.type(screen.getByLabelText(/^Poste/), 'Développeuse');
-    await userEvent.type(screen.getByLabelText(/Date d’embauche/), '2026-03-01');
+    // Département, puis ses équipes, puis les rôles de l'équipe choisie.
+    await userEvent.selectOptions(await choix(/^Département/, 'Tech'), 'd-1');
+    await userEvent.selectOptions(await choix(/^Équipe/, 'Développement'), 'q-1');
+    expect(screen.queryByRole('option', { name: 'Recrutement' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(await choix(/^Rôle RH/, 'Développeuse'), 'r-1');
+    const embauche = new Date().toISOString().slice(0, 10);
+    await userEvent.type(screen.getByLabelText(/Date d’embauche/), embauche);
     await userEvent.click(screen.getByRole('button', { name: 'Créer le dossier' }));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/employes/e-1/modifier'));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/employes/e-1'));
 
     const [chemin, appel] = apiFetch.mock.calls.find(([, o]) => o?.method === 'POST') ?? [];
     expect(chemin).toBe('/employes');
-    expect(appel.body).toMatchObject({ matricule: 'e-001', dateEmbauche: '2026-03-01' });
+    expect(appel.body).toMatchObject({
+      departementId: 'd-1',
+      equipeId: 'q-1',
+      roleId: 'r-1',
+      poste: 'Développeuse',
+      regimeHeures: 40,
+      dateEmbauche: embauche,
+    });
+    // Attribué par le serveur : l'écran le montre, il ne l'envoie pas.
+    expect(appel.body).not.toHaveProperty('matricule');
+  });
+
+  it('montre le matricule attribué, sans le laisser modifier', async () => {
+    router();
+    rendre();
+
+    await waitFor(() => expect(screen.getByLabelText(/^Matricule/)).toHaveValue('E-0002'));
+    expect(screen.getByLabelText(/^Matricule/)).toHaveAttribute('readonly');
+  });
+
+  it('accepte une embauche passée et s’arrête à la fin de l’année prochaine', async () => {
+    router();
+    rendre();
+
+    const champ = await screen.findByLabelText(/Date d’embauche/);
+    const annee = new Date().getUTCFullYear();
+    for (const refusee of ['31/12/1949', `01/01/${String(annee + 2)}`]) {
+      await userEvent.clear(champ);
+      await userEvent.type(champ, refusee);
+      expect(champ).toBeInvalid();
+    }
+    for (const admise of ['01/03/2015', `31/12/${String(annee + 1)}`]) {
+      await userEvent.clear(champ);
+      await userEvent.type(champ, admise);
+      expect(champ).toBeValid();
+    }
   });
 
   it('dit quels champs partent à l’approbation d’un autre responsable (quatre yeux)', async () => {
@@ -189,13 +233,12 @@ describe('FormulaireEmploye', () => {
     router();
     rendre('e-1');
 
-    // Sept jours nommés, et non une grille muette : un en-tête de colonne
-    // seul ferait annoncer sept fois le même champ à un lecteur d'écran.
-    await waitFor(() => expect(screen.getByLabelText('Mercredi')).toBeInTheDocument());
-    expect(screen.getByLabelText('Lundi')).toHaveValue('2');
-    expect(screen.getByLabelText('Samedi')).toHaveValue('0');
+    const mercredi = await screen.findByRole('button', { name: 'Mercredi' });
+    expect(screen.getByRole('button', { name: 'Lundi' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Samedi' })).toHaveAttribute('aria-pressed', 'false');
 
-    await userEvent.selectOptions(screen.getByLabelText('Mercredi'), '0');
+    await userEvent.click(mercredi);
+    expect(mercredi).toHaveAttribute('aria-pressed', 'false');
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Dossier enregistré'));
 
@@ -207,7 +250,7 @@ describe('FormulaireEmploye', () => {
     router();
     rendre('e-1');
 
-    await waitFor(() => expect(screen.getByLabelText(/^Matricule/)).toBeDisabled());
+    expect(await screen.findByLabelText(/^Matricule/)).toHaveAttribute('readonly');
     expect(screen.getByLabelText(/Date d’embauche/)).toBeDisabled();
 
     // Et ils ne repartent pas au serveur : ce que l'écran ferme, il ne
@@ -272,7 +315,7 @@ describe('FormulaireEmploye', () => {
   });
 
   // -------------------------------------------------------------------------
-  // CA-3 et CA-5 — les refus du serveur, sous le champ qu'ils désignent
+  // CA-3 — les refus du serveur, sous le champ qu'ils désignent
   // -------------------------------------------------------------------------
 
   describe('CA-3 — la boucle de managers est nommée', () => {
@@ -303,33 +346,6 @@ describe('FormulaireEmploye', () => {
       expect(alertes.map((noeud) => noeud.textContent).join(' ')).toContain(
         'Amina Ben Salah → Sami Trabelsi',
       );
-    });
-  });
-
-  describe('CA-5 — un champ personnalisé obligatoire est désigné', () => {
-    it('affiche le refus sous le champ, et non dans un bandeau anonyme', async () => {
-      router({ champs: [TAILLE] });
-      rendre('e-1');
-
-      await screen.findByLabelText(/Taille de t-shirt/);
-
-      const { ApiError } = await import('@/lib/api');
-      apiFetch.mockImplementation((_chemin: string, appel?: { method?: string }) => {
-        if (appel?.method === 'PATCH') {
-          return Promise.reject(
-            new ApiError('VALIDATION_FAILED', 'invalid', 422, [
-              { field: 'TAILLE_TSHIRT', rule: 'champ-valeur-obligatoire' },
-            ]),
-          );
-        }
-        return Promise.resolve(EMPLOYE);
-      });
-
-      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
-
-      const champ = await screen.findByLabelText(/Taille de t-shirt/);
-      await waitFor(() => expect(champ).toHaveAttribute('aria-invalid', 'true'));
-      expect(screen.getByText('Ce champ est obligatoire.')).toBeInTheDocument();
     });
   });
 });
