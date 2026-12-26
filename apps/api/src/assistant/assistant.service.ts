@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
   ETAPES_ASSISTANT,
-  type ModifierProfilInput,
   type ProfilEntreprise,
   etatAssistant,
   type EtapeAssistant,
@@ -45,32 +44,6 @@ export class AssistantService {
       fuseau: ligne.defaultTimeZone,
       devise: ligne.currency,
     };
-  }
-
-  /**
-   * Ajuste le profil, et clôt l'étape **par le même geste**.
-   *
-   * Enregistrer et cocher séparément laisserait l'administrateur devant une
-   * étape qu'il vient de faire et qui se dit encore à faire.
-   */
-  async modifierLeProfil(input: ModifierProfilInput): Promise<ProfilEntreprise> {
-    const avant = await this.profil();
-
-    await this.prisma.db.tenant.updateMany({
-      where: {},
-      data: { name: input.nom, defaultTimeZone: input.fuseau, currency: input.devise },
-    });
-
-    await this.audit.consigner({
-      resourceType: AUDIT_RESOURCES.ENTREPRISE,
-      action: AUDIT_ACTIONS.MODIFIER,
-      before: { ...avant },
-      after: { nom: input.nom, fuseau: input.fuseau, devise: input.devise },
-      reason: 'assistant de mise en route — profil',
-    });
-
-    await this.declarer('profil', 'TERMINEE');
-    return this.profil();
   }
 
   /** L'état complet, déductions faites. */
