@@ -1,11 +1,13 @@
 import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import {
+  type AuditFiltresResponse,
   paginate,
   toSkipTake,
   type EffectiveRights,
   type Paginated,
   type PaginationQuery,
 } from '@hrp/shared';
+import { runWithoutAuthzScope } from '../../authz/authz-context';
 import { PrismaService, type ScopedPrismaClient } from '../../prisma/prisma.service';
 import { contexteAuditCourant } from './audit-context';
 import { construireLigne, masquerEntree, type EntreeAudit, type Valeurs } from './audit-entry';
@@ -199,5 +201,45 @@ export class AuditService implements OnModuleInit, OnModuleDestroy {
     );
 
     return paginate(entrees, total, pagination);
+  }
+
+  /** Auteurs, types de ressource et actions présents au journal. */
+  async filtresDisponibles(
+    restriction: Pick<FiltreAudit, 'acteursAutorises'>,
+  ): Promise<AuditFiltresResponse> {
+    const where = restriction.acteursAutorises
+      ? { actorUserId: { in: [...restriction.acteursAutorises] } }
+      : {};
+    const [auteurs, types, actions] = await Promise.all([
+      this.prisma.db.journalAudit.groupBy({ by: ['actorUserId'], where }),
+      this.prisma.db.journalAudit.groupBy({ by: ['resourceType'], where }),
+      this.prisma.db.journalAudit.groupBy({ by: ['action'], where }),
+    ]);
+    const ids = auteurs.flatMap(({ actorUserId }) => (actorUserId === null ? [] : [actorUserId]));
+
+    // Hors portée d'autorisation : la restriction ci-dessus a déjà choisi les
+    // auteurs, et il n'en sort qu'un nom.
+    const [comptes, dossiers] = await runWithoutAuthzScope(async () =>
+      Promise.all([
+        this.prisma.db.user.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, email: true },
+        }),
+        this.prisma.db.employee.findMany({
+          where: { userId: { in: ids } },
+          select: { userId: true, firstName: true, lastName: true },
+        }),
+      ]),
+    );
+    const noms = new Map(dossiers.map((d) => [d.userId, `${d.firstName} ${d.lastName}`]));
+    const parOrdre = (a: string, b: string): number => a.localeCompare(b, 'fr');
+
+    return {
+      acteurs: comptes
+        .map(({ id, email }) => ({ id, nom: noms.get(id) ?? email }))
+        .sort((a, b) => parOrdre(a.nom, b.nom)),
+      typesRessource: types.map(({ resourceType }) => resourceType).sort(parOrdre),
+      actions: actions.map(({ action }) => action).sort(parOrdre),
+    };
   }
 }
