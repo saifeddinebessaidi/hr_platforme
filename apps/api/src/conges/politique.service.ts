@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import {
   REFUS_CONGES,
   arbitrerLesCibles,
+  cleLibelle,
+  incoherencesDeNature,
+  type NatureConge,
   creerCalendrierFeriesSchema,
   creerRegleAcquisitionSchema,
   creerTypeCongeSchema,
@@ -37,6 +40,7 @@ import {
 } from '@hrp/shared';
 import { AUDIT_ACTIONS, AUDIT_RESOURCES, type Valeurs } from '../common/audit/audit-entry';
 import { AuditService, type ClientAudit } from '../common/audit/audit.service';
+import { annoncerCode, attribuerCode } from '../common/codes';
 import { ApiException } from '../common/errors/api-exception';
 import { toDetails } from '../common/pipes/zod-validation.pipe';
 import { requireTenantId } from '../common/tenant/tenant-context';
@@ -124,10 +128,17 @@ export class PolitiqueCongesService {
 
   async creerType(saisie: unknown): Promise<TypeCongeFiche> {
     const input = this.valider<CreerTypeCongeInput>(creerTypeCongeSchema, saisie);
+    const nature = input.nature ?? 'AUTRE';
+    this.refuserNatureIncoherente({ ...input, nature });
     this.refuserPlafondSansReport(input.reportable, input.plafondReportDemiJournees ?? null);
     this.refuserDerogationSansPreavis(input.derogationPreavisAutorisee, input.preavisJours);
 
     return this.prisma.db.$transaction(async (tx) => {
+      const code =
+        input.code ??
+        (await attribuerCode(tx, 'TYPE_CONGE', (prefixe) => this.codesDeTypes(tx, prefixe)));
+      await this.refuserLibelleEnDouble(tx, input.libelle);
+
       const ligne = await this.creerOuRefuserLeDouble(
         () =>
           tx.leaveType.create({
@@ -135,7 +146,11 @@ export class PolitiqueCongesService {
               // Écrit parce que le type Prisma l'exige ; la valeur est de
               // toute façon réécrite par l'extension d'isolation (`HRP-011`).
               tenantId: requireTenantId(),
-              code: input.code,
+              code,
+              nature,
+              annualCapHalfDays: input.plafondAnnuelDemiJournees ?? null,
+              dailyCapMinutes: input.plafondJournalierMinutes ?? null,
+              slotMinutes: input.creneauMinutes ?? null,
               name: input.libelle,
               color: input.couleur,
               deductsBalance: input.decompteLeSolde,
@@ -143,13 +158,13 @@ export class PolitiqueCongesService {
               visibleToColleagues: input.visibleDesCollegues,
               carryOver: input.reportable,
               carryOverCapHalfDays: input.plafondReportDemiJournees ?? null,
-              countingMode: input.modeDecompte,
+              countingMode: input.modeDecompte ?? 'OUVRE',
               noticeDays: input.preavisJours,
               allowsWaiver: input.derogationPreavisAutorisee,
               allowsBackdated: input.regularisationAutorisee,
             },
           }),
-        `leave type code "${input.code}"`,
+        `leave type code "${code}"`,
       );
 
       const fiche = ficheType(ligne);
@@ -161,8 +176,81 @@ export class PolitiqueCongesService {
         null,
         fiche,
       );
+
+      // Le type et sa règle d'acquisition naissent ensemble : un congé payé
+      // sans règle laisserait tout le monde à zéro jour sans le dire.
+      if (input.acquisition) {
+        await this.ecrireRegle(tx, {
+          typeCongeId: fiche.id,
+          cible: 'TOUS',
+          cibleId: null,
+          mode: input.acquisition.mode,
+          valeurDemiJournees: input.acquisition.valeurDemiJournees,
+          bareme: [],
+          dateEffet: input.acquisition.dateEffet ?? `${String(new Date().getUTCFullYear())}-01-01`,
+        });
+      }
       return fiche;
     });
+  }
+
+  /** Le code qu'aurait le prochain type, ou le prochain calendrier. */
+  async prochainCode(nature: 'TYPE_CONGE' | 'CALENDRIER'): Promise<string> {
+    return annoncerCode(nature, (prefixe) =>
+      nature === 'TYPE_CONGE'
+        ? this.codesDeTypes(this.prisma.db, prefixe)
+        : this.codesDeCalendriers(this.prisma.db, prefixe),
+    );
+  }
+
+  private async codesDeTypes(
+    client: Pick<PrismaService['db'], 'leaveType'>,
+    prefixe: string,
+  ): Promise<string[]> {
+    const lignes = await client.leaveType.findMany({
+      where: { code: { startsWith: `${prefixe}-` } },
+      select: { code: true },
+    });
+    return lignes.map((ligne) => ligne.code);
+  }
+
+  private async codesDeCalendriers(
+    client: Pick<PrismaService['db'], 'holidayCalendar'>,
+    prefixe: string,
+  ): Promise<string[]> {
+    const lignes = await client.holidayCalendar.findMany({
+      where: { code: { startsWith: `${prefixe}-` } },
+      select: { code: true },
+    });
+    return lignes.map((ligne) => ligne.code);
+  }
+
+  private async refuserLibelleEnDouble(
+    client: Pick<PrismaService['db'], 'leaveType'>,
+    libelle: string,
+    saufId?: string,
+  ): Promise<void> {
+    const cle = cleLibelle(libelle);
+    const types = await client.leaveType.findMany({
+      select: { id: true, name: true, status: true },
+    });
+    const double = types.find((type) => type.id !== saufId && cleLibelle(type.name) === cle);
+    if (!double) return;
+    throw ApiException.conflict(`leave type "${libelle}" already exists`, [
+      {
+        field: 'libelle',
+        rule: REFUS_CONGES.LIBELLE_EN_DOUBLE,
+        params: { nom: double.name, archivee: double.status === 'ARCHIVED' ? 'oui' : 'non' },
+      },
+    ]);
+  }
+
+  private refuserNatureIncoherente(valeur: Parameters<typeof incoherencesDeNature>[0]): void {
+    const problemes = incoherencesDeNature(valeur);
+    if (problemes.length === 0) return;
+    throw ApiException.validation(
+      problemes.map((probleme) => ({ field: probleme.champ, rule: probleme.regle })),
+    );
   }
 
   /**
@@ -181,6 +269,24 @@ export class PolitiqueCongesService {
       const avant = await tx.leaveType.findFirst({ where: { id } });
       if (!avant) throw ApiException.notFound('leave type');
 
+      const nature = input.nature ?? avant.nature;
+      const plafondAnnuel =
+        input.plafondAnnuelDemiJournees === undefined
+          ? avant.annualCapHalfDays
+          : input.plafondAnnuelDemiJournees;
+      const plafondJournalier =
+        input.plafondJournalierMinutes === undefined
+          ? avant.dailyCapMinutes
+          : input.plafondJournalierMinutes;
+      const creneau = input.creneauMinutes === undefined ? avant.slotMinutes : input.creneauMinutes;
+      this.refuserNatureIncoherente({
+        nature,
+        decompteLeSolde: input.decompteLeSolde ?? avant.deductsBalance,
+        plafondJournalierMinutes: plafondJournalier,
+        creneauMinutes: creneau,
+      });
+      if (input.libelle !== undefined) await this.refuserLibelleEnDouble(tx, input.libelle, id);
+
       const reportable = input.reportable ?? avant.carryOver;
       const plafond =
         input.plafondReportDemiJournees !== undefined
@@ -197,6 +303,10 @@ export class PolitiqueCongesService {
       const apres = await tx.leaveType.update({
         where: { id },
         data: {
+          nature,
+          annualCapHalfDays: plafondAnnuel,
+          dailyCapMinutes: plafondJournalier,
+          slotMinutes: creneau,
           ...(input.libelle !== undefined ? { name: input.libelle } : {}),
           ...(input.couleur !== undefined ? { color: input.couleur } : {}),
           ...(input.decompteLeSolde !== undefined ? { deductsBalance: input.decompteLeSolde } : {}),
@@ -342,45 +452,52 @@ export class PolitiqueCongesService {
     await this.exigerType(input.typeCongeId);
     if (cibleId !== null) await this.exigerCible(input.cible, cibleId);
 
-    return this.prisma.db.$transaction(async (tx) => {
-      const precedente = await tx.leaveAccrualRule.findFirst({
-        where: { leaveTypeId: input.typeCongeId, target: input.cible, targetId: cibleId },
-        orderBy: { version: 'desc' },
-        select: { version: true },
-      });
+    return this.prisma.db.$transaction((tx) => this.ecrireRegle(tx, input));
+  }
 
-      const ligne = await this.creerOuRefuserLeDouble(
-        () =>
-          tx.leaveAccrualRule.create({
-            data: {
-              tenantId: requireTenantId(),
-              leaveTypeId: input.typeCongeId,
-              target: input.cible,
-              targetId: cibleId,
-              mode: input.mode,
-              valueHalfDays: input.valeurDemiJournees,
-              seniorityScale: input.bareme,
-              version: (precedente?.version ?? 0) + 1,
-              effectiveFrom: new Date(`${input.dateEffet}T00:00:00.000Z`),
-            },
-          }),
-        `leave accrual rule version for type ${input.typeCongeId}`,
-      );
-
-      const fiche = ficheRegle(ligne);
-      // `before` est **nul** et non la version précédente : il ne s'est rien
-      // passé sur celle-ci, elle n'a pas bougé. Le journal dit qu'une version
-      // est née, ce qui est exactement ce qui a eu lieu.
-      await this.consigner(
-        tx,
-        AUDIT_RESOURCES.REGLE_ACQUISITION,
-        AUDIT_ACTIONS.CREER,
-        fiche.id,
-        null,
-        fiche,
-      );
-      return fiche;
+  /** Ajoute une version, dans la transaction de l'appelant. */
+  private async ecrireRegle(
+    tx: ClientConges,
+    input: CreerRegleAcquisitionInput,
+  ): Promise<RegleAcquisitionFiche> {
+    const cibleId = input.cibleId ?? null;
+    const precedente = await tx.leaveAccrualRule.findFirst({
+      where: { leaveTypeId: input.typeCongeId, target: input.cible, targetId: cibleId },
+      orderBy: { version: 'desc' },
+      select: { version: true },
     });
+
+    const ligne = await this.creerOuRefuserLeDouble(
+      () =>
+        tx.leaveAccrualRule.create({
+          data: {
+            tenantId: requireTenantId(),
+            leaveTypeId: input.typeCongeId,
+            target: input.cible,
+            targetId: cibleId,
+            mode: input.mode,
+            valueHalfDays: input.valeurDemiJournees,
+            seniorityScale: input.bareme,
+            version: (precedente?.version ?? 0) + 1,
+            effectiveFrom: new Date(`${input.dateEffet}T00:00:00.000Z`),
+          },
+        }),
+      `leave accrual rule version for type ${input.typeCongeId}`,
+    );
+
+    const fiche = ficheRegle(ligne);
+    // `before` est **nul** et non la version précédente : il ne s'est rien
+    // passé sur celle-ci, elle n'a pas bougé. Le journal dit qu'une version
+    // est née, ce qui est exactement ce qui a eu lieu.
+    await this.consigner(
+      tx,
+      AUDIT_RESOURCES.REGLE_ACQUISITION,
+      AUDIT_ACTIONS.CREER,
+      fiche.id,
+      null,
+      fiche,
+    );
+    return fiche;
   }
 
   /**
@@ -492,19 +609,29 @@ export class PolitiqueCongesService {
     const input = this.valider<CreerCalendrierFeriesInput>(creerCalendrierFeriesSchema, saisie);
 
     return this.prisma.db.$transaction(async (tx) => {
+      const code =
+        input.code ??
+        (await attribuerCode(tx, 'CALENDRIER', (prefixe) => this.codesDeCalendriers(tx, prefixe)));
       const ligne = await this.creerOuRefuserLeDouble(
         () =>
           tx.holidayCalendar.create({
             data: {
               tenantId: requireTenantId(),
-              code: input.code,
+              code,
               name: input.nom,
               country: input.pays,
             },
             include: { days: true },
           }),
-        `holiday calendar code "${input.code}"`,
+        `holiday calendar code "${code}"`,
       );
+
+      // Les sites du même pays qui n'en avaient pas prennent celui-ci : le
+      // rattachement n'est plus une case à remplir sur chaque site.
+      await tx.site.updateMany({
+        where: { country: input.pays, holidayCalendarId: null },
+        data: { holidayCalendarId: ligne.id },
+      });
 
       const fiche = ficheCalendrier(ligne);
       await this.consigner(
@@ -912,6 +1039,10 @@ export class PolitiqueCongesService {
 function ficheType(ligne: {
   id: string;
   code: string;
+  nature: NatureConge;
+  annualCapHalfDays: number | null;
+  dailyCapMinutes: number | null;
+  slotMinutes: number | null;
   name: string;
   color: string;
   deductsBalance: boolean;
@@ -928,6 +1059,10 @@ function ficheType(ligne: {
   return {
     id: ligne.id,
     code: ligne.code,
+    nature: ligne.nature,
+    plafondAnnuelDemiJournees: ligne.annualCapHalfDays,
+    plafondJournalierMinutes: ligne.dailyCapMinutes,
+    creneauMinutes: ligne.slotMinutes,
     libelle: ligne.name,
     couleur: ligne.color,
     decompteLeSolde: ligne.deductsBalance,
