@@ -88,3 +88,26 @@ function toDate(value: Date | string): Date {
   }
   return date;
 }
+
+/**
+ * Une date telle que l'API la rend — `2026-12-21` ou horodatage — vers
+ * `21/12/2026`. Une date civile est un **jour** et non un instant : elle est
+ * réécrite sans passer par un fuseau, qui pourrait la décaler. Tout autre
+ * texte ressort tel quel, une liste vide ou un « — » n'étant pas une erreur.
+ */
+export function dateFr(value: string | null | undefined): string {
+  if (!value) return '';
+  const civile = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
+  if (civile) return `${civile[3]}/${civile[2]}/${civile[1]}`;
+  return /^\d{4}-\d{2}-\d{2}T/u.test(value) ? formatDate(value) : value;
+}
+
+/** `2026-12` → « décembre 2026 ». */
+export function moisFr(mois: string): string {
+  if (!/^\d{4}-\d{2}$/u.test(mois)) return mois;
+  return new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${mois}-01T00:00:00Z`));
+}
