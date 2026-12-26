@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
-import { ChampsModifiablesController, ChampsPersonnalisesController } from './champs.controller';
 import { ChampsService } from './champs.service';
-import { DepartementsController, GradesController, SitesController } from './structure.controller';
+import {
+  DepartementsController,
+  EquipesController,
+  GradesController,
+  RolesRhController,
+  SitesController,
+} from './structure.controller';
 import { StructureService } from './structure.service';
 
 /**
@@ -16,23 +21,17 @@ import { StructureService } from './structure.service';
  * Les endpoints CRUD de `HRP-034` y vivent, un contrôleur par ressource :
  * `@Controller` tient une racine d'URL, et la convention d'API (`HRP-007`)
  * veut une ressource par racine.
- *
- * Les champs personnalisés et la liste blanche des champs modifiables par
- * l'employé (`HRP-035`) y entrent pour la même raison : ils forment le
- * quatrième onglet du même écran `CFG-SET-001`, et la liste blanche sera lue
- * par les dossiers (`HRP-070`) comme les sites le sont déjà.
  */
 @Module({
   controllers: [
     SitesController,
     DepartementsController,
+    EquipesController,
+    RolesRhController,
     GradesController,
-    ChampsPersonnalisesController,
-    ChampsModifiablesController,
   ],
   providers: [StructureService, ChampsService],
-  // `ChampsService` est exporté pour la garde globale de `HRP-035`, qui lit le
-  // périmètre modifiable à chaque écriture d'un employé sur son dossier.
+  // `ChampsService` : lecture des champs déjà déclarés, pour les dossiers.
   exports: [StructureService, ChampsService],
 })
 export class OrganisationModule {}

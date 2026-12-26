@@ -14,7 +14,9 @@ import {
   PERMISSIONS,
   changerStatutStructureSchema,
   creerDepartementSchema,
+  creerEquipeSchema,
   creerGradeSchema,
+  creerRoleRhSchema,
   creerSiteSchema,
   grantedScope,
   idStructureSchema,
@@ -22,17 +24,24 @@ import {
   modifierDepartementSchema,
   modifierGradeSchema,
   modifierSiteSchema,
+  renommerStructureSchema,
   structureQuerySchema,
   type ChangerStatutStructureInput,
   type CreerDepartementInput,
+  type CreerEquipeInput,
   type CreerGradeInput,
+  type CreerRoleRhInput,
   type CreerSiteInput,
   type DepartementFiche,
   type EffectifDepartement,
+  type EquipeFiche,
   type GradeFiche,
   type ModifierDepartementInput,
   type ModifierGradeInput,
   type ModifierSiteInput,
+  type ProchainCode,
+  type RenommerStructureInput,
+  type RoleRhFiche,
   type SiteFiche,
   type StructureQuery,
 } from '@hrp/shared';
@@ -65,6 +74,13 @@ const CONFIGURER = PERMISSIONS.ORGANISATION_STRUCTURE_CONFIGURER;
 @Controller('sites')
 export class SitesController {
   constructor(private readonly structure: StructureService) {}
+
+  /** Le code qu'aura la prochaine création : affiché, jamais saisi. */
+  @Get('prochain-code')
+  @RequierePermission(CONFIGURER)
+  async prochainCode(): Promise<ProchainCode> {
+    return { code: await this.structure.prochainCode('SITE') };
+  }
 
   @Get()
   @RequierePermission(LIRE)
@@ -113,6 +129,13 @@ export class SitesController {
 @Controller('departements')
 export class DepartementsController {
   constructor(private readonly structure: StructureService) {}
+
+  /** Le code qu'aura la prochaine création : affiché, jamais saisi. */
+  @Get('prochain-code')
+  @RequierePermission(CONFIGURER)
+  async prochainCode(): Promise<ProchainCode> {
+    return { code: await this.structure.prochainCode('DEPARTEMENT') };
+  }
 
   /**
    * Liste **plate**, parent compris : c'est le web qui monte l'arbre (`CA-1`).
@@ -172,9 +195,116 @@ export class DepartementsController {
   }
 }
 
+@Controller('equipes')
+export class EquipesController {
+  constructor(private readonly structure: StructureService) {}
+
+  @Get('prochain-code')
+  @RequierePermission(CONFIGURER)
+  async prochainCode(): Promise<ProchainCode> {
+    return { code: await this.structure.prochainCode('EQUIPE') };
+  }
+
+  @Get()
+  @RequierePermission(LIRE)
+  async lister(
+    @Query(zodPipe(structureQuerySchema)) query: StructureQuery,
+  ): Promise<EquipeFiche[]> {
+    return this.structure.listerEquipes(query.inclureArchives ?? false);
+  }
+
+  @Post()
+  @RequierePermission(CONFIGURER)
+  async creer(@Body(zodPipe(creerEquipeSchema)) body: CreerEquipeInput): Promise<EquipeFiche> {
+    return this.structure.creerEquipe(body);
+  }
+
+  @Patch(':id')
+  @RequierePermission(CONFIGURER)
+  async renommer(
+    @Param('id', zodPipe(idStructureSchema)) id: string,
+    @Body(zodPipe(renommerStructureSchema)) body: RenommerStructureInput,
+  ): Promise<EquipeFiche> {
+    return this.structure.renommerEquipe(id, body);
+  }
+
+  @Patch(':id/statut')
+  @RequierePermission(CONFIGURER)
+  async changerStatut(
+    @Param('id', zodPipe(idStructureSchema)) id: string,
+    @Body(zodPipe(changerStatutStructureSchema)) body: ChangerStatutStructureInput,
+  ): Promise<EquipeFiche> {
+    return this.structure.changerStatutEquipe(id, body.statut);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @RequierePermission(CONFIGURER)
+  async supprimer(@Param('id', zodPipe(idStructureSchema)) id: string): Promise<void> {
+    await this.structure.supprimerEquipe(id);
+  }
+}
+
+@Controller('roles-rh')
+export class RolesRhController {
+  constructor(private readonly structure: StructureService) {}
+
+  @Get('prochain-code')
+  @RequierePermission(CONFIGURER)
+  async prochainCode(): Promise<ProchainCode> {
+    return { code: await this.structure.prochainCode('ROLE_RH') };
+  }
+
+  @Get()
+  @RequierePermission(LIRE)
+  async lister(
+    @Query(zodPipe(structureQuerySchema)) query: StructureQuery,
+  ): Promise<RoleRhFiche[]> {
+    return this.structure.listerRoles(query.inclureArchives ?? false);
+  }
+
+  @Post()
+  @RequierePermission(CONFIGURER)
+  async creer(@Body(zodPipe(creerRoleRhSchema)) body: CreerRoleRhInput): Promise<RoleRhFiche> {
+    return this.structure.creerRole(body);
+  }
+
+  @Patch(':id')
+  @RequierePermission(CONFIGURER)
+  async renommer(
+    @Param('id', zodPipe(idStructureSchema)) id: string,
+    @Body(zodPipe(renommerStructureSchema)) body: RenommerStructureInput,
+  ): Promise<RoleRhFiche> {
+    return this.structure.renommerRole(id, body);
+  }
+
+  @Patch(':id/statut')
+  @RequierePermission(CONFIGURER)
+  async changerStatut(
+    @Param('id', zodPipe(idStructureSchema)) id: string,
+    @Body(zodPipe(changerStatutStructureSchema)) body: ChangerStatutStructureInput,
+  ): Promise<RoleRhFiche> {
+    return this.structure.changerStatutRole(id, body.statut);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @RequierePermission(CONFIGURER)
+  async supprimer(@Param('id', zodPipe(idStructureSchema)) id: string): Promise<void> {
+    await this.structure.supprimerRole(id);
+  }
+}
+
 @Controller('grades')
 export class GradesController {
   constructor(private readonly structure: StructureService) {}
+
+  /** Le code qu'aura la prochaine création : affiché, jamais saisi. */
+  @Get('prochain-code')
+  @RequierePermission(CONFIGURER)
+  async prochainCode(): Promise<ProchainCode> {
+    return { code: await this.structure.prochainCode('GRADE') };
+  }
 
   /**
    * Liste des grades, **fourchette masquée** sans `employes.salaire.consulter`.

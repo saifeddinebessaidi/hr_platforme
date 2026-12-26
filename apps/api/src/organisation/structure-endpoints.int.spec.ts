@@ -311,7 +311,7 @@ describe('Structure de l’entreprise — endpoints', () => {
       expect(reponse.status).toBe(200);
       // Aucun employé tant que `HRP-036` n'existe pas ; la branche, elle, est
       // déjà comptée.
-      expect(reponse.body).toEqual({ employes: 0, sousDepartements: 1 });
+      expect(reponse.body).toEqual({ employes: 0, equipes: 0, sousDepartements: 1 });
     });
   });
 

@@ -1,21 +1,29 @@
 import { Injectable, Optional } from '@nestjs/common';
 import {
   REFUS_CONGES,
+  cleLibelle,
   REFUS_STRUCTURE,
   type CreerDepartementInput,
+  type CreerEquipeInput,
   type CreerGradeInput,
+  type CreerRoleRhInput,
   type CreerSiteInput,
   type DepartementFiche,
   type EffectifDepartement,
+  type EquipeFiche,
   type GradeFiche,
   type ModifierDepartementInput,
   type ModifierGradeInput,
   type ModifierSiteInput,
+  type NatureCode,
+  type RenommerStructureInput,
+  type RoleRhFiche,
   type SiteFiche,
   type StructureStatut,
 } from '@hrp/shared';
 import { AUDIT_ACTIONS, AUDIT_RESOURCES, type Valeurs } from '../common/audit/audit-entry';
 import { AuditService, type ClientAudit } from '../common/audit/audit.service';
+import { annoncerCode, attribuerCode } from '../common/codes';
 import { ApiException } from '../common/errors/api-exception';
 import { requireTenantId } from '../common/tenant/tenant-context';
 import { PrismaService } from '../prisma/prisma.service';
@@ -74,10 +82,17 @@ export const CITATIONS_EMPLOYE: SourcesCitantes = {
   grade: [{ table: 'employee', column: 'grade_id' }],
 };
 
+/** Un dossier cite son équipe et son rôle. */
+const CITATIONS_EQUIPE: readonly TableCitante[] = [{ table: 'employee', column: 'team_id' }];
+const CITATIONS_ROLE: readonly TableCitante[] = [{ table: 'employee', column: 'job_role_id' }];
+
+/** Les natures de code que ce service attribue. */
+type NatureStructure = Extract<NatureCode, 'SITE' | 'DEPARTEMENT' | 'EQUIPE' | 'ROLE_RH' | 'GRADE'>;
+
 /** Le client de transaction, vu par ce service. */
 export type ClientStructure = Pick<
   PrismaService['db'],
-  'site' | 'department' | 'grade' | 'journalAudit'
+  'site' | 'department' | 'team' | 'jobRole' | 'grade' | 'journalAudit'
 > &
   ClientAudit;
 
@@ -122,9 +137,15 @@ export class StructureService {
   }
 
   async creerSite(input: CreerSiteInput): Promise<SiteFiche> {
-    const calendrierId = await this.resoudreCalendrier(input.calendrierJoursFeries ?? null);
+    // Sans calendrier nommé, celui du pays s'il existe : un site oublié sans
+    // jours fériés ne se découvre qu'au premier décompte.
+    const calendrierId = input.calendrierJoursFeries
+      ? await this.resoudreCalendrier(input.calendrierJoursFeries)
+      : await this.calendrierDuPays(input.pays);
 
     return this.prisma.db.$transaction(async (tx) => {
+      const code = input.code ?? (await this.attribuer(tx, 'SITE'));
+      this.refuserNomEnDouble(await tx.site.findMany({ select: NOMMEE }), input.nom);
       const site = await this.creerOuRefuserLeDouble(
         () =>
           tx.site.create({
@@ -133,7 +154,7 @@ export class StructureService {
               // valeur est de toute façon réécrite sur le tenant en portée par
               // l'extension d'isolation (`HRP-011`).
               tenantId: requireTenantId(),
-              code: input.code,
+              code,
               name: input.nom,
               country: input.pays,
               city: input.ville,
@@ -143,7 +164,7 @@ export class StructureService {
             include: CALENDRIER_DU_SITE,
           }),
         REFUS_STRUCTURE.CODE_EN_DOUBLE,
-        `site code "${input.code}"`,
+        `site code "${code}"`,
       );
 
       const fiche = ficheSite(site);
@@ -163,6 +184,16 @@ export class StructureService {
     return this.prisma.db.$transaction(async (tx) => {
       const avant = await tx.site.findFirst({ where: { id }, include: CALENDRIER_DU_SITE });
       if (!avant) throw ApiException.notFound('site');
+      if (input.nom !== undefined) {
+        this.refuserNomEnDouble(await tx.site.findMany({ select: NOMMEE }), input.nom, id);
+      }
+
+      // Le pays change et personne ne nomme de calendrier : celui de l'ancien
+      // pays n'a plus de raison de décider des jours fériés.
+      const calendrier =
+        calendrierId === undefined && input.pays !== undefined && input.pays !== avant.country
+          ? await this.calendrierDuPays(input.pays)
+          : calendrierId;
 
       const apres = await tx.site.update({
         where: { id },
@@ -171,7 +202,7 @@ export class StructureService {
           ...(input.pays !== undefined ? { country: input.pays } : {}),
           ...(input.ville !== undefined ? { city: input.ville } : {}),
           ...(input.fuseau !== undefined ? { timeZone: input.fuseau } : {}),
-          ...(calendrierId !== undefined ? { holidayCalendarId: calendrierId } : {}),
+          ...(calendrier !== undefined ? { holidayCalendarId: calendrier } : {}),
         },
         include: CALENDRIER_DU_SITE,
       });
@@ -232,13 +263,15 @@ export class StructureService {
     if (parentId !== null) await this.exigerDepartement(parentId);
 
     return this.prisma.db.$transaction(async (tx) => {
+      const code = input.code ?? (await this.attribuer(tx, 'DEPARTEMENT'));
+      this.refuserNomEnDouble(await tx.department.findMany({ select: NOMMEE }), input.nom);
       const departement = await this.creerOuRefuserLeDouble(
         () =>
           tx.department.create({
-            data: { tenantId: requireTenantId(), code: input.code, name: input.nom, parentId },
+            data: { tenantId: requireTenantId(), code, name: input.nom, parentId },
           }),
         REFUS_STRUCTURE.CODE_EN_DOUBLE,
-        `department code "${input.code}"`,
+        `department code "${code}"`,
       );
 
       const fiche = ficheDepartement(departement);
@@ -284,6 +317,9 @@ export class StructureService {
     }
 
     return this.prisma.db.$transaction(async (tx) => {
+      if (input.nom !== undefined) {
+        this.refuserNomEnDouble(await tx.department.findMany({ select: NOMMEE }), input.nom, id);
+      }
       const apres = await tx.department.update({
         where: { id },
         data: {
@@ -332,6 +368,13 @@ export class StructureService {
       ]);
     }
 
+    const equipes = await this.prisma.db.team.count({ where: { departmentId: id } });
+    if (equipes > 0) {
+      throw ApiException.conflict(`department ${id} still has ${equipes} team(s)`, [
+        { field: 'id', rule: REFUS_STRUCTURE.ENTITE_REFERENCEE, params: { equipes } },
+      ]);
+    }
+
     await this.refuserSiCite('department', this.citations.departement, id);
 
     await this.prisma.db.$transaction(async (tx) => {
@@ -369,12 +412,233 @@ export class StructureService {
   async effectifDepartement(id: string): Promise<EffectifDepartement> {
     await this.exigerDepartement(id);
 
-    const [employes, sousDepartements] = await Promise.all([
+    const [employes, equipes, sousDepartements] = await Promise.all([
       this.compterEmployesDuDepartement(id),
+      this.prisma.db.team.count({ where: { departmentId: id } }),
       this.prisma.db.department.count({ where: { parentId: id } }),
     ]);
 
-    return { employes, sousDepartements };
+    return { employes, equipes, sousDepartements };
+  }
+
+  // -------------------------------------------------------------------------
+  // Équipes — un cran sous le département
+  // -------------------------------------------------------------------------
+
+  async listerEquipes(inclureArchives = false): Promise<EquipeFiche[]> {
+    const lignes = await this.prisma.db.team.findMany({
+      where: inclureArchives ? {} : { status: 'ACTIVE' },
+      orderBy: [{ name: 'asc' }],
+    });
+    return lignes.map(ficheEquipe);
+  }
+
+  async creerEquipe(input: CreerEquipeInput): Promise<EquipeFiche> {
+    const departement = await this.exigerDepartement(input.departementId);
+    this.refuserParentArchive('departementId', departement.status);
+
+    return this.prisma.db.$transaction(async (tx) => {
+      const code = input.code ?? (await this.attribuer(tx, 'EQUIPE'));
+      const voisines = await tx.team.findMany({
+        where: { departmentId: input.departementId },
+        select: NOMMEE,
+      });
+      this.refuserNomEnDouble(voisines, input.nom);
+
+      const equipe = await this.creerOuRefuserLeDouble(
+        () =>
+          tx.team.create({
+            data: {
+              tenantId: requireTenantId(),
+              code,
+              name: input.nom,
+              departmentId: input.departementId,
+            },
+          }),
+        REFUS_STRUCTURE.CODE_EN_DOUBLE,
+        `team code "${code}"`,
+      );
+
+      const fiche = ficheEquipe(equipe);
+      await this.consigner(tx, AUDIT_RESOURCES.EQUIPE, AUDIT_ACTIONS.CREER, fiche.id, null, fiche);
+      return fiche;
+    });
+  }
+
+  async renommerEquipe(id: string, input: RenommerStructureInput): Promise<EquipeFiche> {
+    return this.prisma.db.$transaction(async (tx) => {
+      const avant = await tx.team.findFirst({ where: { id } });
+      if (!avant) throw ApiException.notFound('team');
+
+      const voisines = await tx.team.findMany({
+        where: { departmentId: avant.departmentId },
+        select: NOMMEE,
+      });
+      this.refuserNomEnDouble(voisines, input.nom, id);
+
+      const fiche = ficheEquipe(await tx.team.update({ where: { id }, data: { name: input.nom } }));
+      await this.consigner(
+        tx,
+        AUDIT_RESOURCES.EQUIPE,
+        AUDIT_ACTIONS.MODIFIER,
+        id,
+        ficheEquipe(avant),
+        fiche,
+      );
+      return fiche;
+    });
+  }
+
+  async changerStatutEquipe(id: string, statut: StructureStatut): Promise<EquipeFiche> {
+    return this.changerStatut(AUDIT_RESOURCES.EQUIPE, id, statut, {
+      lire: (tx) => tx.team.findFirst({ where: { id } }),
+      ecrire: (tx) => tx.team.update({ where: { id }, data: { status: statut } }),
+      fiche: ficheEquipe,
+      nom: 'team',
+    });
+  }
+
+  async supprimerEquipe(id: string): Promise<void> {
+    const equipe = await this.prisma.db.team.findFirst({ where: { id }, select: { id: true } });
+    if (!equipe) throw ApiException.notFound('team');
+
+    const roles = await this.prisma.db.jobRole.count({ where: { teamId: id } });
+    if (roles > 0) {
+      throw ApiException.conflict(`team ${id} still has ${roles} role(s)`, [
+        { field: 'id', rule: REFUS_STRUCTURE.ENTITE_REFERENCEE, params: { roles } },
+      ]);
+    }
+    await this.refuserSiCite('team', CITATIONS_EQUIPE, id);
+
+    await this.prisma.db.$transaction(async (tx) => {
+      await tx.team.delete({ where: { id } });
+      await this.consigner(tx, AUDIT_RESOURCES.EQUIPE, AUDIT_ACTIONS.SUPPRIMER, id, null, null);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Rôles RH — un cran sous l'équipe
+  // -------------------------------------------------------------------------
+
+  async listerRoles(inclureArchives = false): Promise<RoleRhFiche[]> {
+    const lignes = await this.prisma.db.jobRole.findMany({
+      where: inclureArchives ? {} : { status: 'ACTIVE' },
+      orderBy: [{ name: 'asc' }],
+    });
+    return lignes.map(ficheRole);
+  }
+
+  async creerRole(input: CreerRoleRhInput): Promise<RoleRhFiche> {
+    const equipe = await this.prisma.db.team.findFirst({ where: { id: input.equipeId } });
+    if (!equipe) throw ApiException.notFound('team');
+    this.refuserParentArchive('equipeId', equipe.status);
+
+    return this.prisma.db.$transaction(async (tx) => {
+      const code = input.code ?? (await this.attribuer(tx, 'ROLE_RH'));
+      const voisins = await tx.jobRole.findMany({
+        where: { teamId: input.equipeId },
+        select: NOMMEE,
+      });
+      this.refuserNomEnDouble(voisins, input.nom);
+
+      const role = await this.creerOuRefuserLeDouble(
+        () =>
+          tx.jobRole.create({
+            data: { tenantId: requireTenantId(), code, name: input.nom, teamId: input.equipeId },
+          }),
+        REFUS_STRUCTURE.CODE_EN_DOUBLE,
+        `job role code "${code}"`,
+      );
+
+      const fiche = ficheRole(role);
+      await this.consigner(tx, AUDIT_RESOURCES.ROLE_RH, AUDIT_ACTIONS.CREER, fiche.id, null, fiche);
+      return fiche;
+    });
+  }
+
+  /**
+   * Renomme un rôle. Les dossiers qui le portent gardent leur intitulé de
+   * poste : celui-ci est un fait daté, que l'historique raconte.
+   */
+  async renommerRole(id: string, input: RenommerStructureInput): Promise<RoleRhFiche> {
+    return this.prisma.db.$transaction(async (tx) => {
+      const avant = await tx.jobRole.findFirst({ where: { id } });
+      if (!avant) throw ApiException.notFound('job role');
+
+      const voisins = await tx.jobRole.findMany({
+        where: { teamId: avant.teamId },
+        select: NOMMEE,
+      });
+      this.refuserNomEnDouble(voisins, input.nom, id);
+
+      const fiche = ficheRole(
+        await tx.jobRole.update({ where: { id }, data: { name: input.nom } }),
+      );
+      await this.consigner(
+        tx,
+        AUDIT_RESOURCES.ROLE_RH,
+        AUDIT_ACTIONS.MODIFIER,
+        id,
+        ficheRole(avant),
+        fiche,
+      );
+      return fiche;
+    });
+  }
+
+  async changerStatutRole(id: string, statut: StructureStatut): Promise<RoleRhFiche> {
+    return this.changerStatut(AUDIT_RESOURCES.ROLE_RH, id, statut, {
+      lire: (tx) => tx.jobRole.findFirst({ where: { id } }),
+      ecrire: (tx) => tx.jobRole.update({ where: { id }, data: { status: statut } }),
+      fiche: ficheRole,
+      nom: 'job role',
+    });
+  }
+
+  async supprimerRole(id: string): Promise<void> {
+    const role = await this.prisma.db.jobRole.findFirst({ where: { id }, select: { id: true } });
+    if (!role) throw ApiException.notFound('job role');
+    await this.refuserSiCite('job role', CITATIONS_ROLE, id);
+
+    await this.prisma.db.$transaction(async (tx) => {
+      await tx.jobRole.delete({ where: { id } });
+      await this.consigner(tx, AUDIT_RESOURCES.ROLE_RH, AUDIT_ACTIONS.SUPPRIMER, id, null, null);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Codes
+  // -------------------------------------------------------------------------
+
+  /** Le code qu'aurait la prochaine ligne. Il s'affiche, il ne se réserve pas. */
+  async prochainCode(nature: NatureStructure): Promise<string> {
+    return annoncerCode(nature, (prefixe) => this.codes(this.prisma.db, nature, prefixe));
+  }
+
+  private async attribuer(tx: ClientStructure, nature: NatureStructure): Promise<string> {
+    return attribuerCode(tx, nature, (prefixe) => this.codes(tx, nature, prefixe));
+  }
+
+  private async codes(
+    client: ClientStructure,
+    nature: NatureStructure,
+    prefixe: string,
+  ): Promise<string[]> {
+    const requete = {
+      where: { code: { startsWith: `${prefixe}-` } },
+      select: { code: true },
+    } as const;
+    const lignes =
+      nature === 'SITE'
+        ? await client.site.findMany(requete)
+        : nature === 'DEPARTEMENT'
+          ? await client.department.findMany(requete)
+          : nature === 'EQUIPE'
+            ? await client.team.findMany(requete)
+            : nature === 'ROLE_RH'
+              ? await client.jobRole.findMany(requete)
+              : await client.grade.findMany(requete);
+    return lignes.map((ligne) => ligne.code);
   }
 
   // -------------------------------------------------------------------------
@@ -391,20 +655,26 @@ export class StructureService {
 
   async creerGrade(input: CreerGradeInput): Promise<GradeFiche> {
     return this.prisma.db.$transaction(async (tx) => {
+      const code = input.code ?? (await this.attribuer(tx, 'GRADE'));
+      this.refuserNomEnDouble(await tx.grade.findMany({ select: NOMMEE }), input.nom);
+      const niveau =
+        input.niveau ??
+        ((await tx.grade.findFirst({ orderBy: { level: 'desc' }, select: { level: true } }))
+          ?.level ?? 0) + 1;
       const grade = await this.creerOuRefuserLeDouble(
         () =>
           tx.grade.create({
             data: {
               tenantId: requireTenantId(),
-              code: input.code,
+              code,
               name: input.nom,
-              level: input.niveau,
+              level: niveau,
               salaryMin: input.salaireMin ?? null,
               salaryMax: input.salaireMax ?? null,
             },
           }),
         REFUS_STRUCTURE.CODE_EN_DOUBLE,
-        `grade code "${input.code}" or level ${input.niveau}`,
+        `grade code "${code}" or level ${niveau}`,
       );
 
       const fiche = ficheGrade(grade);
@@ -425,6 +695,9 @@ export class StructureService {
     return this.prisma.db.$transaction(async (tx) => {
       const avant = await tx.grade.findFirst({ where: { id } });
       if (!avant) throw ApiException.notFound('grade');
+      if (input.nom !== undefined) {
+        this.refuserNomEnDouble(await tx.grade.findMany({ select: NOMMEE }), input.nom, id);
+      }
 
       const apres = await this.creerOuRefuserLeDouble(
         () =>
@@ -505,6 +778,47 @@ export class StructureService {
     }
 
     return calendrier.id;
+  }
+
+  /** Le calendrier actif du pays, s'il y en a un. */
+  private async calendrierDuPays(pays: string): Promise<string | null> {
+    const calendrier = await this.prisma.db.holidayCalendar.findFirst({
+      where: { country: pays, status: 'ACTIVE' },
+      orderBy: { code: 'asc' },
+      select: { id: true },
+    });
+    return calendrier?.id ?? null;
+  }
+
+  /**
+   * Refuse un second « Tech » à côté du premier, accents et casse ignorés.
+   *
+   * Les lignes archivées comptent, et le refus le dit : ce n'est pas une
+   * nouvelle ligne qu'il faut créer, c'est l'ancienne qu'il faut réactiver.
+   */
+  private refuserNomEnDouble(
+    voisines: readonly { id: string; name: string; status: StructureStatut }[],
+    nom: string,
+    saufId?: string,
+  ): void {
+    const cle = cleLibelle(nom);
+    const double = voisines.find((ligne) => ligne.id !== saufId && cleLibelle(ligne.name) === cle);
+    if (!double) return;
+
+    throw ApiException.conflict(`"${nom}" already exists`, [
+      {
+        field: 'nom',
+        rule: REFUS_STRUCTURE.NOM_EN_DOUBLE,
+        params: { nom: double.name, archivee: double.status === 'ARCHIVED' ? 'oui' : 'non' },
+      },
+    ]);
+  }
+
+  private refuserParentArchive(champ: string, statut: StructureStatut): void {
+    if (statut !== 'ARCHIVED') return;
+    throw ApiException.conflict(`${champ} refers to an archived record`, [
+      { field: champ, rule: REFUS_STRUCTURE.PARENT_ARCHIVE },
+    ]);
   }
 
   /** Lit un département de l'entreprise en portée, ou lève un 404. */
@@ -619,6 +933,9 @@ export class StructureService {
 /** Le site rend le **code** de son calendrier, jamais l'identifiant. */
 const CALENDRIER_DU_SITE = { holidayCalendar: { select: { code: true } } } as const;
 
+/** Ce que le contrôle de doublon lit. */
+const NOMMEE = { id: true, name: true, status: true } as const;
+
 /** Champs dont la valeur est masquée au journal sans `employes.salaire.consulter`. */
 const CHAMPS_SALAIRE = ['salaireMin', 'salaireMax'] as const;
 
@@ -662,6 +979,38 @@ function ficheDepartement(ligne: {
     nom: ligne.name,
     parentId: ligne.parentId,
     responsableEmployeId: ligne.managerEmployeeId,
+    statut: ligne.status,
+  };
+}
+
+function ficheEquipe(ligne: {
+  id: string;
+  code: string;
+  name: string;
+  departmentId: string;
+  status: StructureStatut;
+}): EquipeFiche {
+  return {
+    id: ligne.id,
+    code: ligne.code,
+    nom: ligne.name,
+    departementId: ligne.departmentId,
+    statut: ligne.status,
+  };
+}
+
+function ficheRole(ligne: {
+  id: string;
+  code: string;
+  name: string;
+  teamId: string;
+  status: StructureStatut;
+}): RoleRhFiche {
+  return {
+    id: ligne.id,
+    code: ligne.code,
+    nom: ligne.name,
+    equipeId: ligne.teamId,
     statut: ligne.status,
   };
 }
