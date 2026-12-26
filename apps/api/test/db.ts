@@ -57,6 +57,13 @@ export async function resetDatabase(prisma: PrismaService): Promise<void> {
     // l'évaluation en `Cascade` (`HRP-088`) — mais leur déclencheur d'ajout
     // seul refuse même la cascade : elles partent par leur propre porte,
     // avant les évaluations.
+    // `HRP-126` — oubli réparé : l'objectif cite la compétence en `Restrict`
+    // et l'entreprise aussi ; jalons et mises à jour partent en cascade
+    // (l'ajout seul ne ferme que l'`UPDATE`). Il part **avant** les
+    // évaluations : effacer une évaluation efface son entretien, dont la
+    // clé `SET NULL` réécrirait `meeting_id` sur un objectif clos — ce que
+    // `hrp_objectif_regles` refuse (`CA-8`).
+    await prisma.db.objective.deleteMany({});
     await viderLesEvaluations(prisma);
     await prisma.db.evaluationCampaign.deleteMany({});
     /*
@@ -82,10 +89,6 @@ export async function resetDatabase(prisma: PrismaService): Promise<void> {
     await prisma.db.bonusBudgetException.deleteMany({});
     await prisma.db.bonusBudget.deleteMany({});
     await prisma.db.bonusPolicy.deleteMany({});
-    // `HRP-126` — oubli réparé : l'objectif cite la compétence en `Restrict`
-    // et l'entreprise aussi ; jalons et mises à jour partent en cascade
-    // (l'ajout seul ne ferme que l'`UPDATE`).
-    await prisma.db.objective.deleteMany({});
     // `HRP-127` — les délégations citent leurs comptes en `Restrict`.
     await prisma.db.delegation.deleteMany({});
     // `HRP-129` — passages, envois et destinataires partent en cascade ; la
@@ -116,6 +119,8 @@ export async function resetDatabase(prisma: PrismaService): Promise<void> {
     await prisma.db.department.updateMany({ where: {}, data: { managerEmployeeId: null } });
     await prisma.db.employee.updateMany({ where: {}, data: { managerId: null } });
     await prisma.db.employee.deleteMany({});
+    await prisma.db.jobRole.deleteMany({});
+    await prisma.db.team.deleteMany({});
     await prisma.db.department.updateMany({ where: {}, data: { parentId: null } });
     await prisma.db.department.deleteMany({});
     await prisma.db.site.deleteMany({});
