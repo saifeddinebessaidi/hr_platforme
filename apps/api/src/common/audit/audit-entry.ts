@@ -595,6 +595,8 @@ export const AUDIT_RESOURCES = {
   /** Structure organisationnelle de l'entreprise (`HRP-033`). */
   SITE: 'site',
   DEPARTEMENT: 'departement',
+  EQUIPE: 'equipe',
+  ROLE_RH: 'role_rh',
   GRADE: 'grade',
   /** Le référentiel de compétences (`HRP-105`). */
   COMPETENCE: 'competence',
