@@ -86,6 +86,7 @@ describe('Console — création d’entreprise (API)', () => {
       await prisma.db.role.deleteMany({ where: { tenantId: { notIn: temoins } } });
       await prisma.db.session.deleteMany({ where: { user: { tenantId: { notIn: temoins } } } });
       await prisma.db.user.deleteMany({ where: { tenantId: { notIn: temoins } } });
+      await prisma.db.department.deleteMany({ where: { tenantId: { notIn: temoins } } });
       await prisma.db.tenant.deleteMany({ where: { id: { notIn: temoins } } });
     });
   };
@@ -241,7 +242,10 @@ describe('Console — création d’entreprise (API)', () => {
       const attributions = await runWithTenant(creee!.id, () =>
         prisma.db.roleAssignment.findMany({ select: { role: { select: { code: true } } } }),
       );
-      expect(attributions.map((a) => a.role.code)).toEqual([ROLES.OWNER]);
+      expect(attributions.map((a) => a.role.code).sort()).toEqual([
+        ROLES.OWNER,
+        ROLES.TENANT_ADMIN,
+      ]);
 
       const courriel = await runWithoutTenant('contrôle', () =>
         prisma.db.emailMessage.findFirst({ where: { template: 'invitation' } }),
@@ -339,15 +343,21 @@ describe('Console — création d’entreprise (API)', () => {
     expect(moi.body.tenantId).toBe(creation.body.id);
     expect(moi.body.roles).toContain(ROLES.OWNER);
 
-    // Il ne voit que son entreprise : ses notifications sont vides, et le
-    // journal d'audit lui est fermé — le Propriétaire administre l'abonnement
-    // et les administrateurs, pas la sécurité (matrice de `HRP-018`).
+    // Il ne voit que son entreprise : ses notifications sont vides, et rien
+    // du journal ne parle d'une autre. Administrateur autant que Propriétaire,
+    // il peut mettre son entreprise en route.
     const notifications = await request(serveur()).get(url('/notifications')).set('Cookie', cookie);
     expect(notifications.status).toBe(200);
     expect(notifications.body.total).toBe(0);
 
     const journal = await request(serveur()).get(url('/audit')).set('Cookie', cookie);
-    expect(journal.status).toBe(403);
+    expect(journal.status).toBe(200);
+
+    const structure = await request(serveur())
+      .post(url('/departements'))
+      .set('Cookie', cookie)
+      .send({ nom: 'Tech' });
+    expect(structure.status).toBe(201);
   });
 
   // ---------------------------------------------------------------------------
