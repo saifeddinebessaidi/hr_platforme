@@ -3,6 +3,8 @@ import {
   ALL_PERMISSIONS,
   DOMAINS,
   PERMISSIONS,
+  ROLES,
+  findSystemRole,
   isSensitivePermission,
   permissionDomain,
   type Domain,
@@ -53,12 +55,14 @@ import {
 
 /** L'entreprise doit conserver un compte actif capable de rouvrir la matrice. */
 export const GARDE_DERNIER_CONFIGURATEUR = 'dernier-configurateur';
-/** Un rôle système est la copie de sa définition : il se duplique, il ne s'édite pas. */
+/** Un rôle verrouillé (`ROLES_AJUSTABLES`) se duplique, il ne s'édite pas. */
 export const REFUS_ROLE_SYSTEME = 'role-systeme';
 /** Des permissions sensibles ont été ajoutées sans confirmation explicite. */
 export const REFUS_SENSIBLES_NON_CONFIRMEES = 'sensibles-non-confirmees';
 /** Un rôle encore attribué ne se supprime pas (`CA-8`). */
 export const REFUS_ROLE_ATTRIBUE = 'role-attribue';
+/** Deux rôles du même nom ne se distinguent plus au moment d'en attribuer un. */
+export const REFUS_NOM_DE_ROLE = 'nom-de-role-deja-pris';
 
 export type RegleMatrice =
   | typeof GARDE_DERNIER_CONFIGURATEUR
@@ -75,6 +79,34 @@ export type RegleMatrice =
  * même règle sur les listes déclarées).
  */
 export const PERMISSION_IRREPARABLE: Permission = PERMISSIONS.ADMINISTRATION_ROLE_CONFIGURER;
+
+/**
+ * Les rôles fournis que l'entreprise peut **ajuster** sur place.
+ *
+ * Restent verrouillés : Propriétaire et Administrateur, dont dépend l'accès
+ * de tous les autres, et Employé, dont les droits viennent du catalogue — le
+ * modifier en base n'aurait aucun effet, et l'écran mentirait.
+ */
+export const ROLES_AJUSTABLES: readonly string[] = [
+  ROLES.HR_MANAGER,
+  ROLES.HR_OFFICER,
+  ROLES.MANAGER,
+  ROLES.FINANCE_APPROVER,
+  ROLES.AUDITOR,
+];
+
+/** Les permissions d'un rôle s'éditent-elles ? Vrai pour tout rôle personnalisé. */
+export function roleModifiable(role: { code: string; systeme: boolean }): boolean {
+  return !role.systeme || ROLES_AJUSTABLES.includes(role.code);
+}
+
+/** Le jeu d'origine d'un rôle fourni ; `null` pour un rôle créé par l'entreprise. */
+export function permissionsDOrigine(role: {
+  code: string;
+  systeme: boolean;
+}): readonly Permission[] | null {
+  return role.systeme ? (findSystemRole(role.code)?.permissions ?? null) : null;
+}
 
 // ---------------------------------------------------------------------------
 // Le diff
@@ -232,6 +264,8 @@ export interface RoleMatrice {
   code: string;
   libelle: string;
   systeme: boolean;
+  /** Fourni par la plateforme, puis ajusté par l'entreprise. */
+  ajuste: boolean;
   porteesAutorisees: readonly Scope[];
   porteeParDefaut: Scope;
   permissions: readonly Permission[];
@@ -304,6 +338,28 @@ export const dupliquerRoleSchema = z
   .strict();
 
 export type DupliquerRole = z.infer<typeof dupliquerRoleSchema>;
+
+/**
+ * Le code d'un rôle, tiré de son nom et rendu libre par un numéro.
+ *
+ * L'administrateur choisit un nom ; un code à inventer serait une question
+ * technique posée à quelqu'un qui n'en a pas l'usage.
+ */
+export function codeDeRole(libelle: string, dejaPris: readonly string[]): string {
+  const base = libelle
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  const racine = (/^[a-z][a-z0-9_]/.test(base) ? base : `role_${base}`)
+    .slice(0, 55)
+    .replace(/_+$/, '');
+
+  let code = racine;
+  for (let rang = 2; dejaPris.includes(code); rang += 1) code = `${racine}_${String(rang)}`;
+  return code;
+}
 
 /** Le domaine d'une permission, pour la projection de la matrice. */
 export function permissionMatrice(code: Permission, libelle: string): PermissionMatrice {
