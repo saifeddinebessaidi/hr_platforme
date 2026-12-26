@@ -118,7 +118,6 @@ export type Domain = (typeof DOMAINS)[keyof typeof DOMAINS];
 export const PERMISSIONS = {
   // Mon espace — toujours exercé en portée `PROPRE` (HRP-068).
   MOI_DOSSIER_CONSULTER: 'moi.dossier.consulter',
-  MOI_DOSSIER_MODIFIER: 'moi.dossier.modifier',
   MOI_EQUIPE_CONSULTER: 'moi.equipe.consulter',
   /**
    * Lire **ses propres** documents (`HRP-045`, CA-1).
@@ -312,11 +311,10 @@ export const PERMISSIONS = {
   /**
    * Renseigner la compétence d'un dossier, et **confirmer** une déclaration.
    *
-   * Accordée largement elle aussi, mais ici **la relation tranche par-dessus
-   * la portée** (`HRP-045`, `HRP-055`) : l'employé déclare, le manager
-   * confirme, les RH font les deux — et `CA-7` interdit à l'employé de
-   * toucher un niveau que son manager a validé. La portée ne saurait pas dire
-   * cela : elle ouvre un dossier, elle ne dit pas à quel titre on l'ouvre.
+   * Au manager pour son équipe et aux RH ; l'employé consulte sans écrire
+   * (retour de test, décembre 2026). **La relation tranche par-dessus la
+   * portée** (`HRP-045`) : elle dit à quel titre on ouvre un dossier, et un
+   * manager n'écrit pas sur le sien.
    */
   EMPLOYES_COMPETENCE_RENSEIGNER: 'employes.competence.renseigner',
   /**
@@ -332,8 +330,7 @@ export const PERMISSIONS = {
    * Lancer une **extraction assistée** sur le document d'un dossier et en
    * trancher les propositions (`HRP-130`).
    *
-   * Distincte de `renseigner`, que tout le monde détient en portée `propre` :
-   * ce geste **lit le contenu** d'un document pour le soumettre à un
+   * Distincte de `renseigner` : ce geste **lit le contenu** d'un document pour le soumettre à un
    * fournisseur, et c'est l'attribution de ce droit qui décide qui peut le
    * faire. Sensible pour la raison de `HRP-042` : son refus part au journal,
    * son attribution se confirme (`HRP-098`).
@@ -786,6 +783,13 @@ export const PERMISSIONS = {
    * mêmes mains.
    */
   PLATEFORME_ENTREPRISE_ABONNEMENT_GERER: 'plateforme.entreprise.abonnement',
+  /**
+   * Lire et désigner les administrateurs d'une entreprise cliente.
+   *
+   * À part de la lecture : c'est le seul écran de la console qui montre des
+   * adresses. Il ne montre que celles des comptes d'administration.
+   */
+  PLATEFORME_ENTREPRISE_ADMINISTRATEURS_GERER: 'plateforme.entreprise.administrateurs',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -957,7 +961,6 @@ const PERMISSIONS_EMPLOYE: readonly Permission[] = [
   // rend que des informations de contact professionnel (`HRP-041`, CA-2).
   P.EMPLOYES_ANNUAIRE_CONSULTER,
   P.MOI_DOSSIER_CONSULTER,
-  P.MOI_DOSSIER_MODIFIER,
   P.MOI_EQUIPE_CONSULTER,
   P.MOI_NOTIFICATIONS_CONSULTER,
   P.MOI_TACHES_CONSULTER,
@@ -992,12 +995,9 @@ const PERMISSIONS_EMPLOYE: readonly Permission[] = [
    * le **déposant**, qui est manager ou RH et détient toujours ce droit.
    */
   P.POSTES_CANDIDATURE_SOUMETTRE,
-  // `HRP-105`, CA-7 — chacun lit ses compétences et en déclare. La portée
-  // fait le partage (`propre`), et la **relation** interdit de toucher un
-  // niveau que le manager a confirmé : ce n'est pas un droit en moins, c'est
-  // une règle que le droit ne sait pas dire.
+  // Chacun lit ses compétences ; les écrire revient au manager et aux RH
+  // (retour de test, décembre 2026).
   P.EMPLOYES_COMPETENCE_CONSULTER,
-  P.EMPLOYES_COMPETENCE_RENSEIGNER,
 ];
 
 /**
@@ -1024,6 +1024,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
       P.PLATEFORME_ENTREPRISE_CREER,
       P.PLATEFORME_ENTREPRISE_SUSPENDRE,
       P.PLATEFORME_ENTREPRISE_ABONNEMENT_GERER,
+      P.PLATEFORME_ENTREPRISE_ADMINISTRATEURS_GERER,
     ],
   },
   {
@@ -1099,6 +1100,8 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
       P.PERFORMANCE_CAMPAGNE_CONSULTER,
       P.PERFORMANCE_CAMPAGNE_CONFIGURER,
       P.POSTES_PUBLICATION_CONFIGURER,
+      P.POSTES_MODELE_CONSULTER,
+      P.POSTES_MODELE_CONFIGURER,
       P.POSTES_POLITIQUE_CONSULTER,
       P.POSTES_POLITIQUE_CONFIGURER,
       P.PRIMES_POLITIQUE_CONSULTER,
