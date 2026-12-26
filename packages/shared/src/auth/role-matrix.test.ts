@@ -28,6 +28,8 @@ const MATRICE_FIGEE: Readonly<Record<Role, readonly string[]>> = {
   // portent sur l'état d'exploitation des entreprises (HRP-019).
   [ROLES.OPERATOR]: [
     'plateforme.entreprise.abonnement',
+    // L'éditeur désigne l'administrateur de son client — il ne lit rien d'autre.
+    'plateforme.entreprise.administrateurs',
     'plateforme.entreprise.creer',
     'plateforme.entreprise.lire',
     'plateforme.entreprise.suspendre',
@@ -61,6 +63,14 @@ const MATRICE_FIGEE: Readonly<Record<Role, readonly string[]>> = {
     'primes.budget.consulter',
     'primes.budget.deroger',
     'rapports.rh.consulter',
+    // `HRP-133` — l'authentification unique se configure par les comptes de
+    // secours, dont le Propriétaire fait toujours partie.
+    'administration.sso.consulter',
+    'administration.sso.configurer',
+    // `HRP-134` — jetons de service et export paie : une intégration sort
+    // des données de la plateforme, c'est une décision de direction.
+    'administration.integration.gerer',
+    'administration.paie.exporter',
   ],
 
   [ROLES.TENANT_ADMIN]: [
@@ -93,6 +103,8 @@ const MATRICE_FIGEE: Readonly<Record<Role, readonly string[]>> = {
     'performance.campagne.consulter',
     'performance.modele.configurer',
     'performance.modele.consulter',
+    'postes.modele.configurer',
+    'postes.modele.consulter',
     'postes.politique.configurer',
     'postes.politique.consulter',
     'postes.publication.configurer',
@@ -107,6 +119,13 @@ const MATRICE_FIGEE: Readonly<Record<Role, readonly string[]>> = {
     'rapports.rh.consulter',
     'rapports.rh.exporter',
     'securite.journal.consulter',
+    // `HRP-129`, `HRP-132` — planifier et reprendre un rapport orphelin.
+    'rapports.planification.gerer',
+    'rapports.compose.gerer',
+    // `HRP-133`, `HRP-134` — authentification unique et intégrations.
+    'administration.sso.consulter',
+    'administration.sso.configurer',
+    'administration.integration.gerer',
   ],
 
   [ROLES.HR_MANAGER]: [
@@ -193,6 +212,27 @@ const MATRICE_FIGEE: Readonly<Record<Role, readonly string[]>> = {
     'rapports.rh.consulter',
     'rapports.rh.exporter',
     'securite.journal.consulter',
+    // `HRP-134` — l'export paie depuis l'écran, sous sa portée.
+    'administration.paie.exporter',
+    // `HRP-130` — l'extraction assistée, permission sensible au seul
+    // responsable RH.
+    'employes.competence.extraire',
+    // `HRP-127` — sa propre délégation, et celles des autres.
+    'conges.delegation.gerer',
+    'conges.delegation.administrer',
+    // `HRP-135` — valideur N+2 de repli (population RH) et animateur de
+    // la calibration.
+    'performance.evaluation.valider',
+    'performance.calibration.gerer',
+    // `HRP-126` — fixer et suivre les objectifs.
+    'performance.objectif.consulter',
+    'performance.objectif.creer',
+    // `HRP-125` — constater le versement et exporter les primes décidées.
+    'primes.prime.exporter',
+    'primes.prime.verser',
+    // `HRP-129`, `HRP-132` — rapports planifiés et composés.
+    'rapports.planification.gerer',
+    'rapports.compose.gerer',
   ],
 
   [ROLES.HR_OFFICER]: [
@@ -252,6 +292,16 @@ const MATRICE_FIGEE: Readonly<Record<Role, readonly string[]>> = {
     'primes.recommandation.consulter',
     'primes.recommandation.creer',
     'rapports.equipe.consulter',
+    // `HRP-127` — désigner son remplaçant pendant une absence.
+    'conges.delegation.gerer',
+    // `HRP-135` — valideur N+2 désigné, participant à la calibration.
+    'performance.evaluation.valider',
+    'performance.calibration.participer',
+    // `HRP-126` — fixer les objectifs de son équipe ; renseigner
+    // l'avancement est partagé avec l'employé (`CA-3`).
+    'performance.objectif.consulter',
+    'performance.objectif.creer',
+    'performance.objectif.mettre_a_jour',
   ],
 
   [ROLES.FINANCE_APPROVER]: [
@@ -263,6 +313,9 @@ const MATRICE_FIGEE: Readonly<Record<Role, readonly string[]>> = {
     'primes.prime.approuver',
     'primes.recommandation.consulter',
     'rapports.primes.consulter',
+    // `HRP-125` — constater le versement et exporter les primes décidées.
+    'primes.prime.exporter',
+    'primes.prime.verser',
   ],
 
   [ROLES.EMPLOYEE]: [
@@ -274,10 +327,8 @@ const MATRICE_FIGEE: Readonly<Record<Role, readonly string[]>> = {
     'employes.annuaire.consulter',
     'employes.checklist.cocher',
     'employes.competence.consulter',
-    'employes.competence.renseigner',
     'moi.document.consulter',
     'moi.dossier.consulter',
-    'moi.dossier.modifier',
     'moi.equipe.consulter',
     'moi.notifications.consulter',
     'moi.taches.consulter',
@@ -291,6 +342,13 @@ const MATRICE_FIGEE: Readonly<Record<Role, readonly string[]>> = {
     // portée `propre` ne lui montrait presque rien ; le marché interne est
     // un autre écran, et c'est celle-ci qui en désigne la population.
     'postes.candidature.soumettre',
+    // `HRP-125` — lire ses primes, si la politique d'entreprise les publie
+    // (fermée par défaut) : la forme ferme, pas la permission.
+    'moi.primes.consulter',
+    // `HRP-126` — lire ses objectifs et renseigner leur avancement, jamais
+    // fixer le critère (`CA-8`).
+    'performance.objectif.consulter',
+    'performance.objectif.mettre_a_jour',
   ],
 
   [ROLES.AUDITOR]: [
@@ -317,6 +375,8 @@ const MATRICE_FIGEE: Readonly<Record<Role, readonly string[]>> = {
     'primes.recommandation.consulter',
     'rapports.rh.consulter',
     'securite.journal.consulter',
+    // `HRP-126` — lecture seule, comme le reste de la performance.
+    'performance.objectif.consulter',
   ],
 };
 
