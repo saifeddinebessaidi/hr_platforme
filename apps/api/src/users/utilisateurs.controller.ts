@@ -9,6 +9,7 @@ import {
   type ChangerStatutUtilisateurInput,
   type Paginated,
   type ResultatChangementStatut,
+  type RoleAttribuable,
   type UtilisateurAdmin,
   type UtilisateursQuery,
 } from '@hrp/shared';
@@ -41,6 +42,18 @@ export class UtilisateursController {
     @Query(zodPipe(utilisateursQuerySchema)) query: UtilisateursQuery,
   ): Promise<Paginated<UtilisateurAdmin>> {
     return this.utilisateurs.lister(query);
+  }
+
+  /**
+   * Les rôles attribuables, ceux créés par l'entreprise compris (`HRP-098`).
+   *
+   * Sous la permission de cet écran et non celle de la matrice : attribuer un
+   * rôle demande son nom et ses portées, pas ce qu'il permet.
+   */
+  @Get('roles')
+  @RequierePermission(PERMISSIONS.ADMINISTRATION_UTILISATEUR_CONSULTER)
+  async roles(): Promise<RoleAttribuable[]> {
+    return this.utilisateurs.rolesAttribuables();
   }
 
   /**
