@@ -61,12 +61,51 @@ const SITES = [
 ] as const;
 
 const DEPARTEMENTS = [
-  { code: 'DG', name: 'Direction générale', parent: null, responsable: 'E01' },
-  { code: 'RH', name: 'Ressources humaines', parent: 'DG', responsable: 'E02' },
-  { code: 'FIN', name: 'Finance', parent: 'DG', responsable: 'E04' },
-  { code: 'COM', name: 'Commercial', parent: 'DG', responsable: 'E06' },
-  { code: 'PROD', name: 'Production', parent: 'DG', responsable: 'E10' },
-  { code: 'COUPE', name: 'Atelier de coupe', parent: 'PROD', responsable: 'E12' },
+  { code: 'DG', name: 'Direction générale', responsable: 'E01' },
+  { code: 'RH', name: 'Ressources humaines', responsable: 'E02' },
+  { code: 'FIN', name: 'Finance', responsable: 'E04' },
+  { code: 'COM', name: 'Commercial', responsable: 'E06' },
+  { code: 'PROD', name: 'Production', responsable: 'E10' },
+  { code: 'COUPE', name: 'Atelier de coupe', responsable: 'E12' },
+] as const;
+
+/** Deuxième et troisième niveaux : les équipes d'un département, et leurs rôles RH. */
+const EQUIPES = [
+  { code: 'DIR', dept: 'DG', name: 'Direction', roles: ['Directrice générale'] },
+  {
+    code: 'ADP',
+    dept: 'RH',
+    name: 'Administration du personnel',
+    roles: ['Responsable des ressources humaines', 'Chargée RH'],
+  },
+  {
+    code: 'CPT',
+    dept: 'FIN',
+    name: 'Comptabilité',
+    roles: ['Responsable financier', 'Comptable'],
+  },
+  {
+    code: 'VTE',
+    dept: 'COM',
+    name: 'Ventes',
+    roles: ['Responsable commercial', 'Commercial grands comptes', 'Assistante commerciale'],
+  },
+  { code: 'EXP', dept: 'COM', name: 'Export', roles: ['Chargée de clientèle export'] },
+  {
+    code: 'FAB',
+    dept: 'PROD',
+    name: 'Fabrication',
+    roles: ['Responsable de production', 'Couturière qualifiée'],
+  },
+  { code: 'MNT', dept: 'PROD', name: 'Maintenance', roles: ['Technicien de maintenance'] },
+  { code: 'QUA', dept: 'PROD', name: 'Qualité', roles: ['Contrôleuse qualité'] },
+  { code: 'LOG', dept: 'PROD', name: 'Logistique', roles: ['Magasinier'] },
+  {
+    code: 'CPE',
+    dept: 'COUPE',
+    name: 'Coupe',
+    roles: ['Chef d’atelier coupe', 'Opératrice de coupe', 'Opérateur de coupe'],
+  },
 ] as const;
 
 const GRADES = [
@@ -370,6 +409,7 @@ const DOSSIERS: readonly DossierDemo[] = [
 const TYPES_CONGE = [
   {
     code: 'CP',
+    nature: 'CONGE',
     name: 'Congé payé',
     color: '#2563eb',
     deductsBalance: true,
@@ -382,6 +422,8 @@ const TYPES_CONGE = [
   },
   {
     code: 'MALADIE',
+    nature: 'MALADIE',
+    annualCapHalfDays: 60,
     name: 'Congé maladie',
     color: '#dc2626',
     deductsBalance: false,
@@ -393,7 +435,23 @@ const TYPES_CONGE = [
     allowsBackdated: true,
   },
   {
+    code: 'AUTORISATION',
+    nature: 'AUTORISATION',
+    name: 'Autorisation',
+    color: '#d97706',
+    deductsBalance: false,
+    requiresProof: false,
+    carryOver: false,
+    carryOverCapHalfDays: null,
+    dailyCapMinutes: 120,
+    slotMinutes: 30,
+    noticeDays: 0,
+    allowsWaiver: false,
+    allowsBackdated: false,
+  },
+  {
     code: 'SANS_SOLDE',
+    nature: 'AUTRE',
     name: 'Congé sans solde',
     color: '#6b7280',
     deductsBalance: false,
@@ -787,6 +845,7 @@ const DATA = {
   feries: FERIES,
   sites: SITES,
   departements: DEPARTEMENTS,
+  equipes: EQUIPES,
   grades: GRADES,
   dossiers: DOSSIERS,
   types: TYPES_CONGE,
@@ -895,14 +954,35 @@ export const demoFragment = defineFragment({
       await prisma.department.upsert({
         where: { id },
         update: {},
-        create: {
-          id,
-          tenantId: T,
-          code: d.code,
-          name: d.name,
-          parentId: d.parent ? dept.get(d.parent)! : null,
-        },
+        create: { id, tenantId: T, code: d.code, name: d.name },
       });
+    }
+
+    const equipe = new Map<string, string>();
+    const role = new Map<string, string>();
+    for (const e of data.equipes) {
+      const id = idDemo(`equipe:${e.code}`);
+      await prisma.team.upsert({
+        where: { id },
+        update: {},
+        create: { id, tenantId: T, departmentId: dept.get(e.dept)!, code: e.code, name: e.name },
+      });
+      for (const [rang, name] of e.roles.entries()) {
+        const roleId = idDemo(`role:${e.code}:${name}`);
+        equipe.set(name, id);
+        role.set(name, roleId);
+        await prisma.jobRole.upsert({
+          where: { id: roleId },
+          update: {},
+          create: {
+            id: roleId,
+            tenantId: T,
+            teamId: id,
+            code: `${e.code}-${String(rang + 1).padStart(2, '0')}`,
+            name,
+          },
+        });
+      }
     }
 
     const grade = new Map<string, string>();
@@ -940,6 +1020,9 @@ export const demoFragment = defineFragment({
           lastName: d.nom,
           workEmail: `${d.courriel}@medina-textile.tn`,
           jobTitle: d.poste,
+          teamId: equipe.get(d.poste)!,
+          jobRoleId: role.get(d.poste)!,
+          weeklyHours: 40,
           departmentId: dept.get(d.dept)!,
           siteId: site.get(d.site)!,
           gradeId: grade.get(d.grade)!,
@@ -951,6 +1034,11 @@ export const demoFragment = defineFragment({
           country: 'TN',
           city: d.site === 'TUN' ? 'Tunis' : 'Sfax',
         },
+      });
+      // Dossiers semés avant les équipes : complétés, sans toucher au reste.
+      await prisma.employee.updateMany({
+        where: { id, teamId: null, departmentId: dept.get(d.dept)!, jobTitle: d.poste },
+        data: { teamId: equipe.get(d.poste)!, jobRoleId: role.get(d.poste)! },
       });
       await prisma.employeeSalary.upsert({
         where: { employeeId: id },
