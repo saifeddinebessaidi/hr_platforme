@@ -13,8 +13,11 @@ import {
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
+import { SelecteurNiveau } from '@/components/common/selecteur-niveau';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDate, formatDateTime } from '@/lib/format';
 
@@ -213,13 +216,16 @@ function CarteObjectif({
 
   const agir = async (
     chemin: string,
-    body?: unknown,
+    body?: object,
     methode: 'POST' | 'PATCH' = 'POST',
   ): Promise<boolean> => {
     setEnvoi(true);
     setRefus(null);
     try {
-      const recu = await apiFetch<Objectif>(chemin, { method: methode, body });
+      const recu = await apiFetch<Objectif>(chemin, {
+        method: methode,
+        ...(body ? { body } : {}),
+      });
       onChange?.(recu);
       return true;
     } catch (cause: unknown) {
@@ -233,7 +239,10 @@ function CarteObjectif({
   const titreId = `objectif-${objectif.id}`;
 
   return (
-    <article aria-labelledby={titreId} className="space-y-3 rounded-md border p-4">
+    <article
+      aria-labelledby={titreId}
+      className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
+    >
       <header className="space-y-1">
         <h3 id={titreId} className="font-semibold">
           {objectif.intitule}
@@ -546,9 +555,8 @@ function EditionCritere({
     >
       <label className="block space-y-1 text-sm" htmlFor={`${id}-critere`}>
         <span className="block">{t('critere')}</span>
-        <textarea
+        <Textarea
           id={`${id}-critere`}
-          className="w-full rounded-md border p-2"
           value={critere}
           onChange={(e) => setCritere(e.target.value)}
           aria-describedby={`${id}-mention`}
@@ -611,22 +619,23 @@ function MiseAJour({
       <p className="text-sm font-medium">{t('maj.titre')}</p>
       <label className="block space-y-1 text-sm" htmlFor={`${id}-avancement`}>
         <span className="block">{t('maj.avancement')}</span>
-        <Input
+        <Select
           id={`${id}-avancement`}
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={100}
-          step={1}
           value={avancement}
           onChange={(e) => setAvancement(e.target.value)}
-        />
+        >
+          <option value="">{t('maj.inchange')}</option>
+          {PALIERS_AVANCEMENT.map((palier) => (
+            <option key={palier} value={palier}>
+              {t('maj.palier', { palier })}
+            </option>
+          ))}
+        </Select>
       </label>
       <label className="block space-y-1 text-sm" htmlFor={`${id}-commentaire`}>
         <span className="block">{t('maj.commentaire')}</span>
-        <textarea
+        <Textarea
           id={`${id}-commentaire`}
-          className="w-full rounded-md border p-2"
           value={commentaire}
           onChange={(e) => setCommentaire(e.target.value)}
         />
@@ -637,6 +646,9 @@ function MiseAJour({
     </form>
   );
 }
+
+/** Avancement par pas de dix : personne ne mesure un objectif au point près. */
+const PALIERS_AVANCEMENT = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
 
 function Cloture({
   envoi,
@@ -662,9 +674,9 @@ function Cloture({
     >
       <label className="space-y-1 text-sm" htmlFor={`${id}-issue`}>
         <span className="block">{t('cloture.issue')}</span>
-        <select
+        <Select
           id={`${id}-issue`}
-          className="rounded-md border p-2"
+          className="w-auto"
           value={issue}
           onChange={(e) => setIssue(e.target.value as IssueObjectif | '')}
         >
@@ -674,7 +686,7 @@ function Cloture({
               {t(`statuts.${valeur.toLowerCase()}`)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="space-y-1 text-sm" htmlFor={`${id}-commentaire`}>
         <span className="block">{t('cloture.commentaire')}</span>
@@ -774,7 +786,10 @@ function CreationObjectif({
   const critereTropCourt = critere.trim().length < CRITERE_REUSSITE_MIN;
 
   return (
-    <form className="space-y-3 rounded-md border p-4" onSubmit={(e) => void soumettre(e)}>
+    <form
+      className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
+      onSubmit={(e) => void soumettre(e)}
+    >
       <h3 className="font-semibold">{t('creer.titre')}</h3>
       <label className="block space-y-1 text-sm" htmlFor={`${id}-intitule`}>
         <span className="block">{t('creer.intitule')}</span>
@@ -787,9 +802,8 @@ function CreationObjectif({
       </label>
       <label className="block space-y-1 text-sm" htmlFor={`${id}-description`}>
         <span className="block">{t('creer.description')}</span>
-        <textarea
+        <Textarea
           id={`${id}-description`}
-          className="w-full rounded-md border p-2"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
@@ -798,9 +812,8 @@ function CreationObjectif({
           « améliorer la communication » ne se clôt jamais. */}
       <label className="block space-y-1 text-sm" htmlFor={`${id}-critere`}>
         <span className="block">{t('critere')}</span>
-        <textarea
+        <Textarea
           id={`${id}-critere`}
-          className="w-full rounded-md border p-2"
           value={critere}
           onChange={(e) => setCritere(e.target.value)}
           aria-describedby={`${id}-exemple`}
@@ -824,9 +837,9 @@ function CreationObjectif({
         <div className="flex flex-wrap items-end gap-2">
           <label className="space-y-1 text-sm" htmlFor={`${id}-competence`}>
             <span className="block">{t('creer.competence')}</span>
-            <select
+            <Select
               id={`${id}-competence`}
-              className="rounded-md border p-2"
+              className="w-auto"
               value={competenceId}
               onChange={(e) => setCompetenceId(e.target.value)}
             >
@@ -836,18 +849,15 @@ function CreationObjectif({
                   {c.libelle}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {competenceId === '' ? null : (
             <label className="space-y-1 text-sm" htmlFor={`${id}-niveau`}>
               <span className="block">{t('creer.niveau')}</span>
-              <Input
+              <SelecteurNiveau
                 id={`${id}-niveau`}
-                type="number"
-                min={1}
-                max={10}
-                value={niveau}
-                onChange={(e) => setNiveau(e.target.value)}
+                value={Number(niveau)}
+                onChange={(valeur) => setNiveau(String(valeur))}
               />
             </label>
           )}
