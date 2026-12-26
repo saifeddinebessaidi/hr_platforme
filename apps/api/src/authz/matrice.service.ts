@@ -2,14 +2,18 @@ import { Injectable } from '@nestjs/common';
 import {
   ALL_PERMISSIONS,
   GARDE_DERNIER_CONFIGURATEUR,
+  REFUS_NOM_DE_ROLE,
   REFUS_ROLE_SYSTEME,
   REFUS_SENSIBLES_NON_CONFIRMEES,
+  cleLibelle,
   confirmationManquante,
   diffPermissions,
   diffVide,
   permissionMatrice,
+  permissionsDOrigine,
   rangerParDomaine,
   resteUnConfigurateur,
+  roleModifiable,
   sensiblesAjoutees,
   type ApercuMatrice,
   type DiffPermissions,
@@ -108,7 +112,7 @@ export class MatriceService {
   /**
    * Enregistre le jeu de permissions d'un rôle (`CA-7`).
    *
-   * L'ordre des refus n'est pas indifférent : un rôle système est refusé
+   * L'ordre des refus n'est pas indifférent : un rôle verrouillé est refusé
    * **avant** qu'on réclame une confirmation, sinon on ferait confirmer des
    * droits sensibles pour s'entendre dire ensuite qu'on ne pouvait pas les
    * accorder (`HRP-084`, même arbitrage sur l'ordre des contrôles).
@@ -116,7 +120,7 @@ export class MatriceService {
   async modifier(roleId: string, corps: MajPermissions): Promise<RoleMatrice> {
     const role = await this.lireRole(roleId);
 
-    if (role.systeme) {
+    if (!roleModifiable(role)) {
       throw ApiException.conflict(`system role "${role.code}" cannot be edited`, [
         {
           field: 'roleId',
@@ -164,6 +168,14 @@ export class MatriceService {
         role.porteesAutorisees,
         corps.permissions,
       );
+      const origine = permissionsDOrigine(role);
+      if (origine) {
+        // Revenu au jeu d'origine, le rôle suit de nouveau le catalogue.
+        await tx.role.update({
+          where: { id: roleId },
+          data: { isCustomized: !diffVide(diffPermissions(origine, corps.permissions)) },
+        });
+      }
       await this.consigner(tx, roleId, role, diff);
     });
 
@@ -192,6 +204,13 @@ export class MatriceService {
     if (existant) {
       throw ApiException.conflict(`role code "${corps.code}" already exists`, [
         { field: 'code', rule: 'code-deja-pris', params: { code: corps.code } },
+      ]);
+    }
+
+    const noms = await this.prisma.db.role.findMany({ select: { label: true } });
+    if (noms.some((role) => cleLibelle(role.label) === cleLibelle(corps.libelle))) {
+      throw ApiException.conflict(`role name "${corps.libelle}" already exists`, [
+        { field: 'libelle', rule: REFUS_NOM_DE_ROLE, params: { libelle: corps.libelle } },
       ]);
     }
 
@@ -253,6 +272,7 @@ export class MatriceService {
         code: true,
         label: true,
         isSystem: true,
+        isCustomized: true,
         allowedScopes: true,
         defaultScope: true,
         permissions: { select: { permissionCode: true } },
@@ -268,6 +288,7 @@ export class MatriceService {
       code: role.code,
       libelle: role.label,
       systeme: role.isSystem,
+      ajuste: role.isCustomized,
       porteesAutorisees: role.allowedScopes as Scope[],
       porteeParDefaut: role.defaultScope as Scope,
       /*
