@@ -43,9 +43,7 @@ if (!url) {
  */
 const directUrl = process.env['DIRECT_URL'];
 const cliUrl = directUrl ?? url;
-const shadowDatabaseUrl = directUrl
-  ? undefined
-  : url.replace(/\/[^/?]+(\?|$)/, '/hrp_scratch$1');
+const shadowDatabaseUrl = directUrl ? undefined : url.replace(/\/[^/?]+(\?|$)/, '/hrp_scratch$1');
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
