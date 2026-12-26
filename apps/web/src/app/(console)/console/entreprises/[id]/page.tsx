@@ -25,7 +25,7 @@ export default async function FicheEntreprisePage({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t('titre')}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
       <FicheEntreprise id={id} />
     </div>
   );
