@@ -6,6 +6,7 @@ import {
   ROLES,
   SCOPES,
   type Paginated,
+  type RoleAttribuable,
   type UtilisateurAdmin,
 } from '@hrp/shared';
 import type { INestApplication } from '@nestjs/common';
@@ -193,6 +194,37 @@ describe('Administration des comptes', () => {
       for (const ligne of page.items) {
         expect(Object.keys(ligne).sort()).toEqual([...CHAMPS_UTILISATEUR_ADMIN].sort());
       }
+    });
+
+    it('rend les rôles attribuables, ceux de l’entreprise compris, sans Employé', async () => {
+      await runWithTenant(TENANT_A, async () =>
+        prisma.db.role.create({
+          data: {
+            tenantId: TENANT_A,
+            code: 'rh_paie',
+            label: 'RH paie',
+            allowedScopes: ['ENTREPRISE'],
+            defaultScope: 'ENTREPRISE',
+          },
+        }),
+      );
+      const lire = (cookieUtilise: string) =>
+        request(app.getHttpServer()).get(url('/utilisateurs/roles')).set('Cookie', cookieUtilise);
+
+      const reponse = await lire(cookieAdministrateur).expect(200);
+      const codes = (reponse.body as RoleAttribuable[]).map((role) => role.code);
+      expect(codes).toContain(ROLES.HR_MANAGER);
+      expect(codes.at(-1)).toBe('rh_paie');
+      expect(codes).not.toContain(ROLES.EMPLOYEE);
+      await lire(cookieSalarie).expect(403);
+
+      const compte = ((await lister('?recherche=salarie')).body as Paginated<UtilisateurAdmin>)
+        .items[0]!;
+      await changerRoles(compte.id, [{ code: 'rh_paie' }], cookieAdministrateur).expect(200);
+      await changerRoles(compte.id, [], cookieAdministrateur).expect(200);
+      await runWithTenant(TENANT_A, async () =>
+        prisma.db.role.deleteMany({ where: { code: 'rh_paie' } }),
+      );
     });
 
     it('cherche sur l’adresse sans distinguer la casse', async () => {
