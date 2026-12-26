@@ -40,7 +40,8 @@ export class ApiError extends Error {
 
 export interface ApiFetchOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  body?: unknown;
+  /** L'objet lui-même, jamais une chaîne : `apiFetch` l'encode. */
+  body?: object;
   signal?: AbortSignal | undefined;
 }
 
