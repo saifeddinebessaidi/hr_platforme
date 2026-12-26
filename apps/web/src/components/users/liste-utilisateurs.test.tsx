@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event';
-import { GARDE_DERNIER_PROPRIETAIRE } from '@hrp/shared';
+import { GARDE_DERNIER_PROPRIETAIRE, type RoleAttribuable } from '@hrp/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ListeUtilisateurs } from './liste-utilisateurs';
 import { render, screen, waitFor, within } from '@/test/render';
@@ -45,11 +45,48 @@ const INVITE = {
 
 const PAGE = { items: [PROPRIETAIRE, INVITE], total: 2, page: 1, pageSize: 25 };
 
+const role = (
+  code: string,
+  libelle: string,
+  porteesAutorisees: RoleAttribuable['porteesAutorisees'],
+  systeme = true,
+): RoleAttribuable => ({
+  code,
+  libelle,
+  systeme,
+  porteesAutorisees,
+  porteeParDefaut: porteesAutorisees[0]!,
+});
+
+/** Ce que l'écran lit à côté de la liste, et que les scénarios ne comptent pas. */
+const REFERENCES: Record<string, unknown> = {
+  '/utilisateurs/roles': [
+    role('owner', 'Propriétaire', ['ENTREPRISE']),
+    role('manager', 'Manager', ['EQUIPE_DIRECTE', 'SOUS_ARBRE']),
+    role('hr_officer', 'Chargé RH', ['DEPARTEMENT', 'SITE']),
+    role('rh_paie', 'RH paie', ['ENTREPRISE'], false),
+  ],
+  '/departements': [
+    { id: 'd-1', nom: 'Tech' },
+    { id: 'd-2', nom: 'Finance' },
+  ],
+  '/sites': [{ id: 's-1', nom: 'Tunis' }],
+};
+
+function simulerFetch(fetchSimule: (url: string, init?: RequestInit) => unknown): void {
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    const cle = Object.keys(REFERENCES).find((chemin) => String(url).endsWith(chemin));
+    return cle && !init?.body
+      ? Promise.resolve(reponse(200, REFERENCES[cle]))
+      : fetchSimule(url, init);
+  });
+}
+
 describe('ListeUtilisateurs', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('affiche statut, rôles portés et dernière connexion', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reponse(200, PAGE)));
+    simulerFetch(vi.fn().mockResolvedValue(reponse(200, PAGE)));
 
     render(<ListeUtilisateurs />);
 
@@ -65,7 +102,7 @@ describe('ListeUtilisateurs', () => {
   /** La recherche part à l'API : filtrer ici mentirait sur le total. */
   it('envoie les filtres au serveur plutôt que de trier localement', async () => {
     const fetchSimule = vi.fn().mockResolvedValue(reponse(200, PAGE));
-    vi.stubGlobal('fetch', fetchSimule);
+    simulerFetch(fetchSimule);
 
     const utilisateur = userEvent.setup();
     render(<ListeUtilisateurs />);
@@ -83,7 +120,7 @@ describe('ListeUtilisateurs', () => {
   });
 
   it('ne propose le renvoi d’invitation que là où une invitation est en attente', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reponse(200, PAGE)));
+    simulerFetch(vi.fn().mockResolvedValue(reponse(200, PAGE)));
 
     render(<ListeUtilisateurs />);
 
@@ -112,7 +149,7 @@ describe('ListeUtilisateurs', () => {
           ],
         }),
       );
-    vi.stubGlobal('fetch', fetchSimule);
+    simulerFetch(fetchSimule);
 
     const utilisateur = userEvent.setup();
     render(<ListeUtilisateurs />);
@@ -130,7 +167,7 @@ describe('ListeUtilisateurs', () => {
 
   it('envoie le jeu de rôles en entier, jamais un delta', async () => {
     const fetchSimule = vi.fn().mockResolvedValue(reponse(200, PAGE));
-    vi.stubGlobal('fetch', fetchSimule);
+    simulerFetch(fetchSimule);
 
     const utilisateur = userEvent.setup();
     render(<ListeUtilisateurs />);
@@ -148,7 +185,7 @@ describe('ListeUtilisateurs', () => {
       const corps = JSON.parse((appel![1] as RequestInit).body as string);
       // Le jeu complet, portée comprise : l'écran montre un état, il envoie
       // cet état.
-      expect(corps.roles).toEqual([{ code: 'manager', scope: 'EQUIPE_DIRECTE' }]);
+      expect(corps.roles).toEqual([{ code: 'manager', scope: 'EQUIPE_DIRECTE', scopeRef: null }]);
     });
   });
 
@@ -162,7 +199,7 @@ describe('ListeUtilisateurs', () => {
       .mockResolvedValueOnce(reponse(200, PAGE))
       .mockResolvedValueOnce(reponse(200, { compte: INVITE, reaffectations: [] }))
       .mockResolvedValue(reponse(200, PAGE));
-    vi.stubGlobal('fetch', fetchSimule);
+    simulerFetch(fetchSimule);
 
     const utilisateur = userEvent.setup();
     render(<ListeUtilisateurs />);
@@ -202,7 +239,7 @@ describe('ListeUtilisateurs', () => {
         }),
       )
       .mockResolvedValue(reponse(200, PAGE));
-    vi.stubGlobal('fetch', fetchSimule);
+    simulerFetch(fetchSimule);
 
     const utilisateur = userEvent.setup();
     render(<ListeUtilisateurs />);
@@ -226,7 +263,7 @@ describe('ListeUtilisateurs', () => {
       .mockResolvedValueOnce(reponse(200, { ...PAGE, items: [desactive] }))
       .mockResolvedValueOnce(reponse(200, { compte: INVITE, reaffectations: [] }))
       .mockResolvedValue(reponse(200, { ...PAGE, items: [desactive] }));
-    vi.stubGlobal('fetch', fetchSimule);
+    simulerFetch(fetchSimule);
 
     const utilisateur = userEvent.setup();
     render(<ListeUtilisateurs />);
@@ -244,7 +281,7 @@ describe('ListeUtilisateurs', () => {
   /** `CA-5` : l'administrateur ouvre la porte, il n'entre pas. */
   it('n’affiche aucun mot de passe après une réinitialisation', async () => {
     const fetchSimule = vi.fn().mockResolvedValue(reponse(200, PAGE));
-    vi.stubGlobal('fetch', fetchSimule);
+    simulerFetch(fetchSimule);
 
     const utilisateur = userEvent.setup();
     render(<ListeUtilisateurs />);
@@ -257,5 +294,94 @@ describe('ListeUtilisateurs', () => {
     const confirmation = await screen.findByRole('status');
     expect(confirmation).toHaveTextContent(/Aucun mot de passe ne vous est communiqué/i);
     expect(screen.queryByText(/mot de passe provisoire/i)).not.toBeInTheDocument();
+  });
+
+  const corpsEnvoye = (fetchSimule: ReturnType<typeof vi.fn>, fragment: string): unknown => {
+    const appel = fetchSimule.mock.calls.find(([url]) => String(url).includes(fragment));
+    return JSON.parse((appel![1] as RequestInit).body as string);
+  };
+
+  it('attribue un rôle créé par l’entreprise, et exige le département d’un chargé RH', async () => {
+    const fetchSimule = vi.fn().mockResolvedValue(reponse(200, PAGE));
+    simulerFetch(fetchSimule);
+    const utilisateur = userEvent.setup();
+    render(<ListeUtilisateurs />);
+
+    const ligne = await screen.findByRole('row', { name: /karim@medina\.tn/i });
+    await utilisateur.click(within(ligne).getByRole('button', { name: /modifier les rôles/i }));
+    const dialogue = await screen.findByRole('dialog');
+    await utilisateur.click(within(dialogue).getByLabelText('RH paie'));
+    await utilisateur.click(within(dialogue).getByLabelText('Chargé RH'));
+
+    const enregistrer = within(dialogue).getByRole('button', { name: /enregistrer/i });
+    expect(enregistrer).toBeDisabled();
+    await utilisateur.selectOptions(
+      within(dialogue).getByLabelText('Périmètre du rôle Chargé RH'),
+      await within(dialogue).findByRole('option', { name: 'Finance' }),
+    );
+    await utilisateur.click(enregistrer);
+
+    await waitFor(() =>
+      expect(corpsEnvoye(fetchSimule, '/u-2/roles')).toEqual({
+        roles: [
+          { code: 'rh_paie', scope: 'ENTREPRISE', scopeRef: null },
+          { code: 'hr_officer', scope: 'DEPARTEMENT', scopeRef: 'd-2' },
+        ],
+      }),
+    );
+  });
+
+  it('conserve chaque périmètre déjà attribué quand on touche à un autre rôle', async () => {
+    const roles = [
+      { code: 'hr_officer', scope: 'DEPARTEMENT', scopeRef: 'd-1' },
+      { code: 'hr_officer', scope: 'SITE', scopeRef: 's-1' },
+    ];
+    const fetchSimule = vi
+      .fn()
+      .mockResolvedValue(reponse(200, { ...PAGE, items: [{ ...INVITE, roles }] }));
+    simulerFetch(fetchSimule);
+    const utilisateur = userEvent.setup();
+    render(<ListeUtilisateurs />);
+
+    await utilisateur.click(await screen.findByRole('button', { name: /modifier les rôles/i }));
+    const dialogue = await screen.findByRole('dialog');
+    await utilisateur.click(within(dialogue).getByLabelText('Manager'));
+    await utilisateur.click(within(dialogue).getByRole('button', { name: /enregistrer/i }));
+
+    await waitFor(() =>
+      expect(corpsEnvoye(fetchSimule, '/u-2/roles')).toEqual({
+        roles: [...roles, { code: 'manager', scope: 'EQUIPE_DIRECTE', scopeRef: null }],
+      }),
+    );
+  });
+
+  it('invite une adresse avec son rôle, et nomme un refus sans fermer la boîte', async () => {
+    const refus = {
+      envoyees: [],
+      refusees: [{ email: 'rh@medina.tn', raison: 'compte-actif-existant' }],
+    };
+    const fetchSimule = vi.fn((url: string) =>
+      Promise.resolve(reponse(200, String(url).includes('/invitations') ? refus : PAGE)),
+    );
+    simulerFetch(fetchSimule);
+    const utilisateur = userEvent.setup();
+    render(<ListeUtilisateurs />);
+    await screen.findByRole('row', { name: /karim@medina\.tn/i });
+
+    await utilisateur.click(screen.getByRole('button', { name: 'Inviter un utilisateur' }));
+    const dialogue = await screen.findByRole('dialog');
+    await utilisateur.type(within(dialogue).getByLabelText(/adresse/i), 'RH@medina.tn');
+    await utilisateur.click(within(dialogue).getByLabelText('RH paie'));
+    await utilisateur.click(within(dialogue).getByRole('button', { name: /envoyer/i }));
+
+    expect(await within(dialogue).findByText(/un compte existe déjà/i)).toBeInTheDocument();
+    expect(corpsEnvoye(fetchSimule, '/invitations')).toEqual({
+      invitations: [
+        {
+          email: 'rh@medina.tn',
+          roles: [{ code: 'rh_paie', scope: 'ENTREPRISE', scopeRef: null }],
+        },
+      ],
+    });
   });
 });

@@ -4,20 +4,25 @@ import {
   GARDE_DERNIER_ADMINISTRATEUR,
   GARDE_DERNIER_PROPRIETAIRE,
   PAGE_SIZE_DEFAULT,
-  TENANT_SYSTEM_ROLES,
   USER_STATUSES,
-  scopeRequiresReference,
+  invitationSchema,
   totalAReaffecter,
+  type DepartementFiche,
+  type InvitationsResponse,
   type Paginated,
   type ResultatChangementStatut,
+  type RoleAttribuable,
   type TravailEnAttente,
-  type Scope,
+  type SiteFiche,
   type UserStatut,
   type UtilisateurAdmin,
 } from '@hrp/shared';
+import { KeyRound, Send, ShieldCheck, UserCheck, UserPlus, UserX } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { DataTable, type DataTableColumn } from '@/components/common/data-table';
+import { FormField } from '@/components/common/form-field';
+import { useListe } from '@/components/common/ressources';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -29,8 +34,11 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { ApiError, RESEAU, apiFetch, type ClientErrorCode } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { BadgeStatut } from '@/components/ui/badge';
+import { ChoixRoles, rolesComplets, type RoleChoisi } from './choix-roles';
 
 /**
  * Écran `PLT-USR-001` — administration des comptes et de leurs rôles (HRP-024).
@@ -56,23 +64,6 @@ interface Filtres {
 }
 
 const FILTRES_VIDES: Filtres = { recherche: '', statut: '', role: '' };
-
-/** Portée par défaut d'un rôle, telle que le catalogue la propose. */
-function porteeParDefaut(code: string): Scope | undefined {
-  return TENANT_SYSTEM_ROLES.find((role) => role.code === code)?.defaultScope;
-}
-
-/**
- * Portées proposables pour un rôle.
- *
- * Celles qui exigent une référence — département, site — sont écartées :
- * ni l'un ni l'autre n'existe encore (`HRP-033`), et les offrir produirait un
- * refus serveur que rien à l'écran n'expliquerait.
- */
-function porteesProposables(code: string): readonly Scope[] {
-  const role = TENANT_SYSTEM_ROLES.find((definition) => definition.code === code);
-  return (role?.allowedScopes ?? []).filter((scope) => !scopeRequiresReference(scope));
-}
 
 function versRequete(filtres: Filtres, page: number): string {
   const parametres = new URLSearchParams({
@@ -100,13 +91,27 @@ export function ListeUtilisateurs(): React.JSX.Element {
   /** Compte dont on modifie les rôles, et le jeu en cours d'édition. */
   const [edition, setEdition] = React.useState<{
     compte: UtilisateurAdmin;
-    roles: { code: string; scope: Scope }[];
+    roles: readonly RoleChoisi[];
   } | null>(null);
 
   /** Compte dont on s'apprête à couper l'accès, et le motif saisi (`HRP-025`). */
   const [coupure, setCoupure] = React.useState<{ compte: UtilisateurAdmin; motif: string } | null>(
     null,
   );
+
+  /** Invitation en cours de saisie, avec le dernier refus. */
+  const [invitation, setInvitation] = React.useState<{
+    email: string;
+    roles: readonly RoleChoisi[];
+    erreur?: string;
+  } | null>(null);
+
+  /** Rôles attribuables, ceux créés par l'entreprise compris (`HRP-098`). */
+  const roles = useListe<RoleAttribuable>('/utilisateurs/roles', 0);
+  const boiteOuverte = edition !== null || invitation !== null;
+  const departements = useListe<DepartementFiche>(boiteOuverte ? '/departements' : null, 0);
+  const sites = useListe<SiteFiche>(boiteOuverte ? '/sites' : null, 0);
+  const references = { departements: departements.items, sites: sites.items };
 
   const [enCours, setEnCours] = React.useState(false);
   const [erreurAction, setErreurAction] = React.useState<string | null>(null);
@@ -237,26 +242,41 @@ export function ListeUtilisateurs(): React.JSX.Element {
     setEdition(null);
   }
 
-  function basculerRole(code: string, actif: boolean): void {
-    setEdition((precedente) => {
-      if (!precedente) return precedente;
-      const roles = actif
-        ? [...precedente.roles, { code, scope: porteeParDefaut(code) ?? ('ENTREPRISE' as Scope) }]
-        : precedente.roles.filter((role) => role.code !== code);
-      return { ...precedente, roles };
-    });
+  /** Invite une adresse ; un refus nommé reste dans la boîte de dialogue. */
+  async function inviter(): Promise<void> {
+    if (!invitation) return;
+    const email = invitation.email.trim().toLowerCase();
+    if (!invitationSchema.safeParse({ email, roles: invitation.roles }).success) {
+      setInvitation({ ...invitation, erreur: t('invitation.erreurAdresse') });
+      return;
+    }
+
+    setEnCours(true);
+    setErreurAction(null);
+    setSucces(null);
+    setAReaffecter([]);
+    try {
+      const { refusees } = await apiFetch<InvitationsResponse>('/utilisateurs/invitations', {
+        method: 'POST',
+        body: { invitations: [{ email, roles: invitation.roles }] },
+      });
+      const refus = refusees[0];
+      if (refus) {
+        setInvitation({ ...invitation, erreur: t(`invitation.refus.${refus.raison}`) });
+        return;
+      }
+      setInvitation(null);
+      setSucces(t('invitation.succes', { email }));
+      recharger();
+    } catch (cause) {
+      setInvitation({ ...invitation, erreur: messageDErreur(cause, { t, tErreurs }) });
+    } finally {
+      setEnCours(false);
+    }
   }
 
-  function changerPortee(code: string, scope: Scope): void {
-    setEdition((precedente) =>
-      precedente
-        ? {
-            ...precedente,
-            roles: precedente.roles.map((role) => (role.code === code ? { ...role, scope } : role)),
-          }
-        : precedente,
-    );
-  }
+  const libelleRole = (code: string): string =>
+    tRoles.has(code) ? tRoles(code) : (roles.items.find((r) => r.code === code)?.libelle ?? code);
 
   const colonnes: readonly DataTableColumn<UtilisateurAdmin>[] = [
     { key: 'nom', header: t('colonnes.nom'), cell: (ligne) => ligne.nom },
@@ -264,7 +284,11 @@ export function ListeUtilisateurs(): React.JSX.Element {
     {
       key: 'statut',
       header: t('colonnes.statut'),
-      cell: (ligne) => t(`statuts.${ligne.statut.toLowerCase()}`),
+      cell: (ligne) => (
+        <BadgeStatut statut={ligne.statut}>
+          {t(`statuts.${ligne.statut.toLowerCase()}`)}
+        </BadgeStatut>
+      ),
     },
     {
       key: 'roles',
@@ -273,7 +297,9 @@ export function ListeUtilisateurs(): React.JSX.Element {
         ligne.roles.length === 0
           ? t('aucunRole')
           : ligne.roles
-              .map((role) => `${tRoles(role.code)} (${t(`portees.${role.scope.toLowerCase()}`)})`)
+              .map(
+                (role) => `${libelleRole(role.code)} (${t(`portees.${role.scope.toLowerCase()}`)})`,
+              )
               .join(', '),
     },
     {
@@ -292,10 +318,24 @@ export function ListeUtilisateurs(): React.JSX.Element {
 
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          onClick={() => {
+            setErreurAction(null);
+            setSucces(null);
+            setInvitation({ email: '', roles: [] });
+          }}
+        >
+          <UserPlus aria-hidden="true" />
+          {t('invitation.ouvrir')}
+        </Button>
+      </div>
+
       <form
         aria-label={t('filtres.titre')}
         onSubmit={appliquer}
-        className="border-border grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="border-border-soft bg-card shadow-card grid gap-4 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <div className="space-y-1">
           <Label htmlFor="filtre-recherche">{t('filtres.recherche')}</Label>
@@ -309,13 +349,12 @@ export function ListeUtilisateurs(): React.JSX.Element {
 
         <div className="space-y-1">
           <Label htmlFor="filtre-statut">{t('filtres.statut')}</Label>
-          <select
+          <Select
             id="filtre-statut"
             value={saisie.statut}
             onChange={(evenement) =>
               setSaisie({ ...saisie, statut: evenement.target.value as UserStatut | '' })
             }
-            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
           >
             <option value="">{t('filtres.tousStatuts')}</option>
             {USER_STATUSES.map((statut) => (
@@ -323,24 +362,23 @@ export function ListeUtilisateurs(): React.JSX.Element {
                 {t(`statuts.${statut.toLowerCase()}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div className="space-y-1">
           <Label htmlFor="filtre-role">{t('filtres.role')}</Label>
-          <select
+          <Select
             id="filtre-role"
             value={saisie.role}
             onChange={(evenement) => setSaisie({ ...saisie, role: evenement.target.value })}
-            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
           >
             <option value="">{t('filtres.tousRoles')}</option>
-            {TENANT_SYSTEM_ROLES.map((role) => (
+            {roles.items.map((role) => (
               <option key={role.code} value={role.code}>
-                {tRoles(role.code)}
+                {libelleRole(role.code)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div className="flex items-end gap-2">
@@ -413,29 +451,39 @@ export function ListeUtilisateurs(): React.JSX.Element {
         onRetry={recharger}
         emptyDescription={t('aucunCompte')}
         rowActions={(ligne) => (
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex justify-end gap-1">
             <Button
               type="button"
               variant="ghost"
+              size="icon"
+              aria-label={t('actions.roles')}
+              title={t('actions.roles')}
               disabled={enCours}
               onClick={() =>
                 setEdition({
                   compte: ligne,
-                  roles: ligne.roles.map((role) => ({ code: role.code, scope: role.scope })),
+                  roles: ligne.roles.map(({ code, scope, scopeRef }) => ({
+                    code,
+                    scope,
+                    scopeRef,
+                  })),
                 })
               }
             >
-              {t('actions.roles')}
+              <ShieldCheck aria-hidden="true" className="size-4" />
             </Button>
 
             {ligne.invitationEnAttente ? (
               <Button
                 type="button"
                 variant="ghost"
+                size="icon"
+                aria-label={t('actions.renvoyer')}
+                title={t('actions.renvoyer')}
                 disabled={enCours}
                 onClick={() => void renvoyerInvitation(ligne)}
               >
-                {t('actions.renvoyer')}
+                <Send aria-hidden="true" className="size-4" />
               </Button>
             ) : null}
 
@@ -443,16 +491,24 @@ export function ListeUtilisateurs(): React.JSX.Element {
               <Button
                 type="button"
                 variant="ghost"
+                size="icon"
+                aria-label={t('actions.reinitialiser')}
+                title={t('actions.reinitialiser')}
                 disabled={enCours}
                 onClick={() => void reinitialiser(ligne)}
               >
-                {t('actions.reinitialiser')}
+                <KeyRound aria-hidden="true" className="size-4" />
               </Button>
             ) : null}
 
             <Button
               type="button"
               variant="ghost"
+              size="icon"
+              aria-label={
+                ligne.statut === 'DISABLED' ? t('actions.reactiver') : t('actions.desactiver')
+              }
+              title={ligne.statut === 'DISABLED' ? t('actions.reactiver') : t('actions.desactiver')}
               disabled={enCours}
               onClick={() =>
                 ligne.statut === 'DISABLED'
@@ -460,7 +516,11 @@ export function ListeUtilisateurs(): React.JSX.Element {
                   : setCoupure({ compte: ligne, motif: '' })
               }
             >
-              {ligne.statut === 'DISABLED' ? t('actions.reactiver') : t('actions.desactiver')}
+              {ligne.statut === 'DISABLED' ? (
+                <UserCheck aria-hidden="true" className="size-4" />
+              ) : (
+                <UserX aria-hidden="true" className="size-4" />
+              )}
             </Button>
           </div>
         )}
@@ -522,49 +582,79 @@ export function ListeUtilisateurs(): React.JSX.Element {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
-            {TENANT_SYSTEM_ROLES.map((role) => {
-              const choisi = edition?.roles.find((candidat) => candidat.code === role.code);
-              const portees = porteesProposables(role.code);
-
-              return (
-                <div key={role.code} className="flex flex-wrap items-center gap-3">
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={choisi !== undefined}
-                      onChange={(evenement) => basculerRole(role.code, evenement.target.checked)}
-                    />
-                    {tRoles(role.code)}
-                  </label>
-
-                  {choisi && portees.length > 1 ? (
-                    <select
-                      aria-label={t('dialogue.portee', { role: tRoles(role.code) })}
-                      value={choisi.scope}
-                      onChange={(evenement) =>
-                        changerPortee(role.code, evenement.target.value as Scope)
-                      }
-                      className="border-input bg-background h-8 rounded-md border px-2 text-sm"
-                    >
-                      {portees.map((scope) => (
-                        <option key={scope} value={scope}>
-                          {t(`portees.${scope.toLowerCase()}`)}
-                        </option>
-                      ))}
-                    </select>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
+          {roles.erreur ? <p role="alert">{tErreurs(roles.erreur)}</p> : null}
+          <ChoixRoles
+            attribuables={roles.items}
+            libelle={libelleRole}
+            valeur={edition?.roles ?? []}
+            references={references}
+            onChange={(choisis) => {
+              if (edition) setEdition({ ...edition, roles: choisis });
+            }}
+          />
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setEdition(null)}>
               {t('dialogue.annuler')}
             </Button>
-            <Button type="button" disabled={enCours} onClick={() => void enregistrerRoles()}>
+            <Button
+              type="button"
+              disabled={enCours || !rolesComplets(edition?.roles ?? [])}
+              onClick={() => void enregistrerRoles()}
+            >
               {t('dialogue.enregistrer')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={invitation !== null} onOpenChange={(ouvert) => !ouvert && setInvitation(null)}>
+        <DialogContent closeLabel={t('dialogue.fermer')}>
+          <DialogHeader>
+            <DialogTitle>{t('invitation.titre')}</DialogTitle>
+            <DialogDescription>{t('invitation.sousTitre')}</DialogDescription>
+          </DialogHeader>
+
+          <FormField
+            id="invitation-email"
+            label={t('invitation.email')}
+            required
+            error={invitation?.erreur}
+          >
+            <Input
+              type="email"
+              autoComplete="off"
+              value={invitation?.email ?? ''}
+              onChange={(evenement) =>
+                setInvitation({ email: evenement.target.value, roles: invitation?.roles ?? [] })
+              }
+            />
+          </FormField>
+
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">{t('invitation.roles')}</legend>
+            <p className="text-muted-foreground text-xs">{t('invitation.aideRoles')}</p>
+            <ChoixRoles
+              attribuables={roles.items}
+              libelle={libelleRole}
+              valeur={invitation?.roles ?? []}
+              references={references}
+              onChange={(choisis) =>
+                setInvitation({ email: invitation?.email ?? '', roles: choisis })
+              }
+            />
+          </fieldset>
+
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setInvitation(null)}>
+              {t('dialogue.annuler')}
+            </Button>
+            <Button
+              type="button"
+              disabled={enCours || !rolesComplets(invitation?.roles ?? [])}
+              onClick={() => void inviter()}
+            >
+              {t('invitation.envoyer')}
             </Button>
           </DialogFooter>
         </DialogContent>
