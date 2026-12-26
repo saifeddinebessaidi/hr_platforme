@@ -1,8 +1,6 @@
 import { Body, Controller, Get, Param, Put } from '@nestjs/common';
 import {
   ETAPES_ASSISTANT_IDS,
-  modifierProfilSchema,
-  type ModifierProfilInput,
   type ProfilEntreprise,
   PERMISSION_ASSISTANT,
   STATUTS_ETAPE,
@@ -39,15 +37,6 @@ export class AssistantController {
   @RequierePermission(PERMISSION_ASSISTANT)
   async profil(): Promise<ProfilEntreprise> {
     return this.assistant.profil();
-  }
-
-  /** L'ajuste, et clôt l'étape par le même geste. */
-  @Put('profil')
-  @RequierePermission(PERMISSION_ASSISTANT)
-  async modifierLeProfil(
-    @Body(zodPipe(modifierProfilSchema)) body: ModifierProfilInput,
-  ): Promise<ProfilEntreprise> {
-    return this.assistant.modifierLeProfil(body);
   }
 
   /** Déclare une étape terminée ou passée. */
