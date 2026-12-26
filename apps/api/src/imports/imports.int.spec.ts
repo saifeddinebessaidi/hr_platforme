@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
-import { REFUS_IMPORT, ROLES, type RapportImport } from '@hrp/shared';
+import { AVERTISSEMENTS_IMPORT, REFUS_IMPORT, ROLES, type RapportImport } from '@hrp/shared';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from '../app.module';
@@ -170,9 +172,49 @@ describe('Import des employés', () => {
       expect(await employes()).toHaveLength(0);
     });
 
+    it('ne compte pas prête une ligne en erreur, et la nomme au numéro du tableur', async () => {
+      const reponse = await analyser(
+        csv(
+          'E-001;Amina;Ben Salah;amina@a.tn;Développeuse;Technique;Tunis;01/03/2026;',
+          '',
+          'E-002;Sami;Trabelsi;sami@a.tn;Chef;Inconnu;Tunis;01/03/2026;',
+        ),
+      );
+
+      const rapport = reponse.body.rapport as RapportImport;
+      expect(rapport).toMatchObject({ lues: 2, valides: 1 });
+      expect(rapport.erreurs.map(({ ligne }) => ligne)).toEqual([4]);
+    });
+
     it('refuse un fichier sans ligne de données', async () => {
       const rapport = (await analyser(csv())).body.rapport as RapportImport;
       expect(rapport.erreurs[0]?.regle).toBe(REFUS_IMPORT.FICHIER_VIDE);
+    });
+
+    it('importe un classeur Excel, date d’embauche passée comprise', async () => {
+      const classeur = readFileSync(
+        join(__dirname, '..', 'common', '__fixtures__', 'employes.xlsx'),
+      ).toString('base64');
+      const rapport = (await analyser(classeur).expect(201)).body.rapport as RapportImport;
+      expect(rapport).toMatchObject({ lues: 2, valides: 2, erreurs: [] });
+
+      await importer(classeur).expect(201);
+      const crees = await runWithTenant(TENANT_A, () =>
+        prisma.db.employee.findMany({
+          orderBy: { hireDate: 'asc' },
+          select: { firstName: true, hireDate: true },
+        }),
+      );
+      expect(crees).toEqual([
+        { firstName: 'Amina', hireDate: new Date('2024-03-01T00:00:00.000Z') },
+        { firstName: 'Élodie', hireDate: new Date('2025-04-15T00:00:00.000Z') },
+      ]);
+    });
+
+    it('dit qu’un ancien classeur .xls ne se lit pas, sans échouer', async () => {
+      const ancien = Buffer.from('d0cf11e0a1b11ae1', 'hex').toString('base64');
+      const rapport = (await analyser(ancien).expect(201)).body.rapport as RapportImport;
+      expect(rapport.erreurs[0]?.regle).toBe(REFUS_IMPORT.FICHIER_ILLISIBLE);
     });
 
     it('signale une colonne obligatoire absente du fichier', async () => {
@@ -236,6 +278,160 @@ describe('Import des employés', () => {
   // -------------------------------------------------------------------------
   // CA-3 — les boucles
   // -------------------------------------------------------------------------
+
+  describe('un manager pas encore dans l’entreprise ne bloque pas l’import', () => {
+    const DORA = 'E-001;Dora;Zouari;dora@a.tn;Analyste;Technique;Tunis;2026-03-01;chef@a.tn';
+    const CHEF = 'E-050;Karim;Chef;chef@a.tn;Directeur;Technique;Tunis;2026-04-01;';
+    const managerDe = async (matricule: string) =>
+      (await employes()).find((employe) => employe.employeeNumber === matricule)?.managerId;
+
+    it('le signale à la vérification, sans erreur, et montre chaque ligne avec son état', async () => {
+      const reponse = await analyser(
+        csv(DORA, 'E-002;Amine;Said;amine@a.tn;Analyste;Technique;Tunis;2026-03-01;'),
+      );
+
+      expect(reponse.body.rapport).toMatchObject({
+        valides: 2,
+        erreurs: [],
+        avertissements: [
+          {
+            ligne: 2,
+            champ: 'manager',
+            regle: AVERTISSEMENTS_IMPORT.MANAGER_ATTENDU,
+            valeur: 'chef@a.tn',
+          },
+        ],
+      });
+      expect(
+        reponse.body.apercu.map((ligne: { nom: string; etat: string }) => [ligne.nom, ligne.etat]),
+      ).toEqual([
+        ['Zouari', 'A_VERIFIER'],
+        ['Said', 'PRETE'],
+      ]);
+    });
+
+    it('distingue un nom, qui ne permettra jamais le lien automatique', async () => {
+      const reponse = await analyser(csv(DORA.replace('chef@a.tn', 'Karim Chef')));
+      expect(reponse.body.rapport.avertissements[0].regle).toBe(
+        AVERTISSEMENTS_IMPORT.MANAGER_NON_RECONNU,
+      );
+    });
+
+    it('fait le lien quand le manager arrive par un second import', async () => {
+      const premier = await importer(csv(DORA));
+      expect(premier.body).toMatchObject({ crees: 1, managersAttendus: 1, rattaches: 0 });
+      expect(await managerDe('E-001')).toBeNull();
+
+      const second = await importer(csv(CHEF));
+      expect(second.body).toMatchObject({ crees: 1, managersAttendus: 0, rattaches: 1 });
+
+      const chef = (await employes()).find((employe) => employe.employeeNumber === 'E-050');
+      expect(await managerDe('E-001')).toBe(chef?.id);
+      const historique = await runWithTenant(TENANT_A, () =>
+        prisma.db.employeeHistory.findMany({ where: { changeType: 'MANAGER' } }),
+      );
+      expect(historique).toHaveLength(1);
+      expect(historique[0]).toMatchObject({ valueAfter: 'Karim Chef', valueAfterRef: chef?.id });
+    });
+
+    it('fait le lien quand le manager est créé à la main', async () => {
+      await importer(csv(DORA));
+      const [departement, site] = await runWithTenant(TENANT_A, () =>
+        Promise.all([prisma.db.department.findFirst({}), prisma.db.site.findFirst({})]),
+      );
+      const jour = new Date().toISOString().slice(0, 10);
+      const cree = await request(app.getHttpServer())
+        .post(url('/employes'))
+        .set('Cookie', cookieRh)
+        .send({
+          prenom: 'Karim',
+          nom: 'Chef',
+          emailPro: 'Chef@a.tn',
+          poste: 'Directeur',
+          departementId: departement?.id,
+          siteId: site?.id,
+          dateEmbauche: jour,
+        });
+
+      expect(cree.status).toBe(201);
+      expect(await managerDe('E-001')).toBe(cree.body.id);
+    });
+
+    it('n’écrase pas un manager choisi entre-temps', async () => {
+      await importer(csv(DORA, 'E-002;Amine;Said;amine@a.tn;Analyste;Technique;Tunis;2026-03-01;'));
+      const liste = await employes();
+      await runWithTenant(TENANT_A, () =>
+        prisma.db.employee.update({
+          where: { id: liste[0]?.id as string },
+          data: { managerId: liste[1]?.id as string },
+        }),
+      );
+
+      expect((await importer(csv(CHEF))).body.rattaches).toBe(0);
+      expect(await managerDe('E-001')).toBe(liste[1]?.id);
+    });
+
+    it('n’établit pas un lien qui fermerait une boucle', async () => {
+      await importer(csv(DORA));
+      // Le chef attendu arrive… sous Dora.
+      const second = await importer(csv(`${CHEF}dora@a.tn`));
+
+      expect(second.body).toMatchObject({ crees: 1, rattaches: 0 });
+      expect(await managerDe('E-001')).toBeNull();
+    });
+  });
+
+  describe('la vérification annonce tout ce que l’écriture refuserait', () => {
+    const A = 'E-001;Dora;Zouari;dora@a.tn;Analyste;Technique;Tunis;2026-03-01;';
+
+    it('une adresse deux fois dans le fichier, les deux lignes désignées', async () => {
+      const reponse = await analyser(csv(A, A.replace('E-001', 'E-002')));
+      expect(reponse.body.rapport.erreurs).toEqual([
+        expect.objectContaining({ regle: REFUS_IMPORT.EMAIL_EN_DOUBLE, lignesLiees: [2, 3] }),
+      ]);
+      expect(reponse.body.rapport.valides).toBe(0);
+    });
+
+    it('une adresse déjà prise dans l’entreprise', async () => {
+      await importer(csv(A));
+      const reponse = await analyser(csv(A.replace('E-001', 'E-002')));
+      expect(reponse.body.rapport.erreurs[0].regle).toBe(REFUS_IMPORT.EMAIL_DEJA_PRESENT);
+    });
+
+    it('un effectif que l’offre ne couvre pas', async () => {
+      const plafonner = (maxEmployees: number | null) =>
+        runWithoutTenant('offre (test)', () =>
+          prisma.db.tenant.update({ where: { id: TENANT_A }, data: { maxEmployees } }),
+        );
+      await plafonner(1);
+      try {
+        const deux = csv(A, A.replace('E-001', 'E-002').replace('dora@', 'nour@'));
+        const reponse = await analyser(deux);
+        expect(reponse.body.rapport.erreurs[0].regle).toBe(REFUS_IMPORT.OFFRE_DEPASSEE);
+        expect((await importer(deux)).status).toBe(422);
+        expect((await importer(csv(A))).body.crees).toBe(1);
+      } finally {
+        await plafonner(null);
+      }
+    });
+
+    it('une fiche existante ignorée garde son manager ; mise à jour, elle ne ferme pas de boucle', async () => {
+      const B = 'E-002;Amine;Said;amine@a.tn;Analyste;Technique;Tunis;2026-03-01;E-001';
+      await importer(csv(A, B));
+      const inverse = csv(`${A}E-002`);
+
+      const reponse = await analyser(inverse);
+      expect(reponse.body.rapport.erreurs).toEqual([]);
+      expect(reponse.body.rapport.avertissements[0].regle).toBe(
+        AVERTISSEMENTS_IMPORT.MANAGER_EN_BOUCLE,
+      );
+
+      for (const surConflit of ['IGNORER', 'METTRE_A_JOUR']) {
+        expect((await importer(inverse, { surConflit })).status).toBe(201);
+        expect((await employes())[0]?.managerId).toBeNull();
+      }
+    });
+  });
 
   describe('CA-3 — une boucle de managers est refusée avant toute écriture', () => {
     it('nomme les lignes du cycle', async () => {

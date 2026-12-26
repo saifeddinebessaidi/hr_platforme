@@ -8,6 +8,7 @@ import {
   type Correspondance,
   type CorrespondanceEnregistree,
   type LancerImportInput,
+  type LigneApercu,
   type RapportImport,
 } from '@hrp/shared';
 import { z } from 'zod';
@@ -52,12 +53,13 @@ export class ImportsController {
     rapport: RapportImport;
     entetes: string[];
     correspondance: Correspondance;
+    apercu: LigneApercu[];
   }> {
     const contenu = Buffer.from(body.contenuBase64, 'base64');
     const enregistree = await this.correspondances.lire();
     const choisie = body.correspondance ?? enregistree.correspondance;
 
-    const { rapport, entetes } = await this.imports.analyser(
+    const { rapport, entetes, apercu } = await this.imports.analyser(
       contenu,
       Object.keys(choisie).length > 0 ? choisie : undefined,
     );
@@ -65,6 +67,7 @@ export class ImportsController {
     return {
       rapport,
       entetes,
+      apercu,
       correspondance:
         Object.keys(choisie).length > 0 ? choisie : correspondanceAutomatique(entetes),
     };

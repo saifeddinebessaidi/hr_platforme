@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EmployesModule } from '../employes/employes.module';
 import { UsersModule } from '../users/users.module';
 import { CorrespondancesService } from './correspondances.service';
 import { ImportsController } from './imports.controller';
@@ -12,7 +13,7 @@ import { ImportsService } from './imports.service';
  * invitations (`CA-7`), qui ne sont pas une affaire de dossier.
  */
 @Module({
-  imports: [UsersModule],
+  imports: [UsersModule, EmployesModule],
   controllers: [ImportsController],
   providers: [ImportsService, CorrespondancesService],
   exports: [ImportsService],
