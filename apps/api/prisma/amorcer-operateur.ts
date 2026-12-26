@@ -3,7 +3,11 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { ALL_PERMISSIONS, SENSITIVE_PERMISSIONS, permissionDomain } from '@hrp/shared';
 import { PrismaClient } from '../src/generated/prisma/client';
 import '../src/config/dotenv';
-import { ARGON2_OPTIONS, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../src/auth/password.service';
+import {
+  ARGON2_OPTIONS,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from '../src/auth/password.service';
 import { PERMISSION_LABELS } from '../src/authz/permission-labels';
 import { runWithoutTenant } from '../src/common/tenant/tenant-context';
 
