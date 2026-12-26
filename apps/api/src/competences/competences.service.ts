@@ -379,14 +379,12 @@ export class CompetencesService {
       }),
     );
 
+    const verdict = peutEcrire(relation);
     return {
       employeId,
       niveauMax,
+      modifiable: verdict.autorise,
       competences: lignes.map((ligne): CompetenceDetenue => {
-        const verdict = peutEcrire(relation, {
-          source: ligne.source,
-          confirmeeParUnManager: ligne.confirmedAt !== null,
-        });
         return {
           id: ligne.id,
           competenceId: ligne.skillId,
@@ -409,9 +407,8 @@ export class CompetencesService {
    * Enregistre une compétence sur un dossier (`CA-2`, `CA-7`).
    *
    * La **source n'est jamais reçue du client** : elle se déduit de la relation
-   * (`sourcePour`). Et le refus de `CA-7` est un **403 et non un 422** —
-   * « cette ligne ne vous appartient plus » n'est pas « cette valeur est mal
-   * formée » (`HRP-035`, même arbitrage).
+   * (`sourcePour`). Le titulaire est refusé par un **403** : il lit ses
+   * compétences, il ne les écrit pas.
    */
   async enregistrer(
     employeId: string,
@@ -452,15 +449,14 @@ export class CompetencesService {
       }),
     );
 
-    const verdict = peutEcrire(
-      relation,
-      existante === null
-        ? null
-        : { source: existante.source, confirmeeParUnManager: existante.confirmedAt !== null },
-    );
+    const verdict = peutEcrire(relation);
     if (!verdict.autorise) {
-      throw ApiException.forbidden('This skill level was validated by the manager', [
-        { field: 'niveau', rule: 'competence-confirmee', params: { motif: verdict.motif ?? '' } },
+      throw ApiException.forbidden('Only the manager or HR can edit skills', [
+        {
+          field: 'niveau',
+          rule: 'competence-lecture-seule',
+          params: { motif: verdict.motif ?? '' },
+        },
       ]);
     }
 
@@ -546,13 +542,10 @@ export class CompetencesService {
     );
     if (existante === null) throw ApiException.notFound('competence');
 
-    const verdict = peutEcrire(relation, {
-      source: existante.source,
-      confirmeeParUnManager: existante.confirmedAt !== null,
-    });
+    const verdict = peutEcrire(relation);
     if (!verdict.autorise) {
-      throw ApiException.forbidden('This skill level was validated by the manager', [
-        { field: 'id', rule: 'competence-confirmee', params: { motif: verdict.motif ?? '' } },
+      throw ApiException.forbidden('Only the manager or HR can edit skills', [
+        { field: 'id', rule: 'competence-lecture-seule', params: { motif: verdict.motif ?? '' } },
       ]);
     }
 
