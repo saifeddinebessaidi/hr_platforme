@@ -183,6 +183,19 @@
 }
 
 @layer base {
+  /* Une légende **dans** son cadre, comme le titre d'une carte : à cheval sur
+     la bordure, elle laissait voir le fond derrière une carte blanche. */
+  fieldset.border > legend {
+    float: left;
+    width: 100%;
+    grid-column: 1 / -1;
+    padding: 0;
+    margin-bottom: 0.75rem;
+  }
+  fieldset.border > legend + * {
+    clear: both;
+  }
+
   * {
     border-color: var(--color-border);
   }
