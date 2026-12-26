@@ -111,6 +111,7 @@ export class MonEquipeService {
     const lignes = await this.prisma.db.leaveRequest.findMany({
       where: {
         status: 'APPROVED',
+        durationMinutes: null,
         employeeId: { in: [...employeIds] },
         startDate: { lte: aujourdhui },
         endDate: { gte: aujourdhui },

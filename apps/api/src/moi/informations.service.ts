@@ -4,7 +4,7 @@ import {
   valeursLisibles,
   type EmployeFiche,
   type MesInformations,
-  type ModifierMesInformationsInput,
+  type PerimetreModifiableEmploye,
   type RattachementsAffiches,
   type ValeurChamp,
 } from '@hrp/shared';
@@ -12,34 +12,20 @@ import { EmployesService } from '../employes/employes.service';
 import { ChampsService } from '../organisation/champs.service';
 import { PrismaService } from '../prisma/prisma.service';
 
+/** Rien n'est ouvert à l'employé : son dossier se consulte, il ne s'écrit pas. */
+const AUCUN_CHAMP_OUVERT: PerimetreModifiableEmploye = {
+  champsStandard: [],
+  champsPersonnalises: [],
+};
+
 /**
- * Mes informations — écran `EMP-ESP-002` (HRP-070, `EXI-ESP-02`).
- *
- * Ce service **n'a aucune règle à lui**, et c'est l'essentiel du ticket.
- *
- * **L'écriture passe par `EmployesService.modifier`**, celle-là même qu'un
- * gestionnaire RH emprunte. Un second chemin d'écriture aurait fini par ne
- * pas tenir l'historique professionnel (`HRP-043`), par ne pas auditer de la
- * même façon ou par ne pas valider les champs personnalisés — le genre
- * d'écart qui se découvre le jour où l'on compare deux dossiers.
- *
- * **Le refus vient de la garde**, pas d'ici : `ChampsEmployeGuard`
- * (`HRP-035`) tranche sur la requête, avant toute validation de corps, et
- * répond **403** avec son entrée au journal (`TST-002`). Refaire ce contrôle
- * ici aurait fait deux endroits où se tromper, et l'un des deux aurait fini
- * par être le seul consulté.
+ * Mes informations — écran `EMP-ESP-002` (HRP-070, `EXI-ESP-02`), en lecture
+ * seule depuis le retour produit de décembre 2026.
  *
  * **La lecture n'est pas projetée comme une fiche RH.** Sur son propre
  * dossier, l'employé voit ses coordonnées : `employes.coordonnees.consulter`
- * répond à la question « qui, dans l'entreprise, lit l'adresse d'autrui »
- * (`HRP-040`), pas à « ai-je le droit de lire la mienne ». C'est la
- * **relation** qui autorise — même arbitrage que les documents de `HRP-045`,
- * et la garde de `HRP-068` garantit qu'il n'y a pas d'autre dossier en vue.
- *
- * Les **champs personnalisés sensibles**, eux, restent retirés : `HRP-035` le
- * dit en toutes lettres — un champ sensible ne s'ouvre pas à l'employé, « qui
- * ne pourrait pas le relire ». Les laisser paraître ici aurait démenti la
- * raison pour laquelle on refuse de les lui confier.
+ * répond à « qui lit l'adresse d'autrui » (`HRP-040`), pas à « ai-je le droit
+ * de lire la mienne ». Les champs personnalisés **sensibles** restent retirés.
  */
 @Injectable()
 export class MesInformationsService {
@@ -55,27 +41,6 @@ export class MesInformationsService {
   }
 
   /**
-   * Enregistre une modification (`CA-4`, `CA-6`).
-   *
-   * Rend la **vue complète** et non le seul dossier : l'écran se reconstruit
-   * sur la réponse, et lui faire relire la configuration dans un second appel
-   * l'aurait laissé, le temps d'un aller-retour, afficher des champs ouverts
-   * selon un état périmé.
-   *
-   * Aucune trace n'est écrite ici : `modifier` consigne l'avant et l'après
-   * champ par champ, avec l'employé pour acteur — il est l'auteur de la
-   * requête, et l'acteur est celui de la session (`HRP-026`).
-   */
-  async modifier(
-    employeId: string,
-    saisie: ModifierMesInformationsInput,
-    peutLireSensible: boolean,
-  ): Promise<MesInformations<EmployeFiche>> {
-    const dossier = await this.employes.modifier(employeId, saisie);
-    return this.vue(dossier, peutLireSensible);
-  }
-
-  /**
    * Le dossier et le formulaire, assemblés.
    *
    * **Les champs archivés sont chargés eux aussi** pour le retrait des
@@ -87,8 +52,7 @@ export class MesInformationsService {
     dossier: EmployeFiche,
     peutLireSensible: boolean,
   ): Promise<MesInformations<EmployeFiche>> {
-    const [perimetre, tous, rattachements] = await Promise.all([
-      this.champs.perimetreEmploye(),
+    const [tous, rattachements] = await Promise.all([
       this.champs.listerChamps(true, true),
       this.rattachements(dossier.id),
     ]);
@@ -105,7 +69,7 @@ export class MesInformationsService {
         ),
       },
       rattachements,
-      sections: formulaireMesInformations(perimetre, lisibles),
+      sections: formulaireMesInformations(AUCUN_CHAMP_OUVERT, lisibles),
     };
   }
 
@@ -121,6 +85,7 @@ export class MesInformationsService {
       where: { id: employeId },
       select: {
         department: { select: { name: true } },
+        team: { select: { name: true } },
         site: { select: { name: true } },
         grade: { select: { name: true } },
         manager: { select: { firstName: true, lastName: true } },
@@ -129,6 +94,7 @@ export class MesInformationsService {
 
     return {
       departement: ligne?.department.name ?? null,
+      equipe: ligne?.team?.name ?? null,
       site: ligne?.site.name ?? null,
       grade: ligne?.grade?.name ?? null,
       manager: ligne?.manager ? `${ligne.manager.firstName} ${ligne.manager.lastName}` : null,

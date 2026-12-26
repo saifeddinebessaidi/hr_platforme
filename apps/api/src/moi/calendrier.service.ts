@@ -134,6 +134,7 @@ export class MonCalendrierService {
       const lignes = await this.prisma.db.leaveRequest.findMany({
         where: {
           status: 'APPROVED',
+          durationMinutes: null,
           employeeId: { not: employeId },
           startDate: { lte: versDate(fin) },
           endDate: { gte: versDate(debut) },
