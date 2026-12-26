@@ -1,19 +1,37 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import {
   PERMISSIONS,
   changerOffreSchema,
   changerStatutSchema,
   consoleEntreprisesQuerySchema,
   creerEntrepriseSchema,
+  designerAdministrateurSchema,
   idEntrepriseSchema,
+  idUtilisateurSchema,
+  retirerAdministrateurSchema,
+  type AdministrateurEntreprise,
   type ChangerOffreInput,
   type ChangerStatutInput,
   type ConsoleEntreprisesQuery,
   type CreerEntrepriseInput,
+  type DesignerAdministrateurInput,
   type EntrepriseConsole,
   type EntrepriseCreee,
   type EntrepriseFiche,
   type Paginated,
+  type RetirerAdministrateurInput,
+  type SyntheseConsole,
 } from '@hrp/shared';
 import type { Request } from 'express';
 import { RequierePermission } from '../authz/permission.decorator';
@@ -21,6 +39,7 @@ import { AUDIT_ACTIONS, AUDIT_RESOURCES } from '../common/audit/audit-entry';
 import { AuditService } from '../common/audit/audit.service';
 import { zodPipe } from '../common/pipes/zod-validation.pipe';
 import { AbonnementService } from './abonnement.service';
+import { AdministrateursConsoleService } from './administrateurs.service';
 import { CreationEntrepriseService } from './creation-entreprise.service';
 import { EntreprisesConsoleService } from './entreprises.service';
 
@@ -44,6 +63,7 @@ export class EntreprisesConsoleController {
     private readonly entreprises: EntreprisesConsoleService,
     private readonly creation: CreationEntrepriseService,
     private readonly abonnements: AbonnementService,
+    private readonly administrateurs: AdministrateursConsoleService,
     private readonly audit: AuditService,
   ) {}
 
@@ -88,6 +108,13 @@ export class EntreprisesConsoleController {
     });
 
     return page;
+  }
+
+  /** Chiffres d'en-tête. Déclarée avant `:id`, qui la capterait sinon. */
+  @Get('synthese')
+  @RequierePermission(PERMISSIONS.PLATEFORME_ENTREPRISE_LIRE)
+  async synthese(): Promise<SyntheseConsole> {
+    return this.entreprises.synthese();
   }
 
   /**
@@ -149,6 +176,39 @@ export class EntreprisesConsoleController {
     );
   }
 
+  /** Les comptes d'administration de l'entreprise, et eux seuls. */
+  @Get(':id/administrateurs')
+  @RequierePermission(PERMISSIONS.PLATEFORME_ENTREPRISE_ADMINISTRATEURS_GERER)
+  async listerAdministrateurs(
+    @Param('id', zodPipe(idEntrepriseSchema)) id: string,
+  ): Promise<AdministrateurEntreprise[]> {
+    return this.administrateurs.lister(id);
+  }
+
+  /** Désigne un administrateur, ou renvoie l'invitation de celui qui attend. */
+  @Post(':id/administrateurs')
+  @HttpCode(200)
+  @RequierePermission(PERMISSIONS.PLATEFORME_ENTREPRISE_ADMINISTRATEURS_GERER)
+  async designerAdministrateur(
+    @Param('id', zodPipe(idEntrepriseSchema)) id: string,
+    @Body(zodPipe(designerAdministrateurSchema)) body: DesignerAdministrateurInput,
+    @Req() request: Request,
+  ): Promise<AdministrateurEntreprise[]> {
+    return this.administrateurs.designer(id, body.email, operateurDe(request));
+  }
+
+  /** Retire les rôles d'administration. Le compte, lui, reste. */
+  @Delete(':id/administrateurs/:userId')
+  @RequierePermission(PERMISSIONS.PLATEFORME_ENTREPRISE_ADMINISTRATEURS_GERER)
+  async retirerAdministrateur(
+    @Param('id', zodPipe(idEntrepriseSchema)) id: string,
+    @Param('userId', zodPipe(idUtilisateurSchema)) userId: string,
+    @Body(zodPipe(retirerAdministrateurSchema)) body: RetirerAdministrateurInput,
+    @Req() request: Request,
+  ): Promise<AdministrateurEntreprise[]> {
+    return this.administrateurs.retirer(id, userId, body.motif, operateurDe(request));
+  }
+
   @Post()
   @HttpCode(201)
   @RequierePermission(PERMISSIONS.PLATEFORME_ENTREPRISE_CREER)
@@ -158,4 +218,9 @@ export class EntreprisesConsoleController {
   ): Promise<EntrepriseCreee> {
     return this.creation.creer(body, request.auth?.userId ?? null, request.auth?.roles ?? []);
   }
+}
+
+/** L'opérateur, tel que la session le nomme. */
+function operateurDe(request: Request): { userId: string | null; roles: readonly string[] } {
+  return { userId: request.auth?.userId ?? null, roles: request.auth?.roles ?? [] };
 }
