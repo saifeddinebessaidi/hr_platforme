@@ -6,6 +6,7 @@ import {
   type ConsoleEntreprisesQuery,
   type EntrepriseConsole,
   type Paginated,
+  type SyntheseConsole,
   type TenantStatus,
   type ModeHebergement,
 } from '@hrp/shared';
@@ -101,6 +102,20 @@ export class EntreprisesConsoleService {
     }));
 
     return paginate(items, total, query);
+  }
+
+  /** Chiffres d'en-tête : des nombres d'entreprises, lus au seul registre. */
+  async synthese(maintenant = new Date()): Promise<SyntheseConsole> {
+    const debutDuMois = new Date(
+      Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), 1),
+    );
+    const [total, actives, suspendues, creeesCeMois] = await this.prisma.db.$transaction([
+      this.prisma.db.tenant.count(),
+      this.prisma.db.tenant.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.db.tenant.count({ where: { status: 'SUSPENDED' } }),
+      this.prisma.db.tenant.count({ where: { createdAt: { gte: debutDuMois } } }),
+    ]);
+    return { total, actives, suspendues, creeesCeMois };
   }
 
   /**
