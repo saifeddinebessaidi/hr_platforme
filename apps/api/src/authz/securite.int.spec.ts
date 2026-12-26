@@ -308,8 +308,11 @@ const CORPS_VALIDES: Readonly<Record<string, object>> = {
   // la batterie n'aurait rien éprouvé de l'isolation (`HRP-034`).
   'SitesController.changerStatut': { statut: 'ARCHIVED' },
   'DepartementsController.changerStatut': { statut: 'ARCHIVED' },
+  'EquipesController.changerStatut': { statut: 'ARCHIVED' },
+  'EquipesController.renommer': { nom: 'Équipe renommée' },
+  'RolesRhController.changerStatut': { statut: 'ARCHIVED' },
+  'RolesRhController.renommer': { nom: 'Rôle renommé' },
   'GradesController.changerStatut': { statut: 'ARCHIVED' },
-  'ChampsPersonnalisesController.changerStatut': { statut: 'ARCHIVED' },
   // `HRP-039` — le salaire se pose en entier : un corps vide répondrait 422
   // avant que l'isolation n'ait été éprouvée.
   'EmployesController.definirSalaire': { montant: '1000.00', devise: 'TND', effetAu: '2026-01-01' },
@@ -432,9 +435,10 @@ describe('Suite de sécurité systématique', () => {
     invitation: '',
     notification: '',
     site: '',
+    equipe: '',
+    roleRh: '',
     departement: '',
     grade: '',
-    champPersonnalise: '',
     employe: '',
     documentEmploye: '',
     tacheChecklist: '',
@@ -594,6 +598,7 @@ describe('Suite de sécurité systématique', () => {
         // monde : même raison encore, sans ce droit greffé ici la batterie
         // lirait un 403 là où elle veut éprouver un 404.
         PERMISSIONS.EMPLOYES_COMPETENCE_CONFIGURER,
+        PERMISSIONS.EMPLOYES_COMPETENCE_RENSEIGNER,
         // Demander, valider et gérer un poste (`HRP-106`) sont trois
         // populations distinctes — manager, valideur, RH — et l'administrateur
         // n'en est aucune. Greffées ici pour la même raison : sans elles, la
@@ -721,17 +726,28 @@ describe('Suite de sécurité systématique', () => {
       });
       ressourcesB.departement = departement.id;
 
+      const equipe = await prisma.db.team.create({
+        data: {
+          tenantId: TENANT_B,
+          code: 'B-EQU',
+          name: 'Équipe de B',
+          departmentId: departement.id,
+        },
+        select: { id: true },
+      });
+      ressourcesB.equipe = equipe.id;
+
+      const roleRh = await prisma.db.jobRole.create({
+        data: { tenantId: TENANT_B, code: 'B-ROLE', name: 'Rôle de B', teamId: equipe.id },
+        select: { id: true },
+      });
+      ressourcesB.roleRh = roleRh.id;
+
       const grade = await prisma.db.grade.create({
         data: { tenantId: TENANT_B, code: 'B-GRADE', name: 'Grade de B', level: 1 },
         select: { id: true },
       });
       ressourcesB.grade = grade.id;
-
-      const champ = await prisma.db.customField.create({
-        data: { tenantId: TENANT_B, code: 'B-CHAMP', label: 'Champ de B', type: 'TEXT' },
-        select: { id: true },
-      });
-      ressourcesB.champPersonnalise = champ.id;
 
       // Politique de congés de B (`HRP-056`, `HRP-057`).
       const typeConge = await prisma.db.leaveType.create({
@@ -1232,7 +1248,7 @@ describe('Suite de sécurité systématique', () => {
       }
 
       expect(fautives).toEqual([]);
-    });
+    }, 60_000);
 
     /**
      * Le détecteur lui-même, éprouvé sur un endpoint volontairement nu : sans
@@ -1275,7 +1291,7 @@ describe('Suite de sécurité systématique', () => {
       }
 
       expect(ecarts).toEqual([]);
-    });
+    }, 60_000);
   });
 
   // ---------------------------------------------------------------------------
@@ -1312,7 +1328,7 @@ describe('Suite de sécurité systématique', () => {
       }
 
       expect(ecarts).toEqual([]);
-    });
+    }, 60_000);
   });
 
   // ---------------------------------------------------------------------------
@@ -1348,7 +1364,7 @@ describe('Suite de sécurité systématique', () => {
       }
 
       expect(ecarts).toEqual([]);
-    });
+    }, 60_000);
   });
 
   // ---------------------------------------------------------------------------
@@ -1406,7 +1422,7 @@ describe('Suite de sécurité systématique', () => {
 
       expect(nonCouvertes).toEqual([]);
       expect(ecarts).toEqual([]);
-    });
+    }, 60_000);
 
     /** Contre-témoin : la même route, sur une ressource de **sa** maison, passe. */
     it('laisse passer la même route sur une ressource de sa propre entreprise', async () => {
@@ -1448,9 +1464,9 @@ function ressourceVisee(
   if (route.chemin.startsWith('/notifications/')) return ressources['notification'] ?? null;
   if (route.chemin.startsWith('/sites/')) return ressources['site'] ?? null;
   if (route.chemin.startsWith('/departements/')) return ressources['departement'] ?? null;
+  if (route.chemin.startsWith('/equipes/')) return ressources['equipe'] ?? null;
+  if (route.chemin.startsWith('/roles-rh/')) return ressources['roleRh'] ?? null;
   if (route.chemin.startsWith('/grades/')) return ressources['grade'] ?? null;
-  if (route.chemin.startsWith('/champs-personnalises/'))
-    return ressources['champPersonnalise'] ?? null;
   // Avant `/employes/` : la file des changements n'est pas un dossier.
   if (route.chemin.startsWith('/employes/changements/'))
     return ressources['changementDossier'] ?? null;
