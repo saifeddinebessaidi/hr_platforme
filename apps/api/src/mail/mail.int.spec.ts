@@ -9,7 +9,7 @@ import { MailService } from './mail.service';
 import type { MailTransport, RenderedEmail } from './mail.types';
 import { MAX_ATTEMPTS } from './retry-policy';
 import { FileMailTransport } from './transports/file-mail.transport';
-import { ProviderMailTransport } from './transports/provider-mail.transport';
+import { lireExpediteur, ProviderMailTransport } from './transports/provider-mail.transport';
 
 /**
  * File d'attente des courriels, éprouvée sur la base (HRP-029).
@@ -296,19 +296,76 @@ describe('File de courriels — intégration', () => {
       }
     });
 
-    /**
-     * Un transport qui accepterait les messages sans rien envoyer donnerait
-     * une plateforme où les invitations disparaissent en silence.
-     */
-    it('le transport fournisseur échoue bruyamment tant qu’il n’est pas branché', async () => {
-      await expect(
-        new ProviderMailTransport().send({
-          recipient: 'alice@exemple.tn',
-          subject: 'x',
-          text: 'x',
-          html: 'x',
-        }),
-      ).rejects.toThrow(/non branché/);
+    describe('transport fournisseur (Brevo)', () => {
+      const message = {
+        recipient: 'alice@exemple.tn',
+        subject: 'Objet',
+        text: 'texte',
+        html: '<p>html</p>',
+      };
+      const reponse = (status: number, corps: unknown = {}) =>
+        new Response(JSON.stringify(corps), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        });
+
+      it('refuse de se construire sans clé API : aucun envoi ne disparaît en silence', () => {
+        expect(() => new ProviderMailTransport('', 'Plateforme RH <rh@exemple.tn>')).toThrow(
+          /MAIL_API_KEY/,
+        );
+      });
+
+      it('refuse un expéditeur illisible', () => {
+        expect(() => new ProviderMailTransport('cle', 'pas une adresse')).toThrow(/MAIL_FROM/);
+      });
+
+      it('lit « Nom <adresse> » et l’adresse seule', () => {
+        expect(lireExpediteur('Plateforme RH <rh@exemple.tn>')).toEqual({
+          name: 'Plateforme RH',
+          email: 'rh@exemple.tn',
+        });
+        expect(lireExpediteur('rh@exemple.tn')).toEqual({ email: 'rh@exemple.tn' });
+      });
+
+      it('envoie un message par destinataire, avec la clé en en-tête et la pièce jointe en base64', async () => {
+        const appels: Array<[string, RequestInit]> = [];
+        const transport = new ProviderMailTransport(
+          'cle-secrete',
+          'Plateforme RH <rh@exemple.tn>',
+          (async (url: string, init: RequestInit) => {
+            appels.push([url, init]);
+            return reponse(201, { messageId: '<x>' });
+          }) as unknown as typeof fetch,
+        );
+
+        await transport.send({
+          ...message,
+          pieceJointe: { nom: 'r.csv', type: 'text/csv', contenu: Buffer.from('a;b') },
+        });
+
+        expect(appels).toHaveLength(1);
+        const [url, init] = appels[0] as [string, RequestInit];
+        expect(url).toBe('https://api.brevo.com/v3/smtp/email');
+        expect((init.headers as Record<string, string>)['api-key']).toBe('cle-secrete');
+        const corps = JSON.parse(init.body as string);
+        expect(corps.sender).toEqual({ name: 'Plateforme RH', email: 'rh@exemple.tn' });
+        expect(corps.to).toEqual([{ email: 'alice@exemple.tn' }]);
+        expect(corps.attachment).toEqual([
+          { name: 'r.csv', content: Buffer.from('a;b').toString('base64') },
+        ]);
+      });
+
+      it('lève sur un refus, sans recopier l’adresse dans l’erreur', async () => {
+        const transport = new ProviderMailTransport('cle', 'rh@exemple.tn', (async () =>
+          reponse(401, {
+            code: 'unauthorized',
+            message: 'Key not found for alice@exemple.tn',
+          })) as unknown as typeof fetch);
+        const erreur = await transport.send(message).catch((e: Error) => e);
+        expect(erreur).toBeInstanceOf(Error);
+        expect((erreur as Error).message).toBe("Brevo a refusé l'envoi (HTTP 401, unauthorized)");
+        expect((erreur as Error).message).not.toContain('@');
+      });
     });
   });
 });
