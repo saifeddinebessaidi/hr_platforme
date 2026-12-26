@@ -1,6 +1,10 @@
 import { Body, Controller, Get, Param, Patch, Post, Put, Query, Req } from '@nestjs/common';
 import {
   PERMISSIONS,
+  REFUS_EMPLOYE,
+  bornesEmbauche,
+  dateEmbaucheAdmise,
+  type ProchainCode,
   grantedScope,
   ongletsVisibles,
   projeterFiche,
@@ -30,12 +34,13 @@ import {
 import type { Request } from 'express';
 import { RequierePermission } from '../authz/permission.decorator';
 import { zodPipe } from '../common/pipes/zod-validation.pipe';
+import { ApiException } from '../common/errors/api-exception';
 import { ChampsService } from '../organisation/champs.service';
 import { peutLireChampSensible } from '../organisation/citations';
 import { acteur } from './changements.controller';
 import { ChangementsDossierService } from './changements.service';
 import { EmployesService } from './employes.service';
-import { HistoriqueService } from './historique.service';
+import { HistoriqueService, jourDe } from './historique.service';
 
 /**
  * Dossiers employés — écran `EMP-PRO-002` (HRP-039).
@@ -76,6 +81,13 @@ export class EmployesController {
     return this.lisibles(await this.employes.lister(query), request);
   }
 
+  /** Le matricule de la prochaine embauche : affiché, jamais saisi. */
+  @Get('prochain-matricule')
+  @RequierePermission(PERMISSIONS.EMPLOYES_FICHE_CREER)
+  async prochainMatricule(): Promise<ProchainCode> {
+    return { code: await this.employes.prochainMatricule() };
+  }
+
   /**
    * La fiche, telle que l'écran `EMP-PRO-001` l'ouvre (`HRP-040`).
    *
@@ -102,6 +114,7 @@ export class EmployesController {
     return {
       employe,
       manager: await this.employes.managerAffiche(dossier.managerId),
+      managerAttendu: await this.employes.managerAttendu(id),
       onglets: ongletsVisibles(request.auth?.rights.keys() ?? []).map((onglet) => onglet.id),
     };
   }
@@ -130,6 +143,18 @@ export class EmployesController {
     @Body(zodPipe(creerEmployeSchema)) body: CreerEmployeInput,
     @Req() request: Request,
   ): Promise<EmployeFiche> {
+    // Ici et non dans le service : c'est une règle de **saisie**, qui écarte
+    // une année mal tapée. Une date passée est admise.
+    const aujourdhui = jourDe(new Date());
+    if (!dateEmbaucheAdmise(body.dateEmbauche, aujourdhui)) {
+      throw ApiException.validation([
+        {
+          field: 'dateEmbauche',
+          rule: REFUS_EMPLOYE.DATE_EMBAUCHE_HORS_BORNES,
+          params: { ...bornesEmbauche(aujourdhui) },
+        },
+      ]);
+    }
     return this.lisible(await this.employes.creer(body), request);
   }
 
