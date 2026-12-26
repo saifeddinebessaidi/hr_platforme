@@ -11,13 +11,15 @@ import {
 const ACTUEL = {
   poste: 'Comptable',
   departementId: 'dep-1',
+  equipeId: null,
+  roleId: null,
   siteId: 'site-1',
   gradeId: null,
   managerId: 'chef-1',
 };
 
 describe('quatre yeux — séparation de la saisie', () => {
-  it('range les cinq champs structurants à part, le reste passe', () => {
+  it('range les champs structurants à part, le reste passe', () => {
     const { structurels, autres } = separerSaisie({
       poste: 'Auditeur',
       managerId: null,

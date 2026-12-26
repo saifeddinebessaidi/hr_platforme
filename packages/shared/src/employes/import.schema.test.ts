@@ -9,6 +9,7 @@ import {
   detecterLeSeparateur,
   detecterLesBoucles,
   importable,
+  modeleImportCsv,
   normaliserEntete,
   rapportCsv,
   type LigneImport,
@@ -28,11 +29,15 @@ const ligne = (partiel: Partial<LigneImport> & { ligne: number }): LigneImport =
   emailPro: `e${String(partiel.ligne)}@a.tn`,
   poste: 'Développeuse',
   departement: 'Technique',
+  equipe: null,
   site: 'Tunis',
   grade: null,
   manager: null,
   dateEmbauche: '2026-03-01',
   telephone: null,
+  genre: null,
+  dateNaissance: null,
+  regimeHeures: null,
   ...partiel,
 });
 
@@ -97,6 +102,7 @@ describe('analyse CSV', () => {
     // Un tableur en laisse souvent une à la fin ; la signaler ferait chercher
     // une erreur qui n'existe pas.
     expect(analyserCsv('nom\nAmina\n\n\n').lignes).toHaveLength(1);
+    expect(analyserCsv('nom\nAmina\n\nSami\n').numeros).toEqual([2, 4]);
   });
 });
 
@@ -126,6 +132,14 @@ describe('correspondance des colonnes (CA-5)', () => {
 
   it('nomme les champs obligatoires qu’aucune colonne ne renseigne', () => {
     expect(champsManquants({ matricule: 0 })).toContain('emailPro');
+  });
+
+  it('reconnaît toutes les colonnes de son propre modèle', () => {
+    const modele = analyserCsv(modeleImportCsv({}, '2027-01-04'));
+    const correspondance = correspondanceAutomatique(modele.entetes);
+
+    expect(champsManquants(correspondance)).toEqual([]);
+    expect(Object.keys(correspondance)).toHaveLength(modele.entetes.length);
   });
 
   it('ne manque rien quand tout est associé', () => {
@@ -196,6 +210,7 @@ describe('importable (TST-030)', () => {
         lues: 10,
         valides: 9,
         erreurs: [{ ligne: 5, champ: 'nom', regle: REFUS_IMPORT.VALEUR_REQUISE }],
+        avertissements: [],
         conflits: [],
         referencesInconnues: [],
       }),
@@ -204,13 +219,27 @@ describe('importable (TST-030)', () => {
 
   it('refuse un fichier sans ligne de données', () => {
     expect(
-      importable({ lues: 0, valides: 0, erreurs: [], conflits: [], referencesInconnues: [] }),
+      importable({
+        lues: 0,
+        valides: 0,
+        erreurs: [],
+        avertissements: [],
+        conflits: [],
+        referencesInconnues: [],
+      }),
     ).toBe(false);
   });
 
   it('accepte un fichier entièrement valide', () => {
     expect(
-      importable({ lues: 3, valides: 3, erreurs: [], conflits: [], referencesInconnues: [] }),
+      importable({
+        lues: 3,
+        valides: 3,
+        erreurs: [],
+        avertissements: [],
+        conflits: [],
+        referencesInconnues: [],
+      }),
     ).toBe(true);
   });
 });

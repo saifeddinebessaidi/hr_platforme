@@ -16,7 +16,7 @@
  */
 
 import { z } from 'zod';
-import { rythmeTravailSchema } from './rythme';
+import { regimeHoraireSchema, rythmeTravailSchema, type RegimeHoraire } from './rythme';
 import { CHAMPS_EMPLOYE_OUVRABLES } from './champs.schema';
 import { codeStructureSchema } from '../organisation/structure.schema';
 import { deviseSchema, paysSchema } from '../console/creation.schema';
@@ -114,6 +114,14 @@ export const REFUS_EMPLOYE = {
   EMAIL_PRO_EN_DOUBLE: 'employe-email-pro-en-double',
   /** Le compte est déjà rattaché à un autre dossier (`RG-EMP-03`). */
   COMPTE_DEJA_LIE: 'employe-compte-deja-lie',
+  /** Une embauche se saisit au plus tard à la fin de l'année suivante. */
+  DATE_EMBAUCHE_HORS_BORNES: 'employe-date-embauche-hors-bornes',
+  /** La date de naissance ne laisse pas l'âge minimal à l'embauche. */
+  DATE_NAISSANCE_INCOHERENTE: 'employe-date-naissance-incoherente',
+  /** L'équipe ne relève pas du département du dossier. */
+  EQUIPE_HORS_DEPARTEMENT: 'employe-equipe-hors-departement',
+  /** Le rôle ne relève pas de l'équipe du dossier. */
+  ROLE_HORS_EQUIPE: 'employe-role-hors-equipe',
   /** Un employé ne peut pas être son propre manager (`RG-EMP-02`, CA-3). */
   MANAGER_SOI_MEME: 'employe-manager-soi-meme',
   /**
@@ -183,6 +191,17 @@ export const coordonneesPersonnellesSchema = z.object({
 
 export type CoordonneesPersonnelles = z.infer<typeof coordonneesPersonnellesSchema>;
 
+export const GENRES = ['FEMALE', 'MALE'] as const;
+
+export type Genre = (typeof GENRES)[number];
+
+/**
+ * Clés d'état civil. Elles suivent le sort des coordonnées personnelles à la
+ * lecture — mêmes droits, même absence de la réponse — sans jamais être
+ * ouvrables à la saisie de l'employé.
+ */
+export const CLES_ETAT_CIVIL = ['genre', 'dateNaissance'] as const;
+
 /**
  * Création d'un dossier.
  *
@@ -192,13 +211,21 @@ export type CoordonneesPersonnelles = z.infer<typeof coordonneesPersonnellesSche
  * sortir est une transition tracée, pas un état de départ qu'on choisit.
  */
 export const creerEmployeSchema = coordonneesPersonnellesSchema.extend({
-  matricule: matriculeSchema,
+  /** Absent : le serveur attribue le prochain matricule de l'entreprise. */
+  matricule: matriculeSchema.optional(),
   prenom: nomPersonneSchema,
   nom: nomPersonneSchema,
   /** Adresse professionnelle. Unique dans l'entreprise : elle identifie aussi. */
   emailPro: z.email().max(254),
   poste: z.string().trim().min(1).max(POSTE_MAX),
   departementId: identifiantSchema,
+  /** Équipe du département. `null` la retire, et le rôle avec elle. */
+  equipeId: identifiantSchema.nullish(),
+  /**
+   * Rôle RH de l'équipe. Il **donne son intitulé au poste** : `poste` est
+   * alors celui du rôle, quoi que dise la requête.
+   */
+  roleId: identifiantSchema.nullish(),
   siteId: identifiantSchema,
   gradeId: identifiantSchema.nullish(),
   /** Manager direct. **Au plus un** (`RG-EMP-01`) ; la boucle est `HRP-037`. */
@@ -214,6 +241,10 @@ export const creerEmployeSchema = coordonneesPersonnellesSchema.extend({
    * (`HRP-035`). Un mi-temps se négocie, il ne se déclare pas.
    */
   rythmeTravail: rythmeTravailSchema.optional(),
+  /** Régime horaire hebdomadaire : 40 ou 48 heures. */
+  regimeHeures: regimeHoraireSchema.nullish(),
+  genre: z.enum(GENRES).nullish(),
+  dateNaissance: dateCivileSchema.nullish(),
   /** Dossier précédent, en cas de réembauche (`CA-2`). */
   reembaucheDeId: identifiantSchema.nullish(),
   /** Valeurs des champs personnalisés déclarés par l'entreprise (`HRP-035`). */
@@ -328,6 +359,8 @@ export interface EmployeFiche extends CoordonneesPersonnelles {
   emailPro: string;
   poste: string;
   departementId: string;
+  equipeId: string | null;
+  roleId: string | null;
   siteId: string;
   gradeId: string | null;
   managerId: string | null;
@@ -351,6 +384,10 @@ export interface EmployeFiche extends CoordonneesPersonnelles {
   coordonneesLisibles: boolean;
   /** Demi-journées travaillées, du lundi au dimanche (`HRP-059`). */
   rythmeTravail: number[];
+  regimeHeures: RegimeHoraire | null;
+  /** Absents sans `employes.coordonnees.consulter`, comme les coordonnées. */
+  genre?: Genre | null;
+  dateNaissance?: string | null;
 }
 
 /**

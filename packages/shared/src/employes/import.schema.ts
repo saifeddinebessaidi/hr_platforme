@@ -13,7 +13,8 @@
 
 import { z } from 'zod';
 import { CSV_BOM, ligneCsv } from '../export/csv';
-import { creerEmployeSchema } from './employe.schema';
+import { creerEmployeSchema, type Genre } from './employe.schema';
+import type { RegimeHoraire } from './rythme';
 
 // ---------------------------------------------------------------------------
 // Encodage — la première erreur d'un tableur français
@@ -118,8 +119,10 @@ function decouper(ligne: string, separateur: string): string[] {
 
 export interface FichierAnalyse {
   entetes: string[];
-  /** Les lignes de données, sans l'en-tête. L'index 0 est la ligne 2 du fichier. */
+  /** Les lignes de données, sans l'en-tête ni les lignes vides. */
   lignes: string[][];
+  /** Numéro de chaque ligne tel que le tableur l'affiche, lignes vides comptées. */
+  numeros: number[];
   separateur: string;
 }
 
@@ -133,14 +136,18 @@ export interface FichierAnalyse {
  * accepter demanderait un analyseur par caractère sur tout le fichier.
  */
 export function analyserCsv(texte: string): FichierAnalyse {
-  const lignesBrutes = texte.split(/\r?\n/).filter((ligne) => ligne.trim().length > 0);
-  if (lignesBrutes.length === 0) return { entetes: [], lignes: [], separateur: ';' };
+  const [entete, ...donnees] = texte
+    .split(/\r?\n/)
+    .map((brut, index) => ({ brut, numero: index + 1 }))
+    .filter(({ brut }) => brut.trim().length > 0);
+  if (entete === undefined) return { entetes: [], lignes: [], numeros: [], separateur: ';' };
 
-  const separateur = detecterLeSeparateur(lignesBrutes[0] as string);
+  const separateur = detecterLeSeparateur(entete.brut);
 
   return {
-    entetes: decouper(lignesBrutes[0] as string, separateur),
-    lignes: lignesBrutes.slice(1).map((ligne) => decouper(ligne, separateur)),
+    entetes: decouper(entete.brut, separateur),
+    lignes: donnees.map(({ brut }) => decouper(brut, separateur)),
+    numeros: donnees.map(({ numero }) => numero),
     separateur,
   };
 }
@@ -166,8 +173,15 @@ export function normaliserEntete(entete: string): string {
     .replace(/[^a-z0-9]+/g, '');
 }
 
+/**
+ * Marque la ligne d'exemple du modèle à télécharger. L'import la saute : qui
+ * remplit le modèle sans effacer l'exemple ne doit pas embaucher « Amira ».
+ */
+export const MATRICULE_EXEMPLE = 'EXEMPLE';
+
 export const COLONNES_IMPORT: readonly ColonneImport[] = [
-  { champ: 'matricule', obligatoire: true, alias: ['matricule', 'id', 'identifiant', 'numero'] },
+  // Vide : le matricule est attribué à l'écriture.
+  { champ: 'matricule', obligatoire: false, alias: ['matricule', 'id', 'identifiant', 'numero'] },
   { champ: 'prenom', obligatoire: true, alias: ['prenom', 'firstname'] },
   { champ: 'nom', obligatoire: true, alias: ['nom', 'lastname', 'nomdefamille'] },
   {
@@ -179,6 +193,14 @@ export const COLONNES_IMPORT: readonly ColonneImport[] = [
   { champ: 'departement', obligatoire: true, alias: ['departement', 'service', 'department'] },
   { champ: 'site', obligatoire: true, alias: ['site', 'etablissement', 'lieu', 'bureau'] },
   { champ: 'dateEmbauche', obligatoire: true, alias: ['dateembauche', 'embauche', 'datedentree'] },
+  { champ: 'equipe', obligatoire: false, alias: ['equipe', 'team'] },
+  { champ: 'genre', obligatoire: false, alias: ['genre', 'sexe', 'civilite', 'gender'] },
+  {
+    champ: 'dateNaissance',
+    obligatoire: false,
+    alias: ['datedenaissance', 'datenaissance', 'naissance', 'birthdate'],
+  },
+  { champ: 'regimeHeures', obligatoire: false, alias: ['regime', 'regimeheures', 'heures'] },
   { champ: 'grade', obligatoire: false, alias: ['grade', 'niveau', 'echelon'] },
   /**
    * Le manager, **désigné par matricule ou par adresse** — jamais par un
@@ -187,6 +209,64 @@ export const COLONNES_IMPORT: readonly ColonneImport[] = [
   { champ: 'manager', obligatoire: false, alias: ['manager', 'responsable', 'superieur', 'n1'] },
   { champ: 'telephone', obligatoire: false, alias: ['telephone', 'tel', 'phone'] },
 ];
+
+/** En-têtes du modèle, dans l'ordre où l'on remplit une ligne. */
+const ENTETES_MODELE: Readonly<Record<string, string>> = {
+  matricule: 'Matricule',
+  prenom: 'Prénom',
+  nom: 'Nom',
+  emailPro: 'Email',
+  genre: 'Genre',
+  dateNaissance: 'Date de naissance',
+  departement: 'Département',
+  equipe: 'Équipe',
+  poste: 'Poste',
+  grade: 'Grade',
+  site: 'Site',
+  manager: 'Manager',
+  dateEmbauche: 'Date embauche',
+  regimeHeures: 'Régime',
+  telephone: 'Téléphone',
+};
+
+/** Valeurs de l'entreprise reprises dans la ligne d'exemple. */
+export interface ReferencesModele {
+  departement?: string | undefined;
+  equipe?: string | undefined;
+  poste?: string | undefined;
+  grade?: string | undefined;
+  site?: string | undefined;
+}
+
+/**
+ * Le modèle à télécharger : une ligne d'en-têtes que l'import reconnaît sans
+ * réglage, et une ligne d'exemple qu'il saute (`MATRICULE_EXEMPLE`).
+ */
+export function modeleImportCsv(references: ReferencesModele, dateEmbauche: string): string {
+  const exemple: Readonly<Record<string, string>> = {
+    matricule: MATRICULE_EXEMPLE,
+    prenom: 'Amira',
+    nom: 'Trabelsi',
+    emailPro: 'amira.trabelsi@exemple.com',
+    genre: 'Femme',
+    dateNaissance: '15/04/1995',
+    departement: references.departement ?? 'Tech',
+    equipe: references.equipe ?? '',
+    poste: references.poste ?? 'Développeur',
+    grade: references.grade ?? '',
+    site: references.site ?? 'Siège',
+    manager: '',
+    dateEmbauche: dateEmbauche.split('-').reverse().join('/'),
+    regimeHeures: '40',
+    telephone: '',
+  };
+  const champs = Object.keys(ENTETES_MODELE);
+  return (
+    CSV_BOM +
+    ligneCsv(champs.map((champ) => ENTETES_MODELE[champ] ?? champ)) +
+    ligneCsv(champs.map((champ) => exemple[champ] ?? ''))
+  );
+}
 
 /** Correspondance choisie : champ → index de colonne dans le fichier. */
 export type Correspondance = Readonly<Record<string, number>>;
@@ -232,13 +312,39 @@ export const REFUS_IMPORT = {
   DEJA_PRESENT: 'import-deja-present',
   /** Le département, le site ou le grade cité n'existe pas (`CA-4`). */
   REFERENCE_INCONNUE: 'import-reference-inconnue',
-  /** Le manager cité n'est ni dans le fichier ni dans l'entreprise. */
-  MANAGER_INTROUVABLE: 'import-manager-introuvable',
+  /** L'adresse figure deux fois dans le fichier. */
+  EMAIL_EN_DOUBLE: 'import-email-en-double',
+  /** L'adresse est déjà celle d'un autre employé de l'entreprise. */
+  EMAIL_DEJA_PRESENT: 'import-email-deja-present',
+  /** La date de naissance ne tient pas face à la date d'embauche. */
+  NAISSANCE_INCOHERENTE: 'import-naissance-incoherente',
+  /** L'offre ne couvre pas autant d'employés. */
+  OFFRE_DEPASSEE: 'import-offre-depassee',
   /** Les liens manager du lot forment une boucle (`CA-3`). */
   BOUCLE_MANAGER: 'import-boucle-manager',
   /** Le fichier n'a pas de ligne de données. */
   FICHIER_VIDE: 'import-fichier-vide',
+  /** Ni un CSV, ni un classeur `.xlsx` lisible : ancien `.xls`, fichier protégé ou abîmé. */
+  FICHIER_ILLISIBLE: 'import-fichier-illisible',
 } as const;
+
+/**
+ * Ce qui se signale **sans bloquer**. L'employé est importé ; seul son lien
+ * manager attend, ou reste à faire sur sa fiche.
+ */
+export const AVERTISSEMENTS_IMPORT = {
+  /** Pas encore dans l'entreprise : le lien se fera à son arrivée. */
+  MANAGER_ATTENDU: 'import-manager-attendu',
+  /** Ni une adresse ni un matricule : rien ne permettra de le reconnaître. */
+  MANAGER_NON_RECONNU: 'import-manager-non-reconnu',
+  /** Avec l'organisation en place, ce lien formerait une boucle. */
+  MANAGER_EN_BOUCLE: 'import-manager-en-boucle',
+} as const;
+
+/** Un nom complet ne désigne personne avec certitude ; une adresse ou un matricule, si. */
+export function managerAttendable(reference: string): boolean {
+  return reference.length <= 254 && /^\S+$/.test(reference);
+}
 
 /** Une erreur, rattachée à **sa** ligne et **sa** colonne (`CA-1`). */
 export interface ErreurLigne {
@@ -256,18 +362,23 @@ export interface ErreurLigne {
 /** Ligne acceptée, prête à écrire. */
 export interface LigneImport {
   ligne: number;
-  matricule: string;
+  /** `null` : à attribuer. */
+  matricule: string | null;
   prenom: string;
   nom: string;
   emailPro: string;
   poste: string;
   departement: string;
+  equipe: string | null;
   site: string;
   grade: string | null;
   /** Matricule ou adresse du manager, tel que le fichier le désigne. */
   manager: string | null;
   dateEmbauche: string;
   telephone: string | null;
+  genre: Genre | null;
+  dateNaissance: string | null;
+  regimeHeures: RegimeHoraire | null;
 }
 
 export interface RapportImport {
@@ -276,10 +387,34 @@ export interface RapportImport {
   /** Lignes prêtes à être écrites. */
   valides: number;
   erreurs: readonly ErreurLigne[];
+  /** Signalés, jamais bloquants. */
+  avertissements: readonly ErreurLigne[];
   /** Matricules déjà présents dans l'entreprise (`CA-8`). */
   conflits: readonly string[];
   /** Départements, sites et grades cités mais inconnus (`CA-4`). */
   referencesInconnues: readonly string[];
+}
+
+export const ETATS_LIGNE = ['ERREUR', 'A_VERIFIER', 'PRETE'] as const;
+export type EtatLigne = (typeof ETATS_LIGNE)[number];
+
+/** Une ligne telle que l'étape de vérification la montre, fautive ou non. */
+export interface LigneApercu {
+  ligne: number;
+  etat: EtatLigne;
+  matricule: string;
+  prenom: string;
+  nom: string;
+  emailPro: string;
+  poste: string;
+  departement: string;
+  manager: string;
+  dateEmbauche: string;
+}
+
+/** Lignes qu'une erreur concerne, complices d'une boucle ou d'un doublon comprises. */
+export function lignesEnErreur(erreurs: readonly ErreurLigne[]): Set<number> {
+  return new Set(erreurs.flatMap((erreur) => [erreur.ligne, ...(erreur.lignesLiees ?? [])]));
 }
 
 /** Rien ne s'écrit tant qu'une seule erreur subsiste (`TST-030`). */
@@ -307,7 +442,7 @@ export function detecterLesBoucles(lignes: readonly LigneImport[]): ErreurLigne[
   const parMatricule = new Map<string, LigneImport>();
   const parEmail = new Map<string, LigneImport>();
   for (const ligne of lignes) {
-    parMatricule.set(ligne.matricule.toUpperCase(), ligne);
+    if (ligne.matricule) parMatricule.set(ligne.matricule.toUpperCase(), ligne);
     parEmail.set(ligne.emailPro.toLowerCase(), ligne);
   }
 
@@ -363,6 +498,9 @@ export const ligneImportSchema = creerEmployeSchema.pick({
   emailPro: true,
   poste: true,
   dateEmbauche: true,
+  genre: true,
+  dateNaissance: true,
+  regimeHeures: true,
 });
 
 export const importOptionsSchema = z.object({

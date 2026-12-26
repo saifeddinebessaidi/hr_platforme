@@ -86,6 +86,10 @@ export const CHAMPS_RESERVES_RH = [
   'statut',
   'departement',
   'departementId',
+  'equipe',
+  'equipeId',
+  'role',
+  'roleId',
   'grade',
   'gradeId',
   'site',
@@ -93,6 +97,9 @@ export const CHAMPS_RESERVES_RH = [
   'dateEmbauche',
   'dateSortie',
   'matricule',
+  'genre',
+  'dateNaissance',
+  'regimeHeures',
 ] as const;
 
 export type ChampReserveRh = (typeof CHAMPS_RESERVES_RH)[number];

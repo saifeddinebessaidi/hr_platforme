@@ -30,6 +30,7 @@ import { dateCivileSchema, modifierEmployeSchema } from './employe.schema';
 export const TYPES_CHANGEMENT = [
   'POSTE',
   'DEPARTEMENT',
+  'EQUIPE',
   'MANAGER',
   'GRADE',
   'SITE',

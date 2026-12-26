@@ -15,7 +15,7 @@
  */
 
 import { PERMISSIONS, type Permission } from '../auth/permissions';
-import { CLES_COORDONNEES, type EmployeFiche } from './employe.schema';
+import { CLES_COORDONNEES, CLES_ETAT_CIVIL, type EmployeFiche } from './employe.schema';
 
 // ---------------------------------------------------------------------------
 // Onglets — CA-2
@@ -197,7 +197,7 @@ export function projeterFiche(fiche: EmployeFiche, droits: DroitsDeLecture): Emp
   if (droits.coordonnees) return { ...fiche, coordonneesLisibles: true };
 
   const projetee = { ...fiche, coordonneesLisibles: false } as Record<string, unknown>;
-  for (const cle of CLES_COORDONNEES) delete projetee[cle];
+  for (const cle of [...CLES_COORDONNEES, ...CLES_ETAT_CIVIL]) delete projetee[cle];
   return projetee as unknown as EmployeFiche;
 }
 
@@ -228,6 +228,8 @@ export interface FicheEmployeComplete {
   employe: EmployeFiche;
   /** `null` quand le dossier n'a pas de manager — un cas normal. */
   manager: ManagerAffiche | null;
+  /** Manager cité à l'import et pas encore dans l'entreprise. */
+  managerAttendu: string | null;
   /** Onglets que cet appelant peut ouvrir (`CA-2`). */
   onglets: readonly string[];
 }

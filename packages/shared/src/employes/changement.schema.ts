@@ -24,6 +24,8 @@ import { z } from 'zod';
 export const CHAMPS_SOUS_VALIDATION = [
   'poste',
   'departementId',
+  'equipeId',
+  'roleId',
   'siteId',
   'gradeId',
   'managerId',
@@ -35,6 +37,8 @@ export type ChampSousValidation = (typeof CHAMPS_SOUS_VALIDATION)[number];
 export interface ValeursStructurelles {
   poste?: string;
   departementId?: string;
+  equipeId?: string | null;
+  roleId?: string | null;
   siteId?: string;
   gradeId?: string | null;
   managerId?: string | null;
@@ -44,6 +48,8 @@ export interface ValeursStructurelles {
 export interface EtatStructurel {
   poste: string;
   departementId: string;
+  equipeId: string | null;
+  roleId: string | null;
   siteId: string;
   gradeId: string | null;
   managerId: string | null;
@@ -95,7 +101,10 @@ export function differenceStructurelle(
 }
 
 /** Les valeurs actuelles des seuls champs qu'une demande modifie. */
-export function avantDe(actuel: EtatStructurel, demande: ValeursStructurelles): ValeursStructurelles {
+export function avantDe(
+  actuel: EtatStructurel,
+  demande: ValeursStructurelles,
+): ValeursStructurelles {
   const avant: Record<string, unknown> = {};
   for (const champ of CHAMPS_SOUS_VALIDATION) {
     if (champ in demande) avant[champ] = actuel[champ] ?? null;
