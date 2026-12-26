@@ -1,9 +1,35 @@
 {
   "application": {
     "nom": "Plateforme RH",
+    "slogan": "Built for healthy growth",
+    "sousSlogan": "Created for great teams",
     "description": "Plateforme RH & Talent Intelligence",
     "chargement": "Chargement en cours…",
     "monogramme": "RH"
+  },
+  "champDate": {
+    "exemple": "JJ/MM/AAAA",
+    "ouvrir": "Ouvrir le calendrier",
+    "calendrier": "Calendrier",
+    "moisPrecedent": "Mois précédent",
+    "moisSuivant": "Mois suivant",
+    "mois": "Mois du calendrier",
+    "annee": "Année du calendrier",
+    "aujourdhui": "Aujourd’hui",
+    "effacer": "Effacer",
+    "format": "Écrivez la date sous la forme JJ/MM/AAAA.",
+    "entre": "Choisissez une date entre le {min} et le {max}.",
+    "apres": "Choisissez une date à partir du {min}.",
+    "avant": "Choisissez une date jusqu’au {max}.",
+    "jours": {
+      "lun": "lu",
+      "mar": "ma",
+      "mer": "me",
+      "jeu": "je",
+      "ven": "ve",
+      "sam": "sa",
+      "dim": "di"
+    }
   },
   "navigation": {
     "ouvrirMenu": "Ouvrir le menu de navigation",
@@ -335,7 +361,8 @@
         "le": "Le {date}",
         "periode": "Du {debut} au {fin}",
         "autres": "{nombre, plural, one {# autre absence} other {# autres absences}} — voir le calendrier"
-      }
+      },
+      "ceMois": "Ce mois-ci"
     }
   },
   "console": {
@@ -377,28 +404,31 @@
         "migrating": "Bascule en cours",
         "dedicated": "Base dédiée"
       },
-      "voirBases": "Suivi des bases"
+      "voirBases": "Suivi des bases",
+      "synthese": {
+        "total": "Entreprises",
+        "actives": "En activité",
+        "suspendues": "Suspendues",
+        "creeesCeMois": "Créées ce mois-ci"
+      }
     },
     "creation": {
       "titre": "Créer une entreprise",
-      "description": "L’entreprise, ses rôles et le compte de son Propriétaire sont créés d’un seul coup. Vous ne choisissez pas son mot de passe : il le définit lui-même depuis l’invitation qu’il reçoit.",
+      "description": "L’entreprise, ses rôles et le compte de son administrateur sont créés d’un seul coup. Vous ne choisissez pas son mot de passe : il le définit lui-même depuis l’invitation qu’il reçoit.",
       "ouvrir": "Créer une entreprise",
       "sectionEntreprise": "L’entreprise",
-      "sectionProprietaire": "Son premier Propriétaire",
+      "sectionProprietaire": "L’administrateur de l’entreprise",
       "nom": "Raison sociale",
       "slug": "Identifiant d’URL",
-      "aideSlug": "Minuscules, chiffres et tirets. Facultatif : tiré de la raison sociale si vous le laissez vide.",
-      "aideSlugPropose": "Facultatif : laissé vide, ce sera « {slug} » (ou « {slug}-2 » s’il est déjà pris).",
+      "aideSlug": "Votre raison sociale ne donne aucun identifiant : minuscules, chiffres et tirets.",
       "identifiantLegal": "Identifiant légal",
       "aideIdentifiantLegal": "Matricule fiscal, SIREN, numéro d’enregistrement…",
       "pays": "Pays",
-      "aidePays": "Tapez le nom ou le code : la devise et le fuseau se remplissent, et restent modifiables.",
       "fuseau": "Fuseau horaire",
-      "aideFuseau": "Fuseau IANA, par exemple Africa/Tunis.",
+      "aideFuseau": "Déduit du pays.",
       "devise": "Devise",
-      "aideDevise": "Code ISO à trois lettres : TND, EUR…",
-      "emailProprietaire": "Adresse du Propriétaire",
-      "aideProprietaire": "Il recevra une invitation valable 7 jours et choisira son mot de passe.",
+      "emailProprietaire": "Adresse de l’administrateur",
+      "aideProprietaire": "Il configure l’entreprise et attribue les rôles des autres. Il reçoit une invitation valable 7 jours et choisit son mot de passe.",
       "creer": "Créer et inviter",
       "creationEnCours": "Création en cours…",
       "succesTitre": "Entreprise créée",
@@ -407,7 +437,8 @@
       "confirmerDoublon": "Oui, créer quand même",
       "erreurDoublonPays": "Cet identifiant légal est déjà utilisé par une entreprise active de ce pays.",
       "erreurSaisie": "Vérifiez les champs signalés.",
-      "erreurSlugASaisir": "Cette raison sociale ne donne aucun identifiant : saisissez-en un."
+      "erreurSlugASaisir": "Cette raison sociale ne donne aucun identifiant : saisissez-en un.",
+      "aideSlugAuto": "Tiré de la raison sociale. Un numéro s’ajoute s’il est déjà pris."
     },
     "fiche": {
       "titre": "Fiche d’entreprise",
@@ -420,6 +451,7 @@
       "pays": "Pays",
       "devise": "Devise",
       "fuseau": "Fuseau horaire",
+      "nom": "Raison sociale",
       "slug": "Identifiant d’URL",
       "creeLe": "Créée le",
       "utilisateursActifs": "Comptes actifs",
@@ -463,7 +495,15 @@
         "migrating": "Bascule en cours",
         "dedicated": "Base dédiée"
       },
-      "erreurEnBascule": "Une bascule d’hébergement est en cours : le statut et l’offre se modifieront une fois la bascule finie."
+      "erreurEnBascule": "Une bascule d’hébergement est en cours : le statut et l’offre se modifieront une fois la bascule finie.",
+      "motifs": {
+        "impaye": "Facture impayée",
+        "demande": "Demande du client",
+        "essai": "Fin de la période d’essai",
+        "regularisation": "Situation régularisée",
+        "offre": "Changement d’offre",
+        "erreur": "Correction d’une erreur"
+      }
     },
     "bases": {
       "titre": "Suivi des bases",
@@ -495,6 +535,49 @@
         "en_avance": "En avance — non servie",
         "injoignable": "Injoignable — non servie",
         "non_declaree": "Non déclarée — non servie"
+      }
+    },
+    "navigation": {
+      "legende": "Navigation de la console",
+      "entreprises": "Entreprises",
+      "nouvelle": "Créer une entreprise",
+      "bases": "Bases de données"
+    },
+    "administrateurs": {
+      "titre": "Administrateurs de l’entreprise",
+      "description": "Ils configurent l’entreprise et attribuent les rôles des autres. Vous ne voyez ici que leurs comptes, jamais ceux des salariés.",
+      "chargement": "Chargement des administrateurs…",
+      "aucun": "Aucun administrateur : désignez-en un ci-dessous.",
+      "email": "Adresse du nouvel administrateur",
+      "aideEmail": "Un compte déjà actif reçoit les droits tout de suite ; sinon, une invitation part.",
+      "designer": "Désigner",
+      "renvoyer": "Renvoyer l’invitation",
+      "renvoyerA": "Renvoyer l’invitation à {email}",
+      "completer": "Donner tous les droits",
+      "completerPour": "Donner tous les droits d’administration à {email}",
+      "retirer": "Retirer",
+      "retirerCompte": "Retirer {email} des administrateurs",
+      "invitationValable": "Invitation valable jusqu’au {date}",
+      "invitationExpiree": "Invitation expirée le {date}",
+      "aucuneInvitation": "Aucune invitation en cours",
+      "derniereConnexion": "Dernière connexion le {date}",
+      "jamaisConnecte": "Jamais connecté",
+      "succesDesigne": "{email} est administrateur de l’entreprise.",
+      "succesRenvoi": "Une nouvelle invitation part vers {email}. Le lien précédent ne fonctionne plus.",
+      "succesRetire": "{email} n’est plus administrateur.",
+      "retraitTitre": "Retirer un administrateur",
+      "retraitDescription": "{email} perd ses droits d’administration. Son compte et ses autres rôles sont conservés.",
+      "motif": "Motif",
+      "aideMotif": "Au moins 10 caractères. Il est consigné dans le journal de l’entreprise.",
+      "confirmerRetrait": "Retirer",
+      "annuler": "Annuler",
+      "erreurs": {
+        "adresse": "Saisissez une adresse valide.",
+        "motif": "Le motif doit compter au moins 10 caractères.",
+        "seul": "C’est le seul administrateur : désignez-en un autre avant de le retirer.",
+        "dernierActif": "Aucun autre administrateur n’est actif avec les mêmes droits. Attendez que le remplaçant ait accepté son invitation.",
+        "desactive": "Ce compte a été désactivé par l’entreprise : elle seule peut le réactiver.",
+        "enBascule": "Une bascule d’hébergement est en cours : réessayez une fois la bascule finie."
       }
     }
   },
@@ -597,6 +680,21 @@
     }
   },
   "journalAudit": {
+    "connexion": {
+      "account_locked": "Compte verrouillé",
+      "login_failed": "Connexion refusée",
+      "login_succeeded": "Connexion réussie",
+      "logout": "Déconnexion",
+      "mfa_backup_code_used": "Code de secours utilisé",
+      "mfa_challenge_failed": "Second facteur refusé",
+      "mfa_disabled": "Double authentification désactivée",
+      "mfa_enabled": "Double authentification activée",
+      "mfa_setup_started": "Double authentification en cours d’activation",
+      "password_reset_completed": "Mot de passe réinitialisé",
+      "password_reset_failed": "Réinitialisation refusée",
+      "password_reset_requested": "Réinitialisation demandée",
+      "sessions_revoked": "Sessions fermées"
+    },
     "titre": "Journal d'audit",
     "description": "Qui a modifié quoi, quand, et quelle était la valeur avant.",
     "legende": "Entrées du journal d'audit",
@@ -611,12 +709,13 @@
       "titre": "Filtrer",
       "depuis": "Depuis le",
       "jusqua": "Jusqu'au",
-      "acteur": "Acteur (identifiant)",
+      "acteur": "Auteur",
       "typeRessource": "Type de ressource",
       "action": "Action",
       "appliquer": "Appliquer",
       "reinitialiser": "Tout effacer",
-      "resultats": "{total, plural, =0 {Aucune entrée} one {# entrée} other {# entrées}}"
+      "resultats": "{total, plural, =0 {Aucune entrée} one {# entrée} other {# entrées}}",
+      "tous": "Tous"
     },
     "detail": {
       "titre": "Détail de l'entrée",
@@ -713,7 +812,11 @@
       "portee": "Portée du rôle {role}",
       "annuler": "Annuler",
       "enregistrer": "Enregistrer",
-      "fermer": "Fermer"
+      "fermer": "Fermer",
+      "reference": "Périmètre du rôle {role}",
+      "choisir": "Choisir…",
+      "ajouterPerimetre": "Ajouter un périmètre",
+      "retirerPerimetre": "Retirer"
     },
     "succesRoles": "Les rôles sont enregistrés. Ils s’appliquent dès la prochaine action du compte, sans reconnexion.",
     "succesDesactivation": "L’accès est coupé et les sessions ouvertes sont fermées. Le compte et son historique sont conservés.",
@@ -739,23 +842,34 @@
     "reaffectation": {
       "titre": "{total, plural, one {# élément attend} other {# éléments attendent}} une réaffectation.",
       "ligne": "{domaine} — {type} : {nombre}"
+    },
+    "invitation": {
+      "ouvrir": "Inviter un utilisateur",
+      "titre": "Inviter un utilisateur",
+      "sousTitre": "La personne reçoit un lien valable 7 jours et choisit son mot de passe.",
+      "email": "Adresse professionnelle",
+      "roles": "Rôles",
+      "aideRoles": "Sans rôle coché, la personne a l’accès d’un salarié.",
+      "envoyer": "Envoyer l’invitation",
+      "succes": "L’invitation est partie vers {email}.",
+      "erreurAdresse": "Saisissez une adresse valide.",
+      "refus": {
+        "compte-actif-existant": "Un compte existe déjà avec cette adresse.",
+        "role-inconnu": "Un des rôles n’existe plus : rechargez la page.",
+        "portee-refusee": "Un des rôles ne peut pas s’exercer sur le périmètre choisi."
+      }
     }
   },
   "parametres": {
     "titre": "Paramètres de l’entreprise",
-    "sousTitre": "Sites, départements, grades et champs du dossier : ce à quoi chaque employé se rattache.",
+    "sousTitre": "Sites, départements, équipes, rôles et grades : ce à quoi chaque employé se rattache.",
     "lectureSeule": "Vous consultez cet écran en lecture seule : la configuration de la structure ne vous est pas confiée.",
     "afficherArchives": "Afficher les éléments archivés",
     "onglets": {
       "legende": "Sections des paramètres",
       "sites": "Sites",
       "departements": "Départements",
-      "grades": "Grades",
-      "champs": "Champs"
-    },
-    "arbre": {
-      "deplier": "Déplier ce département",
-      "replier": "Replier ce département"
+      "grades": "Grades"
     },
     "colonnes": {
       "code": "Code",
@@ -765,10 +879,7 @@
       "fuseau": "Fuseau horaire",
       "niveau": "Rang",
       "fourchette": "Fourchette salariale",
-      "statut": "Statut",
-      "libelle": "Libellé",
-      "type": "Type",
-      "acces": "Accès"
+      "statut": "Statut"
     },
     "statuts": {
       "active": "Actif",
@@ -776,32 +887,17 @@
     },
     "champs": {
       "code": "Code",
-      "aideCode": "Référence stable, en majuscules. Elle ne se renomme pas : les dossiers et les imports la citent.",
       "nom": "Nom",
       "ville": "Ville",
       "pays": "Pays",
-      "aidePays": "Code à deux lettres, par exemple TN ou FR.",
       "fuseau": "Fuseau horaire",
-      "aideFuseau": "Il décide du jour ouvré des employés du site, par exemple Africa/Tunis.",
-      "calendrier": "Calendrier de jours fériés",
-      "aideCalendrier": "Code d'un calendrier de jours fériés de l'entreprise. Laisser vide pour n'en rattacher aucun.",
-      "parent": "Département parent",
+      "aideFuseau": "Déduit du pays. Il décide du jour ouvré des employés du site.",
       "niveau": "Rang",
       "aideNiveau": "Range les grades les uns par rapport aux autres. Un rang par grade.",
       "salaireMin": "Salaire minimum",
       "salaireMax": "Salaire maximum",
       "aideMontant": "Montant décimal, deux décimales au plus, par exemple 2500.00.",
-      "libelle": "Libellé",
-      "type": "Type",
-      "aideType": "Il décide de ce que la saisie accepte. Il ne se change plus ensuite : supprimez le champ et recréez-le.",
-      "obligatoire": "Saisie obligatoire",
-      "sensible": "Champ confidentiel",
-      "aideSensible": "Il n’apparaît qu’aux rôles RH autorisés — ni dans l’écran, ni dans les réponses de l’API.",
-      "modifiableParEmploye": "Modifiable par l’employé",
-      "aideModifiable": "Un champ confidentiel ne s’ouvre pas à l’employé : il ne pourrait pas le relire.",
-      "valeursPossibles": "Valeurs possibles",
-      "aideValeurs": "Une valeur par ligne. La saisie hors de cette liste est refusée par le serveur.",
-      "ordre": "Rang d’affichage"
+      "grade": "Grade"
     },
     "actions": {
       "modifier": "Modifier",
@@ -817,7 +913,7 @@
     "confirmation": {
       "titreArchivage": "Archiver cet élément ?",
       "archivage": "« {nom} » ne sera plus proposé à la saisie. Rien n’est supprimé, et vous pourrez le réactiver.",
-      "archivagePeuple": "« {nom} » porte {employes} employé(s) et {sousDepartements} sous-département(s). Ils gardent leur rattachement, mais le département ne sera plus proposé à la saisie.",
+      "archivagePeuple": "« {nom} » porte {employes} employé(s) et {equipes} équipe(s). Ils gardent leur rattachement, mais le département ne sera plus proposé à la saisie.",
       "titreSuppression": "Supprimer définitivement ?",
       "suppression": "« {nom} » sera supprimé. L’opération est refusée si un dossier le cite encore : il faudra alors l’archiver."
     },
@@ -826,22 +922,18 @@
       "modifie": "Modification enregistrée.",
       "archive": "Élément archivé.",
       "reactive": "Élément réactivé.",
-      "supprime": "Élément supprimé.",
-      "champsEnregistres": "Champs modifiables enregistrés."
+      "supprime": "Élément supprimé."
     },
     "erreurs": {
       "boucle": "Ce rattachement refermerait la hiérarchie sur elle-même : un département ne peut pas descendre de l’un de ses propres sous-départements.",
       "codeEnDouble": "Ce code est déjà utilisé dans votre entreprise.",
       "niveauEnDouble": "Ce rang est déjà occupé par un autre grade.",
-      "porteDesEnfants": "Ce département porte encore {nombre} sous-département(s). Déplacez-les, ou archivez-le plutôt que de le supprimer.",
+      "porteDesEnfants": "Cet élément en porte encore {nombre} autre(s). Supprimez-les d’abord, ou archivez-le.",
       "encoreCitee": "Cet élément est encore cité par {nombre} dossier(s). Archivez-le plutôt que de le supprimer.",
       "saisie": "Certaines informations sont incomplètes ou mal formées.",
-      "champReserve": "Poste, manager, salaire et statut sont réservés aux ressources humaines : ils ne peuvent pas être ouverts à l’employé.",
-      "champInconnu": "Ce champ n’existe pas au dossier employé.",
-      "champNonModifiable": "Ce champ n’est pas ouvert à la saisie de l’employé.",
-      "valeursListeRequises": "Un champ de type liste doit énumérer au moins une valeur.",
-      "valeursListeInterdites": "Seul un champ de type liste porte des valeurs possibles.",
-      "sensibleNonModifiable": "Un champ confidentiel ne peut pas être ouvert à la saisie de l’employé : il ne pourrait pas le relire."
+      "nomEnDouble": "« {nom} » existe déjà.",
+      "nomArchive": "« {nom} » existe déjà, archivé : réactivez-le plutôt que de le recréer.",
+      "parentArchive": "L’élément dont celui-ci dépend est archivé. Réactivez-le d’abord."
     },
     "sites": {
       "ajouter": "Ajouter un site",
@@ -849,16 +941,7 @@
       "aucun": "Aucun site pour l’instant.",
       "titreCreation": "Nouveau site",
       "titreEdition": "Modifier le site",
-      "description": "Un lieu de travail, avec son fuseau horaire et son calendrier de jours fériés."
-    },
-    "departements": {
-      "ajouter": "Ajouter un département",
-      "legende": "Départements de l’entreprise",
-      "aucun": "Aucun département pour l’instant.",
-      "aucunParent": "Aucun — département racine",
-      "titreCreation": "Nouveau département",
-      "titreEdition": "Modifier le département",
-      "description": "Une unité organisationnelle, rattachée ou non à un département parent."
+      "description": "Un lieu de travail. Le fuseau horaire et les jours fériés suivent le pays."
     },
     "grades": {
       "ajouter": "Ajouter un grade",
@@ -868,35 +951,8 @@
       "titreEdition": "Modifier le grade",
       "description": "Un niveau de classification, et sa fourchette salariale facultative.",
       "fourchette": "{min} – {max}",
-      "sansFourchette": "Non définie"
-    },
-    "types": {
-      "text": "Texte",
-      "number": "Nombre",
-      "date": "Date",
-      "list": "Liste à choix",
-      "boolean": "Oui / non"
-    },
-    "champsPersonnalises": {
-      "ajouter": "Ajouter un champ",
-      "legende": "Champs personnalisés du dossier employé",
-      "aucun": "Aucun champ personnalisé pour l’instant.",
-      "titreCreation": "Nouveau champ",
-      "titreEdition": "Modifier le champ",
-      "description": "Un champ propre à votre entreprise, ajouté au dossier de chaque employé.",
-      "confidentiel": "Confidentiel",
-      "ouvertEmploye": "Ouvert à l’employé",
-      "lectureSeule": "Lecture seule"
-    },
-    "modifiables": {
-      "titre": "Champs modifiables par l’employé",
-      "description": "Cochez ce qu’un employé peut corriger lui-même sur son dossier. Tout est fermé tant que vous n’ouvrez rien.",
-      "legende": "Champs ouverts à la saisie de l’employé",
-      "enregistrer": "Enregistrer les champs ouverts",
-      "succes": "Champs modifiables enregistrés.",
-      "reserves": "Réservés aux ressources humaines, jamais ouvrables : {champs}.",
-      "rappel": "Le refus est posé par le serveur : décocher une case ne suffirait pas à protéger un champ, et une requête directe est refusée de la même façon.",
-      "personnalises": "Champs personnalisés déjà ouverts : {champs}."
+      "sansFourchette": "Non définie",
+      "autre": "+ Ajouter un autre grade…"
     },
     "nomsChamps": {
       "telephone": "Téléphone professionnel",
@@ -917,6 +973,38 @@
       "grade": "Grade",
       "site": "Site",
       "dateEmbauche": "Date d’embauche"
+    },
+    "structure": {
+      "dans": "Dans « {nom} »",
+      "ajouter": "Ajouter",
+      "choisirDepartement": "Ajoutez d’abord un département.",
+      "choisirEquipe": "Ajoutez d’abord une équipe.",
+      "renommer": "Renommer",
+      "aideRenommer": "Le nouveau nom apparaît partout ; l’historique garde l’ancien.",
+      "departements": {
+        "titre": "Départements",
+        "aide": "Par exemple : Tech",
+        "aucun": "Aucun département.",
+        "ajouter": "Ajouter un département",
+        "autre": "+ Un autre département…",
+        "compte": "{nombre, plural, =0 {aucune équipe} one {# équipe} other {# équipes}}"
+      },
+      "equipes": {
+        "titre": "Équipes",
+        "aide": "Par exemple : Développement",
+        "aucun": "Aucune équipe.",
+        "ajouter": "Ajouter une équipe",
+        "autre": "+ Une autre équipe…",
+        "compte": "{nombre, plural, =0 {aucun rôle} one {# rôle} other {# rôles}}"
+      },
+      "roles-rh": {
+        "titre": "Rôles RH",
+        "aide": "Par exemple : Développeur",
+        "aucun": "Aucun rôle.",
+        "ajouter": "Ajouter un rôle RH",
+        "autre": "+ Un autre rôle…",
+        "compte": "{nombre}"
+      }
     }
   },
   "conges": {
@@ -943,7 +1031,8 @@
         "version": "Version",
         "cible": "Population",
         "mode": "Mode",
-        "valeur": "Droit"
+        "valeur": "Droit",
+        "actions": "Actions"
       },
       "statuts": {
         "active": "Actif",
@@ -955,11 +1044,9 @@
         "justificatif": "Justificatif requis",
         "discret": "Absent du calendrier d'équipe",
         "report": "Reportable",
-        "reportPlafonne": "Reportable, {jours} j au plus"
-      },
-      "modesDecompte": {
-        "ouvre": "Jours ouvrés",
-        "calendaire": "Jours calendaires"
+        "reportPlafonne": "Reportable, {jours} j au plus",
+        "heures": "{plafond} par jour, par créneau de {creneau}",
+        "plafondAnnuel": "{jours} j par an au plus"
       },
       "modes": {
         "forfait_annuel": "Forfait annuel",
@@ -983,12 +1070,9 @@
       },
       "champs": {
         "code": "Code",
-        "aideCode": "Référence stable, en majuscules. Elle ne se renomme pas : les demandes la citent.",
-        "aideCodeCalendrier": "Référence stable du calendrier, citée par les sites.",
         "libelle": "Libellé",
         "nom": "Nom",
         "pays": "Pays",
-        "aidePays": "Code ISO à deux lettres, par exemple TN ou FR.",
         "couleur": "Couleur d'affichage",
         "decompteLeSolde": "Décompté du solde de congés",
         "justificatifRequis": "Pièce justificative requise",
@@ -997,8 +1081,6 @@
         "reportable": "Reliquat reportable sur l'année suivante",
         "plafondReport": "Plafond de report, en jours",
         "aidePlafond": "Laisser vide pour un report sans plafond.",
-        "modeDecompte": "Mode de décompte",
-        "aideModeDecompte": "Les jours ouvrés excluent week-ends et jours fériés du site.",
         "typeConge": "Type de congé",
         "cible": "Population visée",
         "aideCible": "La règle la plus spécifique l'emporte : grade, puis département, puis site, puis tous.",
@@ -1019,7 +1101,16 @@
         "derogationPreavisAutorisee": "Une dérogation justifiée peut lever le préavis",
         "aideDerogation": "Pour les absences qui ne préviennent pas : deuil, hospitalisation.",
         "regularisationAutorisee": "Accepter une demande sur une période déjà passée",
-        "aideRegularisation": "Une absence déclarée après coup échappe à tout arbitrage : à n’ouvrir qu’en connaissance de cause."
+        "nature": "Fonctionne comme",
+        "aideNature": "Décide des réglages proposés ci-dessous.",
+        "couleurNumero": "Couleur {numero}",
+        "acquisition": "Comment les droits s’acquièrent",
+        "soitParAn": "Soit {jours} jours par an.",
+        "plafondAnnuel": "Plafond, en jours par an",
+        "aidePlafondAnnuel": "Laisser vide pour ne pas plafonner.",
+        "creneau": "Créneau",
+        "plafondHeures": "Plafond par jour",
+        "titre": "Titre"
       },
       "actions": {
         "annuler": "Annuler",
@@ -1050,7 +1141,10 @@
         "typeReference": "Ce type est cité par {nombre} enregistrement(s) : il peut être archivé, pas supprimé.",
         "calendrierReference": "Ce calendrier est suivi par {nombre} site(s) : il peut être archivé, pas supprimé.",
         "calendrierInconnu": "Aucun calendrier ne porte ce code dans votre entreprise.",
-        "derogationSansPreavis": "Une dérogation ne lève que ce qui existe : déclarez d’abord un délai de préavis."
+        "derogationSansPreavis": "Une dérogation ne lève que ce qui existe : déclarez d’abord un délai de préavis.",
+        "libelleEnDouble": "Ce libellé existe déjà dans votre entreprise.",
+        "plafondJournalierInvalide": "Le plafond doit être un multiple du créneau.",
+        "creneauRequis": "Choisissez un créneau."
       },
       "types": {
         "ajouter": "Ajouter un type",
@@ -1058,8 +1152,18 @@
         "aucun": "Aucun type de congé n'est encore défini.",
         "titreCreation": "Nouveau type de congé",
         "titreEdition": "Modifier le type de congé",
-        "description": "Les indicateurs ci-dessous se règlent indépendamment les uns des autres.",
-        "legendeIndicateurs": "Comportement"
+        "description": "Les réglages dépendent du type choisi.",
+        "choisirLibelle": "Choisissez un libellé pour voir ses réglages.",
+        "reglages": {
+          "conge": "Droits à congé",
+          "maladie": "Plafond maladie",
+          "autorisation": "Heures d’autorisation",
+          "autre": "Droits"
+        },
+        "reglesDemande": "Règles de demande",
+        "acquisitionAilleurs": "Les droits acquis se modifient dans l’onglet « Acquisition » : chaque changement y porte une date d’effet.",
+        "dureesProposees": "Durées proposées à l’employé",
+        "titreEtMotif": "L’employé indique aussi un titre, un motif et l’heure de début."
       },
       "acquisition": {
         "ajouter": "Nouvelle version",
@@ -1086,7 +1190,8 @@
         "titreCreation": "Nouveau calendrier de jours fériés",
         "titreEdition": "Modifier le calendrier",
         "description": "Un site suit un calendrier ; les employés du site en dépendent.",
-        "voirLesJours": "Voir les jours"
+        "voirLesJours": "Voir les jours",
+        "nomPropose": "Jours fériés — {pays}"
       },
       "jours": {
         "titre": "Jours fériés — {nom}",
@@ -1097,6 +1202,16 @@
         "aucun": "Aucun jour n'est enregistré.",
         "sansCatalogue": "Aucun calendrier national n'est proposé pour le pays {pays} : saisissez les jours à la main.",
         "nonGeneres": "À saisir à la main, car leur date ne se calcule pas : {fetes}."
+      },
+      "natures": {
+        "conge": "Un congé avec solde",
+        "maladie": "Une absence maladie",
+        "autorisation": "Une autorisation en heures",
+        "autre": "Autre"
+      },
+      "acquisitions": {
+        "mensuel": "Chaque mois",
+        "annuel": "En une fois, par an"
       }
     },
     "feries": {
@@ -1115,7 +1230,7 @@
       "colonnes": {
         "type": "Type",
         "periode": "Période",
-        "jours": "Jours",
+        "jours": "Durée",
         "statut": "Statut"
       },
       "statuts": {
@@ -1135,13 +1250,22 @@
       "champs": {
         "type": "Type de congé",
         "typeVide": "Choisir un type",
-        "motif": "Motif (facultatif)",
+        "motif": "Motif",
         "debut": "Date de début",
         "debutMoitie": "À partir de",
         "fin": "Date de fin",
         "finMoitie": "Jusqu’à",
         "motifDerogation": "Motif de la dérogation",
-        "aideDerogation": "Dix caractères au moins. Votre valideur le lira."
+        "aideDerogation": "Dix caractères au moins. Votre valideur le lira.",
+        "titre": "Titre",
+        "motifRequis": "Motif",
+        "jour": "Jour",
+        "heureDebut": "Heure de début",
+        "duree": "Durée",
+        "dureeVide": "Choisir une durée",
+        "aideDuree": "{plafond} au plus par jour.",
+        "justificatif": "Pièce justificative",
+        "aideJustificatif": "PDF, PNG ou JPEG, 10 Mo au plus."
       },
       "moities": {
         "matin": "La matinée",
@@ -1149,7 +1273,7 @@
       },
       "apercu": {
         "titre": "Aperçu",
-        "incomplet": "Choisissez un type et des dates pour voir le décompte.",
+        "incomplet": "Choisissez un type et une période pour voir l’aperçu.",
         "calcul": "Calcul en cours…",
         "decomptes": "Jours décomptés",
         "soldeAvant": "Solde actuel",
@@ -1157,7 +1281,8 @@
         "sansSolde": "Ce congé n’entame aucun solde.",
         "exclus": "Jours non décomptés",
         "equipe": "Absences dans votre équipe sur la période",
-        "absent": "{nom} — Absent(e), du {debut} au {fin}"
+        "absent": "{nom} — Absent(e), du {debut} au {fin}",
+        "duree": "Durée demandée"
       },
       "motifs": {
         "repos": "{date} — jour non travaillé",
@@ -1174,7 +1299,7 @@
         "soldeInsuffisant": "Votre solde de {type} ne couvre pas cette demande : il manque {manque} jour(s).",
         "soldeInsuffisantServeur": "Solde insuffisant : {disponible} jour(s) disponible(s) pour {demande} demandé(s).",
         "soldeFige": "Le solde de ce dossier est arrêté : aucune demande n’est possible.",
-        "justificatifRequis": "Ce type de congé exige une pièce justificative. Le dépôt arrive avec la validation des demandes.",
+        "justificatifRequis": "Ce type de congé exige une pièce justificative.",
         "justificatifIntrouvable": "La pièce jointe est introuvable ou n’est pas un justificatif de congé.",
         "sansDossier": "Votre compte n’est rattaché à aucun dossier employé.",
         "typeInactif": "Ce type de congé n’est plus proposé.",
@@ -1183,8 +1308,17 @@
         "periodePassee": "Cette période est déjà passée, et ce type de congé n’accepte pas les régularisations.",
         "preavis": "Ce congé demande {jours} jours de préavis : la première date possible est le {date}.",
         "derogationInterdite": "Ce type de congé n’admet pas de dérogation au préavis.",
-        "chevauchement": "Vous avez déjà une demande du {debut} au {fin} sur ces dates."
-      }
+        "chevauchement": "Vous avez déjà une demande du {debut} au {fin} sur ces dates.",
+        "pieceRefusee": "Cette pièce n’a pas été acceptée. Envoyez un PDF, un PNG ou un JPEG de 10 Mo au plus.",
+        "autorisationIncomplete": "Une autorisation demande un titre, un motif, une heure de début et une durée.",
+        "autorisationHorsJour": "Une autorisation commence et se termine le même jour.",
+        "creneau": "La durée se choisit par pas de {creneau}.",
+        "plafondJournalier": "Le plafond est de {plafond} par jour ; vous avez déjà demandé {pose} ce jour-là.",
+        "jourNonTravaille": "Ce jour n’est pas un jour travaillé pour vous.",
+        "plafondAnnuel": "Le plafond est de {plafond} jour(s) en {annee} ; vous en avez déjà demandé {pose}."
+      },
+      "pieceEnvoi": "Envoi de la pièce…",
+      "pieceJointe": "Pièce jointe : {nom}"
     },
     "detail": {
       "chargement": "Chargement de la demande…",
@@ -1192,12 +1326,14 @@
       "sousTitre": "{poste} — {departement}",
       "sansDepartement": "Sans département",
       "jours": "{jours} jour(s)",
+      "soldeAvant": "Solde avant la demande",
       "soldeFerme": "Vous n’avez pas accès au solde de cette personne.",
       "equipeVide": "Personne d’autre n’est absent sur cette période.",
       "historiqueVide": "Aucune autre demande pour cette personne.",
       "decidee": "Traitée — {statut} par {par} le {le}.",
       "decideurInconnu": "un compte supprimé",
       "confirmerValidation": "Les jours seront décomptés du solde et l’employé sera prévenu.",
+      "confirmerValidationHorsSolde": "Ce congé n’entame aucun solde. L’employé sera prévenu.",
       "aideMotif": "Dix caractères au moins. L’employé le lira dans sa notification.",
       "sections": {
         "demande": "La demande",
@@ -1210,12 +1346,14 @@
       "champs": {
         "type": "Type de congé",
         "periode": "Période",
-        "jours": "Jours décomptés",
+        "jours": "Durée",
         "statut": "Statut",
         "motif": "Motif de l’employé",
         "derogation": "Dérogation au préavis",
         "motifDecision": "Motif",
-        "valideur": "Confiée à"
+        "valideur": "Confiée à",
+        "titre": "Titre",
+        "horaire": "Horaire"
       },
       "actions": {
         "valider": "Valider",
@@ -1244,7 +1382,8 @@
         "restitution": "{jours} jour(s) seront rendus à votre solde.",
         "prorata": "L’absence a commencé : seuls les {jours} jour(s) à venir seront rendus au solde."
       },
-      "agissantPour": "Vous agissez au nom de {nom}, par délégation : la décision sera consignée comme telle."
+      "agissantPour": "Vous agissez au nom de {nom}, par délégation : la décision sera consignée comme telle.",
+      "horaire": "De {debut} à {fin}"
     },
     "tableauDeBord": {
       "titre": "Congés de l’équipe",
@@ -1378,10 +1517,9 @@
     "salaireLectureSeule": "Vous pouvez consulter ce salaire, mais pas le modifier.",
     "sections": {
       "identite": "Identité",
-      "contrat": "Contrat",
+      "contrat": "Contrat et poste",
       "rattachement": "Rattachement",
       "coordonnees": "Coordonnées",
-      "champsPersonnalises": "Champs de l’entreprise",
       "salaire": "Salaire"
     },
     "champs": {
@@ -1408,11 +1546,18 @@
       "montant": "Montant",
       "devise": "Devise",
       "effetAu": "Date d’effet",
-      "rythmeTravail": "Rythme de travail"
+      "rythmeTravail": "Jours travaillés",
+      "genre": "Genre",
+      "dateNaissance": "Date de naissance",
+      "equipe": "Équipe",
+      "role": "Rôle RH",
+      "regimeHeures": "Régime horaire"
     },
     "choix": {
       "aucun": "Choisir…",
-      "sansManager": "Sans manager"
+      "sansManager": "Sans manager",
+      "departementDAbord": "Choisissez d’abord un département",
+      "equipeDAbord": "Choisissez d’abord une équipe"
     },
     "actions": {
       "creer": "Créer le dossier",
@@ -1432,14 +1577,17 @@
     "erreurs": {
       "corriger": "Certains champs sont à corriger : le détail est indiqué sous chacun d’eux.",
       "saisie": "Saisie refusée.",
-      "champObligatoire": "Ce champ est obligatoire.",
       "boucleManager": "Ce rattachement refermerait la hiérarchie sur elle-même : {chemin}.",
       "hierarchieAnormale": "La chaîne de management est trop longue pour être vérifiée : corrigez-la avant ce rattachement.",
       "managerSoiMeme": "Un employé ne peut pas être son propre manager.",
       "matriculeEnDouble": "Ce matricule est déjà porté par un autre dossier.",
       "emailProEnDouble": "Cette adresse professionnelle est déjà portée par un autre dossier.",
       "rattachementArchive": "Ce rattachement vise une entité archivée : choisissez-en une autre.",
-      "transitionRefusee": "Ce changement de statut n’est pas possible depuis le statut actuel."
+      "transitionRefusee": "Ce changement de statut n’est pas possible depuis le statut actuel.",
+      "dateEmbaucheHorsBornes": "La date d’embauche ne peut pas dépasser la fin de l’année prochaine.",
+      "dateNaissanceIncoherente": "La date de naissance ne laisse pas 16 ans à l’embauche.",
+      "equipeHorsDepartement": "Cette équipe ne fait pas partie du département choisi.",
+      "roleHorsEquipe": "Ce rôle ne fait pas partie de l’équipe choisie."
     },
     "statuts": {
       "pre_onboarding": "Pré-intégration",
@@ -1464,7 +1612,8 @@
       "bandeauDepart": "Ce collaborateur a quitté l’entreprise le {date}. Son dossier est conservé et consultable.",
       "coordonneesFermees": "Les coordonnées personnelles ne vous sont pas communiquées.",
       "equipeVide": "Aucun collaborateur direct.",
-      "nonRenseigne": "Non renseigné"
+      "nonRenseigne": "Non renseigné",
+      "managerAttendu": "En attente : {reference}"
     },
     "conges": {
       "soldes": "Soldes",
@@ -1497,7 +1646,8 @@
         "grade": "Grade",
         "site": "Site",
         "statut": "Statut",
-        "salaire": "Salaire"
+        "salaire": "Salaire",
+        "equipe": "Équipe"
       }
     },
     "checklists": {
@@ -1519,7 +1669,7 @@
       }
     },
     "rythme": {
-      "description": "Demi-journées travaillées, du lundi au dimanche. Elles déterminent le décompte des congés.",
+      "description": "Cliquez sur les jours travaillés. Ils servent au décompte des congés.",
       "jours": {
         "lundi": "Lundi",
         "mardi": "Mardi",
@@ -1529,15 +1679,19 @@
         "samedi": "Samedi",
         "dimanche": "Dimanche"
       },
-      "valeurs": {
-        "0": "Non travaillé",
-        "1": "Matin",
-        "2": "Journée"
-      }
+      "matin": "{jour} (matin)"
+    },
+    "genres": {
+      "female": "Femme",
+      "male": "Homme"
+    },
+    "regime": "{heures} h par semaine",
+    "aides": {
+      "dateEmbauche": "Une date passée est acceptée ; au plus tard fin {annee}."
     }
   },
   "annuaire": {
-    "titre": "Annuaire",
+    "titre": "Employés",
     "sousTitre": "Retrouvez un collègue, son poste et son adresse professionnelle.",
     "legende": "Liste des employés de l’entreprise",
     "aucunResultat": "Aucun employé ne correspond à cette recherche.",
@@ -1555,7 +1709,9 @@
       "site": "Site",
       "emailPro": "Adresse professionnelle"
     },
-    "exporter": "Exporter (CSV)"
+    "exporter": "Exporter (CSV)",
+    "importer": "Importer",
+    "ajouter": "Ajouter un employé"
   },
   "documents": {
     "titreMien": "Mes documents",
@@ -1587,25 +1743,29 @@
   },
   "import": {
     "titre": "Importer des employés",
-    "sousTitre": "Le fichier est validé en entier avant le moindre enregistrement : aucune importation partielle.",
-    "fichier": "Fichier CSV",
-    "formats": "CSV, séparé par des points-virgules ou des virgules. UTF-8 et Windows-1252 sont reconnus.",
-    "analyser": "Analyser le fichier",
-    "corrigerDabord": "Corrigez le fichier et relancez l’analyse : rien ne sera importé tant qu’une erreur subsiste.",
-    "importer": "Importer {nombre} employés",
-    "termine": "{crees} employés importés, {invitations} invitations envoyées.",
+    "sousTitre": "Déposez le fichier, vérifiez chaque ligne, puis importez. Rien n’est enregistré avant votre confirmation.",
+    "fichier": "2. Déposez le fichier rempli (Excel ou CSV)",
+    "formats": "Excel (.xlsx) : la première feuille est lue. CSV : points-virgules ou virgules.",
+    "analyser": "Vérifier le fichier",
+    "corrigerDabord": "Corrigez le fichier puis déposez-le à nouveau : rien ne sera importé tant qu’une erreur subsiste.",
+    "importer": "{nombre, plural, one {Importer # employé} other {Importer # employés}}",
+    "termine": "{crees, plural, one {# employé importé} other {# employés importés}}, {invitations, plural, one {# invitation envoyée} other {# invitations envoyées}}.",
     "champs": {
       "matricule": "Matricule",
       "prenom": "Prénom",
       "nom": "Nom",
       "emailpro": "Adresse professionnelle",
-      "poste": "Poste",
+      "poste": "Poste (rôle RH)",
       "departement": "Département",
       "site": "Site",
       "dateembauche": "Date d’embauche",
       "grade": "Grade",
       "manager": "Manager",
-      "telephone": "Téléphone"
+      "telephone": "Téléphone",
+      "equipe": "Équipe",
+      "genre": "Genre",
+      "datenaissance": "Date de naissance",
+      "regimeheures": "Régime horaire"
     },
     "correspondance": {
       "titre": "Correspondance des colonnes",
@@ -1620,12 +1780,7 @@
       "mettreAJour": "Mettre à jour les fiches existantes"
     },
     "rapport": {
-      "titre": "Rapport de validation",
-      "resume": "{lues} lignes lues, {valides} prêtes à être importées.",
-      "conflits": "{nombre} matricules existent déjà dans l’entreprise.",
-      "aucuneErreur": "Aucune erreur : le fichier peut être importé.",
-      "erreur": "Ligne {ligne}, colonne « {champ} » : {regle}",
-      "etAutres": "…et {nombre} autres erreurs. Téléchargez le rapport complet.",
+      "aucuneLigne": "Le fichier ne contient aucun employé. Remplissez une ligne par personne sous la ligne d’en-têtes : la ligne d’exemple est ignorée.",
       "telecharger": "Télécharger le rapport (CSV)"
     },
     "refus": {
@@ -1634,10 +1789,79 @@
       "valeurInvalide": "valeur invalide",
       "doublonDansLeFichier": "ce matricule figure deux fois dans le fichier",
       "dejaPresent": "ce matricule existe déjà dans l’entreprise",
-      "referenceInconnue": "ce département, site ou grade n’existe pas",
-      "managerIntrouvable": "ce manager n’est ni dans le fichier ni dans l’entreprise",
+      "referenceInconnue": "ce département, cette équipe, ce site ou ce grade n’existe pas",
       "boucleManager": "ces lignes se désignent mutuellement comme manager",
-      "fichierVide": "le fichier ne contient aucune ligne de données"
+      "fichierVide": "le fichier ne contient aucune ligne de données",
+      "fichierIllisible": "ce fichier ne se lit pas : enregistrez-le au format Excel (.xlsx) sans mot de passe, ou en CSV",
+      "emailEnDouble": "cette adresse figure deux fois dans le fichier",
+      "emailDejaPresent": "cette adresse est déjà celle d’un employé de l’entreprise",
+      "naissanceIncoherente": "date de naissance incompatible avec la date d’embauche",
+      "offreDepassee": "votre offre ne couvre pas autant d’employés",
+      "managerAttendu": "pas encore dans l’entreprise. L’employé est importé sans manager ; le lien se fera tout seul quand ce manager sera ajouté",
+      "managerNonReconnu": "ni une adresse ni un matricule. L’employé est importé sans manager ; à choisir ensuite sur sa fiche",
+      "managerEnBoucle": "ce lien formerait une boucle avec l’organisation actuelle ; le manager actuel est conservé"
+    },
+    "modele": {
+      "titre": "1. Téléchargez le modèle",
+      "description": "Gardez la ligne d’en-têtes et remplissez une ligne par employé. La ligne d’exemple est ignorée à l’import.",
+      "telecharger": "Télécharger le modèle",
+      "colonnes": "Voir les colonnes et les valeurs admises",
+      "colonne": "Colonne",
+      "presence": "Présence",
+      "attendu": "Valeur attendue",
+      "obligatoire": "Obligatoire",
+      "facultative": "Facultative",
+      "valeurs": " Valeurs : {liste}.",
+      "aides": {
+        "matricule": "Laissez vide : il est attribué automatiquement. À remplir seulement pour mettre à jour un employé existant.",
+        "prenom": "Texte.",
+        "nom": "Texte.",
+        "emailpro": "Unique dans l’entreprise.",
+        "poste": "Le rôle RH dans l’équipe.",
+        "departement": "Un département déjà configuré.",
+        "equipe": "Une équipe de ce département.",
+        "site": "Un site déjà configuré.",
+        "dateembauche": "JJ/MM/AAAA. Une date passée est acceptée ici, pour reprendre le personnel déjà en poste.",
+        "grade": "Un grade déjà configuré.",
+        "manager": "L’adresse professionnelle ou le matricule du manager. S’il n’est pas encore dans l’entreprise, l’import passe quand même et le lien se fait à son arrivée.",
+        "telephone": "Téléphone professionnel.",
+        "genre": "Femme ou Homme.",
+        "datenaissance": "JJ/MM/AAAA.",
+        "regimeheures": "40 ou 48."
+      }
+    },
+    "termineAttendus": "{nombre, plural, one {# employé attend son manager : le lien se fera quand celui-ci sera ajouté} other {# employés attendent leur manager : le lien se fera quand celui-ci sera ajouté}}.",
+    "termineRattaches": "{nombre, plural, one {# employé déjà en place a été rattaché à son manager} other {# employés déjà en place ont été rattachés à leur manager}}.",
+    "etapes": {
+      "titre": "Étapes de l’import",
+      "fichier": "Fichier",
+      "verification": "Vérification",
+      "termine": "Import"
+    },
+    "autreFichier": "Choisir un autre fichier",
+    "verification": {
+      "titre": "Vérification des données",
+      "pret": "Le fichier est prêt à être importé.",
+      "pretAvecPoints": "Le fichier peut être importé. {nombre, plural, one {# ligne est à vérifier, mais elle ne bloque pas} other {# lignes sont à vérifier, mais elles ne bloquent pas}}.",
+      "bloque": "{nombre, plural, one {# erreur à corriger} other {# erreurs à corriger}} avant l’import.",
+      "filtre": "Filtrer les lignes",
+      "tous": "Toutes",
+      "legende": "Lignes du fichier et leur état",
+      "etats": {
+        "prete": "Prête",
+        "averifier": "À vérifier",
+        "erreur": "Erreur"
+      },
+      "ligne": "Ligne",
+      "employe": "Employé",
+      "etat": "État",
+      "remarque": "Remarque",
+      "dejaPresent": "Ce matricule existe déjà : la fiche sera ignorée ou mise à jour, selon votre choix ci-dessous.",
+      "detail": "{champ} : {regle}",
+      "detailValeur": "{champ} « {valeur} » : {regle}",
+      "lignesLiees": "(lignes {lignes})",
+      "vide": "Aucune ligne dans cette catégorie.",
+      "plus": "Afficher plus de lignes ({nombre} restantes)"
     }
   },
   "assistant": {
@@ -1648,20 +1872,19 @@
     "pourcentage": "{valeur} %",
     "progressionLegende": "Avancement de la mise en route",
     "etapeNumero": "Étape {numero}",
-    "passer": "Passer cette étape",
     "acheve": "Votre entreprise est prête. Cette page reste accessible si vous voulez y revenir.",
     "etapes": {
       "profil": {
         "titre": "Profil",
-        "aide": "Vérifiez le nom, le fuseau horaire et la devise de votre entreprise."
+        "aide": "Les informations saisies à la création de votre entreprise. Pour les corriger, contactez votre éditeur."
       },
       "structure": {
         "titre": "Sites et départements",
-        "aide": "Au moins un site et un département sont nécessaires pour créer un dossier."
+        "aide": "Un site au moins, puis vos départements, leurs équipes et leurs rôles."
       },
       "import": {
         "titre": "Employés",
-        "aide": "Importez votre fichier, ou passez cette étape et saisissez les fiches une à une."
+        "aide": "Importez votre fichier à partir du modèle, ou ajoutez les employés un à un."
       },
       "conges": {
         "titre": "Congés",
@@ -1676,15 +1899,17 @@
       "nom": "Nom de l’entreprise",
       "fuseau": "Fuseau horaire",
       "devise": "Devise",
-      "pays": "Pays",
-      "enregistrer": "Enregistrer et continuer"
+      "pays": "Pays"
     },
     "reprise": {
       "titre": "Mise en route",
       "progression": "{pourcentage} %",
       "etapes": "{faites} étapes sur {total}",
       "reprendre": "Reprendre la mise en route — {pourcentage} % terminé"
-    }
+    },
+    "suivant": "Suivant",
+    "precedent": "Précédent",
+    "terminer": "Terminer"
   },
   "organigramme": {
     "titre": "Organigramme",
@@ -1862,14 +2087,14 @@
     "sansDepartement": "Sans département",
     "sansSite": "Sans site",
     "voirTout": "Voir tout",
-    "jours": "{jours} jour(s)",
+    "jours": "{jours} j",
     "carteEnEchec": "Cette information n’a pas pu être chargée. Réessayez plus tard.",
     "equipeSansManager": "Vous n’avez pas de manager désigné. Vous êtes rattaché au département {departement}.",
-    "equipeManager": "{nom} — {poste} (manager)",
-    "equipeCollegue": "{nom} — {poste}",
+    "equipeManager": "{poste} · Manager",
+    "equipeAutres": "{nombre, plural, one {et # autre collègue} other {et # autres collègues}}",
     "soldesVides": "Aucun type de congé n’est encore paramétré.",
     "demandesVides": "Aucune demande en cours.",
-    "demandeEtat": "— {statut}, déposée le {le}",
+    "demandeDeposee": "Déposée le {le}",
     "calendrierVide": "Rien de prévu ce mois-ci.",
     "calendrierAbsence": "{type}, du {debut} au {fin}",
     "calendrierFerie": "{libelle} — {date}",
@@ -1905,23 +2130,15 @@
   },
   "mesInformations": {
     "titre": "Mes informations",
-    "sousTitre": "Ce que l’entreprise enregistre à votre sujet. Vous pouvez corriger vos coordonnées vous-même.",
+    "sousTitre": "Ce que l’entreprise enregistre à votre sujet. Pour toute correction, adressez-vous aux ressources humaines.",
     "chargement": "Chargement de vos informations…",
     "retour": "Retour à Mon espace",
-    "enregistrer": "Enregistrer",
-    "enregistre": "Vos informations ont été enregistrées.",
     "sansValeur": "Non renseigné",
-    "aucunChampModifiable": "Votre entreprise n’a ouvert aucun champ à la modification. Adressez-vous aux ressources humaines pour toute correction.",
     "sections": {
       "identite": "Identité",
       "organisation": "Ma place dans l’entreprise",
       "coordonnees": "Mes coordonnées",
-      "urgence": "Personne à prévenir",
-      "personnalises": "Informations propres à l’entreprise"
-    },
-    "motifs": {
-      "reserve-rh": "Modifiable par les ressources humaines uniquement.",
-      "non-ouvert": "Votre entreprise n’a pas ouvert ce champ : adressez-vous aux ressources humaines."
+      "urgence": "Personne à prévenir"
     },
     "champs": {
       "matricule": "Matricule",
@@ -1944,13 +2161,20 @@
       "pays": "Pays",
       "contactUrgenceNom": "Nom",
       "contactUrgenceLien": "Lien de parenté",
-      "contactUrgenceTelephone": "Téléphone"
+      "contactUrgenceTelephone": "Téléphone",
+      "genre": "Genre",
+      "dateNaissance": "Date de naissance",
+      "equipe": "Équipe"
     },
     "statuts": {
       "pre_onboarding": "Pré-intégration",
       "active": "En poste",
       "notice": "En préavis",
       "left": "Parti"
+    },
+    "genres": {
+      "female": "Femme",
+      "male": "Homme"
     }
   },
   "monEquipe": {
@@ -2080,7 +2304,7 @@
     "aucune": "Aucune campagne pour le moment.",
     "nouvelle": "Nouvelle campagne",
     "retourListe": "Revenir à la liste",
-    "resumeListe": "{statut} — grille {modele} — {evaluations} évaluation(s)",
+    "resumeListe": "Grille {modele} — {evaluations} évaluation(s)",
     "etapes": "Étapes de l’assistant",
     "etape": {
       "informations": "{rang}. Informations",
@@ -2195,6 +2419,7 @@
     },
     "cloturee": "Cette campagne est clôturée : vous la consultez.",
     "ouvrir": "Évaluer",
+    "consulter": "Consulter",
     "ouvrirPour": "Évaluer {nom}"
   },
   "saisieEvaluation": {
@@ -2513,7 +2738,7 @@
     "composition": {
       "titre": "Composition du chiffre",
       "chargement": "Chargement de la composition…",
-      "total": "{total} {ligne}",
+      "total": "{total, plural, one {# enregistrement} other {# enregistrements}} — {ligne}",
       "nonRecomposable": "le nombre de lignes n’est pas la valeur de l’indicateur",
       "legende": "Enregistrements composant {indicateur}",
       "vide": "Aucun enregistrement sur cette période.",
@@ -2786,28 +3011,22 @@
     "colonnePermission": "Permission",
     "sensibleCourt": "(sensible)",
     "case": "{permission} — {role}",
-    "voir": "Voir",
-    "editer": "Modifier",
-    "edition": "Rôle « {role} »",
-    "comptes": "{comptes} compte(s) actif(s) portent ce rôle.",
-    "lectureSeuleSysteme": "Un rôle système ne se modifie pas : dupliquez-le pour le personnaliser.",
+    "comptes": "{comptes, plural, =0 {Aucun compte actif ne porte ce rôle.} one {# compte actif porte ce rôle.} other {# comptes actifs portent ce rôle.}}",
+    "lectureSeuleSysteme": "Ce rôle est verrouillé : l’accès de tous les autres en dépend. Pour une variante, créez un rôle à partir de celui-ci.",
     "lectureSeuleDroit": "Vous pouvez consulter la matrice, pas la modifier.",
-    "dupliquer": "Dupliquer pour personnaliser",
-    "duplique": "Rôle dupliqué.",
-    "copieDe": "{role} (copie)",
-    "apercu": "Aperçu de l’impact",
-    "apercuPret": "Aperçu calculé.",
+    "dupliquer": "Créer à partir de ce rôle",
+    "apercu": "Vérifier avant d’enregistrer",
     "enregistrer": "Enregistrer",
     "enregistre": "Permissions enregistrées.",
     "fermer": "Fermer",
-    "impact": "{comptes} compte(s) concerné(s) · {ajoutees} permission(s) ajoutée(s), {retirees} retirée(s).",
+    "impact": "{comptes, plural, =0 {Aucun compte concerné} one {# compte concerné} other {# comptes concernés}} · {ajoutees, plural, one {# permission ajoutée} other {# permissions ajoutées}}, {retirees, plural, one {# retirée} other {# retirées}}.",
     "ajoutee": "Ajoutée : {permission}",
     "retiree": "Retirée : {permission}",
     "verrouillerait": "Ce changement laisserait l’entreprise sans personne pour configurer les rôles. Il sera refusé.",
     "confirmation": "Permissions sensibles",
     "avertissementSensible": "Ces permissions ouvrent sur des données confidentielles. Confirmez chacune d’elles pour l’accorder.",
     "jaccorde": "J’accorde {permission}",
-    "refusSysteme": "Un rôle système ne se modifie pas : dupliquez-le pour le personnaliser.",
+    "refusSysteme": "Ce rôle est verrouillé : créez un rôle à partir de celui-ci.",
     "refusVerrouillage": "Refusé : l’entreprise n’aurait plus personne pour configurer les rôles.",
     "refusConfirmation": "Confirmez chaque permission sensible avant de l’accorder.",
     "refusAttribue": "Ce rôle est encore attribué : retirez-le d’abord aux comptes qui le portent.",
@@ -2820,7 +3039,45 @@
       "site": "Site",
       "entreprise": "Entreprise",
       "plateforme": "Plateforme"
-    }
+    },
+    "sousTitre": "Choisissez un rôle, cochez ce qu’il permet, puis enregistrez. Chacun garde en plus les droits du rôle Employé.",
+    "vues": {
+      "legende": "Vues des rôles",
+      "roles": "Par rôle",
+      "matrice": "Vue d’ensemble"
+    },
+    "listeRoles": "Rôles de l’entreprise",
+    "resumeRole": "{permissions, plural, =0 {Aucune permission} one {# permission} other {# permissions}} · {comptes, plural, =0 {aucun compte} one {# compte} other {# comptes}}",
+    "etat": {
+      "personnalise": "Créé par vous",
+      "ajuste": "Ajusté",
+      "verrouille": "Verrouillé",
+      "fourni": "Fourni"
+    },
+    "porteeParDefaut": "Portée par défaut : {portee}.",
+    "lectureSeuleEmploye": "Tout le monde détient ce rôle : ses droits sont fixes. Pour en donner d’autres, attribuez un rôle supplémentaire.",
+    "retablir": "Rétablir les droits d’origine",
+    "supprimer": "Supprimer",
+    "supprimerTitre": "Supprimer le rôle « {role} » ?",
+    "supprimerDescription": "Un rôle encore attribué à un compte ne se supprime pas : retirez-le d’abord.",
+    "supprime": "Le rôle « {role} » est supprimé.",
+    "compte": "{accordees} sur {total}",
+    "toutAccorder": "Tout cocher",
+    "toutRetirer": "Tout décocher",
+    "toutAccorderDe": "Tout cocher : {domaine}",
+    "toutRetirerDe": "Tout décocher : {domaine}",
+    "aucuneTrouvee": "Aucune permission ne correspond à cette recherche.",
+    "changements": "{nombre, plural, one {# changement non enregistré} other {# changements non enregistrés}}",
+    "annuler": "Annuler",
+    "erreurApercu": "L’aperçu n’a pas pu être calculé. Réessayez.",
+    "nouveau": "Nouveau rôle",
+    "nouveauDescription": "Le rôle démarre avec les permissions d’un rôle existant ; vous les ajustez ensuite.",
+    "nom": "Nom du rôle",
+    "partirDe": "Partir de",
+    "creer": "Créer le rôle",
+    "cree": "Le rôle « {role} » est créé.",
+    "erreurNom": "Donnez un nom d’au moins 2 caractères.",
+    "refusNom": "Un rôle porte déjà ce nom."
   },
   "confidentialite": {
     "titre": "Données et confidentialité",
@@ -2907,12 +3164,14 @@
       "nouvelle": {
         "legende": "Enregistrer une demande",
         "titre": "Enregistrer une demande",
-        "employe": "Identifiant du dossier concerné",
+        "employe": "Employé concerné",
         "type": "Nature de la demande",
         "demandeur": "Qui demande",
         "recueLe": "Reçue le",
         "aide": "La date de réception est celle du courrier ou du courriel, pas celle de la saisie : c’est elle qui fait courir le délai.",
-        "enregistrer": "Enregistrer la demande"
+        "enregistrer": "Enregistrer la demande",
+        "choisirEmploye": "Choisir un employé",
+        "dossier": "{nom} — {matricule}"
       },
       "ouvertes": {
         "legende": "Demandes en cours",
@@ -3095,7 +3354,7 @@
     "candidat": "{nom} — {poste}",
     "changer": "Changer",
     "externeExplication": "Rien à saisir ici sur la personne recrutée : son dossier se crée à l'étape suivante, pré-rempli d'après ce poste.",
-    "commentaire": "Commentaire (facultatif)",
+    "commentaire": "Commentaire",
     "pourvoir": "Déclarer le poste pourvu",
     "competences": {
       "titre": "Compétences attendues sur ce poste",
@@ -3743,7 +4002,8 @@
     "export": {
       "titre": "Export pour la paie",
       "explication": "Le fichier contient les seules primes autorisées ou versées : matricule, nom, département, montant autorisé et exercice. L’export est consigné.",
-      "exercice": "Exercice (facultatif)",
+      "tousExercices": "Tous les exercices",
+      "exercice": "Exercice",
       "statut": "Statut",
       "tousStatuts": "Autorisées et versées",
       "bouton": "Exporter"
@@ -3816,7 +4076,9 @@
       "titre": "Mettre à jour",
       "avancement": "Avancement (%)",
       "commentaire": "Commentaire",
-      "envoyer": "Enregistrer la mise à jour"
+      "envoyer": "Enregistrer la mise à jour",
+      "inchange": "Inchangé",
+      "palier": "{palier} %"
     },
     "cloture": {
       "issue": "Issue",
@@ -3997,7 +4259,7 @@
       },
       "creationNonAutorisee": "Vous ne pouvez pas créer de compétence au référentiel ; choisissez-en une existante ou demandez aux RH.",
       "dejaTranchee": "Cette proposition a déjà été tranchée par {par}.",
-      "confirmeeParManager": "Cette compétence a été confirmée par le manager et ne se modifie plus ici.",
+      "lectureSeule": "Seuls le manager et les RH modifient les compétences.",
       "archivee": "Cette compétence est archivée.",
       "horsEchelle": "Ce niveau est hors de l’échelle de l’entreprise.",
       "libellePris": "Ce libellé existe déjà au référentiel : choisissez-le dans la liste."
@@ -4420,7 +4682,9 @@
       "departementId": "département",
       "siteId": "site",
       "gradeId": "grade",
-      "managerId": "manager"
+      "managerId": "manager",
+      "equipeId": "équipe",
+      "roleId": "rôle RH"
     },
     "aucuneValeur": "aucun",
     "ligne": "{champ} : {avant} → {apres}",
@@ -4456,5 +4720,20 @@
       "changement-annulation-reservee-demandeur": "Seul l’auteur de la demande peut la retirer ; vous pouvez la rejeter.",
       "motifTropCourt": "Le motif doit faire au moins {min} caractères."
     }
+  },
+  "selecteur": {
+    "choisir": "Choisir…",
+    "ajouterAutre": "+ Ajouter…",
+    "nouvelleValeur": "Nouvelle valeur",
+    "ajouter": "Ajouter",
+    "annuler": "Annuler",
+    "existeDeja": "« {nom} » existe déjà.",
+    "code": "Code",
+    "aideCode": "Attribué automatiquement.",
+    "choisirDevise": "Déduite du pays",
+    "choisirPays": "Choisir un pays",
+    "choisirVille": "Choisir une ville",
+    "ajouterVille": "+ Ajouter une ville…",
+    "paysDAbord": "Choisissez d’abord un pays"
   }
 }
