@@ -14,6 +14,7 @@ import { useListe } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch, apiTelecharger } from '@/lib/api';
+import { dateFr } from '@/lib/format';
 
 /**
  * Écran `EMP-DOC-001` — documents d'un dossier (HRP-045).
@@ -122,7 +123,7 @@ export function DocumentsEmploye({
                       {/* `CA-1` — la date de dépôt : « lequel est le dernier ? »
                       est la première question qu'on se pose devant deux
                       attestations du même nom. */}
-                      {t('deposeLe', { date: document.deposeLe.slice(0, 10) })}
+                      {t('deposeLe', { date: dateFr(document.deposeLe) })}
                       {document.sensibilite === 'NORMAL' ? null : (
                         <span className="border-border ml-2 rounded-full border px-2 py-0.5">
                           {t(`sensibilites.${document.sensibilite.toLowerCase()}`)}
@@ -179,7 +180,7 @@ export function DocumentsEmploye({
         non en permanence : c'est une vérification, pas une donnée de travail.
       */}
       {historique ? (
-        <div className="border-border space-y-2 rounded-md border p-3 text-sm">
+        <div className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4 text-sm">
           <h3 className="font-medium">{t('accesDe', { titre: historique.document.titre })}</h3>
           {historique.acces.length === 0 ? (
             <p className="text-muted-foreground">{t('aucunAcces')}</p>
@@ -188,7 +189,7 @@ export function DocumentsEmploye({
               {historique.acces.map((acces) => (
                 <li key={acces.id} className="text-muted-foreground">
                   {t('acces', {
-                    date: acces.consulteLe,
+                    date: dateFr(acces.consulteLe),
                     ip: acces.adresseIp ?? t('ipInconnue'),
                   })}
                 </li>

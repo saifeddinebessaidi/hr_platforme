@@ -84,6 +84,10 @@ const ESPACE: MonEspace = {
         employeId: 'e-1',
         typeCongeId: 't-cp',
         typeCode: 'CP',
+        typeNature: 'CONGE' as const,
+        titre: null,
+        heureDebutMinutes: null,
+        dureeMinutes: null,
         typeLibelle: 'Congé payé',
         typeCouleur: '#2e7d32',
         debut: '2027-06-07',
@@ -144,9 +148,9 @@ describe('MonEspaceEcran — CA-1 : les quatre zones', () => {
 
     expect(await screen.findByText('Bonjour Leïla')).toBeInTheDocument();
     expect(screen.getByText('A-001')).toBeInTheDocument();
-    expect(screen.getByText(/Sami Trabelsi — Directeur \(manager\)/)).toBeInTheDocument();
-    expect(screen.getByText('20 jour(s)')).toBeInTheDocument();
-    expect(screen.getByText(/Congé payé, du 2027-06-07 au 2027-06-08/)).toBeInTheDocument();
+    expect(screen.getByText('Directeur · Manager')).toBeInTheDocument();
+    expect(screen.getByText('20 j')).toBeInTheDocument();
+    expect(screen.getByText(/Congé payé.*07\/06\/2027.*08\/06\/2027/)).toBeInTheDocument();
 
     // Un seul appel : l'écran ne se construit pas par morceaux.
     expect(apiFetch).toHaveBeenCalledTimes(1);
@@ -158,7 +162,8 @@ describe('MonEspaceEcran — CA-1 : les quatre zones', () => {
 
     render(<MonEspaceEcran />);
 
-    expect(await screen.findByText(/— En attente, déposée le 2027-05-20/)).toBeInTheDocument();
+    expect(await screen.findByText(/20\/05\/2027/)).toBeInTheDocument();
+    expect(screen.getByText('En attente')).toBeInTheDocument();
   });
 });
 

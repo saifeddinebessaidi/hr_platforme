@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { useRessource } from '@/components/common/ressources';
 import { Button } from '@/components/ui/button';
+import { dateFr, moisFr } from '@/lib/format';
 
 /**
  * Mon calendrier — zone calendrier de Mon espace (HRP-072, `EXI-ESP-04`,
@@ -60,7 +61,7 @@ export function MonCalendrierEcran(): React.JSX.Element {
         <Button variant="outline" onClick={() => setMois(decaler(mien.mois, -1))}>
           {t('moisPrecedent')}
         </Button>
-        <span className="text-sm font-medium">{mien.mois}</span>
+        <span className="min-w-36 text-center font-semibold capitalize">{moisFr(mien.mois)}</span>
         <Button variant="outline" onClick={() => setMois(decaler(mien.mois, 1))}>
           {t('moisSuivant')}
         </Button>
@@ -93,8 +94,8 @@ function Grille({ calendrier }: { calendrier: MonCalendrier }): React.JSX.Elemen
   const decalage = premier ? indexDansLaSemaine(premier.date) : 0;
 
   return (
-    <table className="w-full table-fixed border-collapse text-sm">
-      <caption className="sr-only">{t('legende', { mois: calendrier.mois })}</caption>
+    <table className="border-border-soft bg-card shadow-card w-full table-fixed border-separate border-spacing-1 rounded-xl border p-3 text-sm">
+      <caption className="sr-only">{t('legende', { mois: moisFr(calendrier.mois) })}</caption>
       <thead>
         <tr>
           {JOURS_SEMAINE.map((jour) => (
@@ -110,7 +111,7 @@ function Grille({ calendrier }: { calendrier: MonCalendrier }): React.JSX.Elemen
             {semaine.map((jour, position) => (
               <td
                 key={jour?.date ?? `vide-${String(index)}-${String(position)}`}
-                className="border-border h-24 border p-1 align-top"
+                className="border-border-soft h-24 rounded-lg border p-1.5 align-top"
               >
                 {jour ? <Case jour={jour} calendrier={calendrier} /> : null}
               </td>
@@ -139,7 +140,14 @@ function Case({
       {jour.ferie ? <p className="text-muted-foreground text-xs">{jour.ferie}</p> : null}
 
       {miennesDuJour(jour, calendrier).map((absence) => (
-        <p key={absence.demandeId} className="truncate text-xs font-medium">
+        <p
+          key={absence.demandeId}
+          className={`truncate rounded px-1.5 py-0.5 text-xs font-medium ${
+            absence.statut === 'EN_ATTENTE'
+              ? 'bg-pending-surface text-pending-on-surface'
+              : 'bg-success-surface text-success-on-surface'
+          }`}
+        >
           {absence.statut === 'EN_ATTENTE'
             ? t('mienneEnAttente', { type: absence.typeLibelle })
             : t('mienne', { type: absence.typeLibelle })}
@@ -147,7 +155,10 @@ function Case({
       ))}
 
       {collequesDuJour(jour, calendrier).map((collegue) => (
-        <p key={collegue.employeId} className="text-muted-foreground truncate text-xs">
+        <p
+          key={collegue.employeId}
+          className="bg-muted text-muted-foreground truncate rounded px-1.5 py-0.5 text-xs"
+        >
           {t('absentCollegue', { nom: collegue.nom })}
         </p>
       ))}
@@ -172,7 +183,7 @@ function ListeParJour({ calendrier }: { calendrier: MonCalendrier }): React.JSX.
     <ul className="divide-border divide-y">
       {jours.map((jour) => (
         <li key={jour.date} className="space-y-1 py-2">
-          <span className="text-sm font-medium">{jour.date}</span>
+          <span className="text-sm font-medium">{dateFr(jour.date)}</span>
 
           {jour.ferie ? (
             <p className="text-muted-foreground text-xs">{t('ferie', { libelle: jour.ferie })}</p>

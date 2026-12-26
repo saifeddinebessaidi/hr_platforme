@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
 import {
   cheminListe,
@@ -35,6 +36,7 @@ import {
   useActions,
   useListe,
 } from './commun';
+import { dateFr } from '@/lib/format';
 
 /**
  * Onglet « Acquisition » de l'écran `CFG-LEA-001` (HRP-057).
@@ -85,7 +87,9 @@ export function OngletAcquisition({
   const grades = useListe<GradeFiche>(cheminListe('grades', false), 0);
 
   const [typeId, setTypeId] = React.useState('');
-  const typeChoisi = typeId || types.items[0]?.id || '';
+  // Seuls les types qui entament un solde s'acquièrent.
+  const acquis = types.items.filter((type) => type.decompteLeSolde);
+  const typeChoisi = typeId || acquis[0]?.id || '';
 
   const regles = useListe<RegleAcquisitionFiche>(
     typeChoisi === '' ? '/conges/types' : `/conges/regles?typeCongeId=${typeChoisi}`,
@@ -159,7 +163,7 @@ export function OngletAcquisition({
   };
 
   const colonnes: readonly DataTableColumn<RegleAcquisitionFiche>[] = [
-    { key: 'dateEffet', header: t('colonnes.dateEffet'), cell: (ligne) => ligne.dateEffet },
+    { key: 'dateEffet', header: t('colonnes.dateEffet'), cell: (ligne) => dateFr(ligne.dateEffet) },
     {
       key: 'version',
       header: t('colonnes.version'),
@@ -207,18 +211,13 @@ export function OngletAcquisition({
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <FormField id="acquisition-type" label={t('champs.typeConge')}>
-          <select
-            id="acquisition-type"
-            className="border-input bg-background h-9 rounded-md border px-3 text-sm"
-            value={typeChoisi}
-            onChange={(evenement) => setTypeId(evenement.target.value)}
-          >
-            {types.items.map((type) => (
+          <Select value={typeChoisi} onChange={(evenement) => setTypeId(evenement.target.value)}>
+            {acquis.map((type) => (
               <option key={type.id} value={type.id}>
                 {type.libelle}
               </option>
             ))}
-          </select>
+          </Select>
         </FormField>
 
         {peutConfigurer && typeChoisi !== '' ? (
@@ -237,7 +236,7 @@ export function OngletAcquisition({
 
       <BandeauActions erreur={saisie ? null : actions.erreur} succes={actions.succes} />
 
-      {types.items.length === 0 ? (
+      {acquis.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t('acquisition.sansType')}</p>
       ) : (
         <DataTable
@@ -263,9 +262,7 @@ export function OngletAcquisition({
 
           <div className="space-y-3">
             <FormField id="regle-cible" label={t('champs.cible')} hint={t('champs.aideCible')}>
-              <select
-                id="regle-cible"
-                className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+              <Select
                 value={saisie?.cible ?? 'TOUS'}
                 onChange={(evenement) => {
                   setApercu(null);
@@ -279,14 +276,12 @@ export function OngletAcquisition({
                     {t(`cibles.${cible.toLowerCase()}`)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </FormField>
 
             {saisie && saisie.cible !== 'TOUS' ? (
               <FormField id="regle-cible-id" label={t('champs.population')} required>
-                <select
-                  id="regle-cible-id"
-                  className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+                <Select
                   value={saisie.cibleId}
                   onChange={(evenement) => {
                     setApercu(null);
@@ -299,14 +294,12 @@ export function OngletAcquisition({
                       {ligne.nom}
                     </option>
                   ))}
-                </select>
+                </Select>
               </FormField>
             ) : null}
 
             <FormField id="regle-mode" label={t('champs.mode')}>
-              <select
-                id="regle-mode"
-                className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+              <Select
                 value={saisie?.mode ?? 'FORFAIT_ANNUEL'}
                 onChange={(evenement) => {
                   setApercu(null);
@@ -320,7 +313,7 @@ export function OngletAcquisition({
                     {t(`modes.${mode.toLowerCase()}`)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </FormField>
 
             {saisie?.mode === 'ANCIENNETE' ? (

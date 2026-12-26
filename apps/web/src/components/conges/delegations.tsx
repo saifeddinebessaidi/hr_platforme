@@ -147,7 +147,7 @@ function ListeDelegations({
           {liste.map((d) => (
             <li
               key={d.id}
-              className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm"
+              className="border-border-soft bg-card shadow-card flex flex-wrap items-center gap-2 rounded-xl border p-4 text-sm"
             >
               <span>
                 {t('ligne', { delegant: d.delegant.nom, delegataire: d.delegataire.nom })}
@@ -226,7 +226,10 @@ function CreationDelegation({
   };
 
   return (
-    <form className="space-y-3 rounded-md border p-4" onSubmit={(e) => void soumettre(e)}>
+    <form
+      className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4"
+      onSubmit={(e) => void soumettre(e)}
+    >
       {pourAutrui ? (
         <ChoixPersonne libelle={t('delegant')} choisi={delegant} onChoisir={setDelegant} />
       ) : null}

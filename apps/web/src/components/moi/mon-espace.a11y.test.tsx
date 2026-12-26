@@ -124,7 +124,13 @@ const MES_INFORMATIONS: MesInformations<EmployeFiche> = {
     coordonneesLisibles: true,
     telephone: '+216 20 000 000',
   } as unknown as EmployeFiche,
-  rattachements: { departement: 'Produit', site: 'Tunis', grade: null, manager: null },
+  rattachements: {
+    departement: 'Produit',
+    equipe: 'Web',
+    site: 'Tunis',
+    grade: null,
+    manager: null,
+  },
   sections: [
     {
       id: 'identite',
@@ -173,11 +179,11 @@ describe('Accessibilité des écrans de Mon espace — CA-6', () => {
     attendreAucuneViolation(container, 'EMP-ESP-001');
   });
 
-  it('EMP-ESP-002 — Mes informations, champs ouverts et fermés', async () => {
+  it('EMP-ESP-002 — Mes informations, en consultation', async () => {
     apiFetch.mockResolvedValue(MES_INFORMATIONS);
     const { container } = render(<MesInformationsEcran />);
 
-    await screen.findByLabelText(/Matricule/);
+    await screen.findByText('Matricule');
     attendreAucuneViolation(container, 'EMP-ESP-002');
   });
 

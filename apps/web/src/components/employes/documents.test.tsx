@@ -202,6 +202,6 @@ describe('DocumentsEmploye — rangement par catégorie (HRP-073)', () => {
     router([{ ...CONTRAT, deposeLe: '2027-06-01T08:00:00.000Z' }]);
     rendre();
 
-    expect(await screen.findByText(/Déposé le 2027-06-01/)).toBeInTheDocument();
+    expect(await screen.findByText(/Déposé le 01\/06\/2027/)).toBeInTheDocument();
   });
 });

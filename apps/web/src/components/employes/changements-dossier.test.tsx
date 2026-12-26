@@ -46,7 +46,9 @@ describe('FileChangements', () => {
 
   it('montre l’avant et l’après, puis approuve', async () => {
     apiFetch.mockImplementation((_chemin: string, appel?: { method?: string }) =>
-      Promise.resolve(appel?.method === 'POST' ? changement({ statut: 'APPROUVEE' }) : [changement()]),
+      Promise.resolve(
+        appel?.method === 'POST' ? changement({ statut: 'APPROUVEE' }) : [changement()],
+      ),
     );
     render(<FileChangements />);
 
@@ -77,7 +79,9 @@ describe('FileChangements', () => {
 
   it('un rejet ne part pas sans un motif de dix caractères', async () => {
     apiFetch.mockImplementation((_chemin: string, appel?: { method?: string }) =>
-      Promise.resolve(appel?.method === 'POST' ? changement({ statut: 'REJETEE' }) : [changement()]),
+      Promise.resolve(
+        appel?.method === 'POST' ? changement({ statut: 'REJETEE' }) : [changement()],
+      ),
     );
     render(<FileChangements />);
 
@@ -129,7 +133,9 @@ describe('ChangementEnAttente', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Retirer ma demande' }));
     await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Un changement attend d’être approuvé' })).toBeNull(),
+      expect(
+        screen.queryByRole('heading', { name: 'Un changement attend d’être approuvé' }),
+      ).toBeNull(),
     );
     expect(apiFetch).toHaveBeenCalledWith('/employes/changements/c-1/annuler', {
       method: 'POST',

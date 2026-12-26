@@ -1,10 +1,19 @@
 'use client';
 
-import { MODES_DECOMPTE, type TypeCongeFiche } from '@hrp/shared';
+import {
+  CRENEAUX_AUTORISATION,
+  NATURES_CONGE,
+  PALETTE_CONGES,
+  PLAFOND_JOURNALIER_MAX_MINUTES,
+  type NatureConge,
+  type TypeCongeFiche,
+} from '@hrp/shared';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { DataTable, type DataTableColumn } from '@/components/common/data-table';
+import { ChampCode } from '@/components/common/champ-code';
 import { FormField } from '@/components/common/form-field';
+import { SelecteurAjout } from '@/components/common/selecteur-ajout';
 import { BandeauActions, BoutonsDeLigne } from '@/components/organisation/elements';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,50 +25,136 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
-import { cheminListe, enJours, useActions, useListe } from './commun';
+import { cn } from '@/lib/utils';
+import { BadgeStatut } from '@/components/ui/badge';
+import { cheminListe, dureesPossibles, enHeures, enJours, useActions, useListe } from './commun';
 
 /**
  * Onglet « Types de congés » de l'écran `CFG-LEA-001` (HRP-057).
  *
- * Les cinq indicateurs de comportement se cochent **indépendamment**
- * (`HRP-056`, CA-1) : c'est le fond du paramétrage, et les regrouper en
- * « profils » prédéfinis reviendrait à coder en dur les politiques qu'on
- * voulait précisément rendre configurables.
- *
- * Le **plafond de report ne s'affiche qu'avec le report** : un champ actif
- * sous une case décochée laisse saisir une valeur que le serveur refusera.
+ * On choisit d'abord un **libellé**, et sa nature décide des réglages montrés :
+ * un congé s'acquiert, une maladie se plafonne en jours par an, une
+ * autorisation se compte en heures. Un réglage sans objet ne s'affiche pas, et
+ * ne part pas au serveur.
  */
 
+/** Les libellés proposés, et ce que chacun est. */
+const LIBELLES: readonly { libelle: string; nature: NatureConge }[] = [
+  { libelle: 'Congé', nature: 'CONGE' },
+  { libelle: 'Congé maladie', nature: 'MALADIE' },
+  { libelle: 'Autorisation', nature: 'AUTORISATION' },
+];
+
 interface Saisie {
-  code: string;
   libelle: string;
+  /** `null` tant qu'aucun libellé n'est choisi : rien à régler encore. */
+  nature: NatureConge | null;
+  /** Libellé écrit à la main : sa nature reste à dire. */
+  libre: boolean;
   couleur: string;
+  acquisitionMode: 'MENSUEL' | 'FORFAIT_ANNUEL';
+  acquisitionJours: string;
   decompteLeSolde: boolean;
   justificatifRequis: boolean;
   visibleDesCollegues: boolean;
   reportable: boolean;
   plafondReportJours: string;
-  modeDecompte: (typeof MODES_DECOMPTE)[number];
+  plafondAnnuelJours: string;
+  plafondJournalierMinutes: number;
+  creneauMinutes: number;
   preavisJours: string;
   derogationPreavisAutorisee: boolean;
   regularisationAutorisee: boolean;
 }
 
 const VIDE: Saisie = {
-  code: '',
   libelle: '',
-  couleur: '#2e7d32',
+  nature: null,
+  libre: false,
+  couleur: PALETTE_CONGES[0],
+  acquisitionMode: 'MENSUEL',
+  acquisitionJours: '1',
   decompteLeSolde: true,
   justificatifRequis: false,
   visibleDesCollegues: true,
   reportable: false,
   plafondReportJours: '',
-  modeDecompte: 'OUVRE',
+  plafondAnnuelJours: '',
+  plafondJournalierMinutes: 120,
+  creneauMinutes: 30,
   preavisJours: '0',
   derogationPreavisAutorisee: false,
   regularisationAutorisee: false,
 };
+
+/** Les réglages de départ d'une nature ; tous restent modifiables. */
+const DEPART: Readonly<Record<NatureConge, Partial<Saisie>>> = {
+  CONGE: { decompteLeSolde: true, justificatifRequis: false, regularisationAutorisee: false },
+  // Une maladie se déclare souvent après coup, et avec un certificat.
+  MALADIE: { decompteLeSolde: false, justificatifRequis: true, regularisationAutorisee: true },
+  AUTORISATION: { decompteLeSolde: false, justificatifRequis: false },
+  AUTRE: { decompteLeSolde: false },
+};
+
+const demiJourneesDe = (jours: string): number | null =>
+  jours.trim() === '' ? null : Math.round(Number(jours) * 2);
+
+function saisieDe(ligne: TypeCongeFiche): Saisie {
+  return {
+    ...VIDE,
+    libelle: ligne.libelle,
+    nature: ligne.nature,
+    couleur: ligne.couleur,
+    decompteLeSolde: ligne.decompteLeSolde,
+    justificatifRequis: ligne.justificatifRequis,
+    visibleDesCollegues: ligne.visibleDesCollegues,
+    reportable: ligne.reportable,
+    plafondReportJours: enSaisie(ligne.plafondReportDemiJournees),
+    plafondAnnuelJours: enSaisie(ligne.plafondAnnuelDemiJournees),
+    plafondJournalierMinutes: ligne.plafondJournalierMinutes ?? VIDE.plafondJournalierMinutes,
+    creneauMinutes: ligne.creneauMinutes ?? VIDE.creneauMinutes,
+    preavisJours: String(ligne.preavisJours),
+    derogationPreavisAutorisee: ligne.derogationPreavisAutorisee,
+    regularisationAutorisee: ligne.regularisationAutorisee,
+  };
+}
+
+/** Une quantité pour un champ numérique, qui attend un point décimal. */
+function enSaisie(demiJournees: number | null): string {
+  return demiJournees === null ? '' : String(demiJournees / 2);
+}
+
+/** Le corps envoyé : seulement ce que la nature admet. */
+function corpsDe(saisie: Saisie, nature: NatureConge, creation: boolean): Record<string, unknown> {
+  const autorisation = nature === 'AUTORISATION';
+  const decompte = nature === 'CONGE' || (nature === 'AUTRE' && saisie.decompteLeSolde);
+  const reportable = decompte && saisie.reportable;
+  const acquisition = demiJourneesDe(saisie.acquisitionJours);
+
+  return {
+    libelle: saisie.libelle,
+    nature,
+    couleur: saisie.couleur,
+    decompteLeSolde: decompte,
+    justificatifRequis: saisie.justificatifRequis,
+    visibleDesCollegues: saisie.visibleDesCollegues,
+    // `null` et non l'omission : retirer le report doit effacer son plafond.
+    reportable,
+    plafondReportDemiJournees: reportable ? demiJourneesDe(saisie.plafondReportJours) : null,
+    plafondAnnuelDemiJournees:
+      nature === 'MALADIE' || nature === 'AUTRE' ? demiJourneesDe(saisie.plafondAnnuelJours) : null,
+    plafondJournalierMinutes: autorisation ? saisie.plafondJournalierMinutes : null,
+    creneauMinutes: autorisation ? saisie.creneauMinutes : null,
+    preavisJours: Math.max(0, Math.round(Number(saisie.preavisJours.trim() || '0'))),
+    derogationPreavisAutorisee: saisie.derogationPreavisAutorisee,
+    regularisationAutorisee: saisie.regularisationAutorisee,
+    ...(creation && decompte && acquisition !== null && acquisition > 0
+      ? { acquisition: { mode: saisie.acquisitionMode, valeurDemiJournees: acquisition } }
+      : {}),
+  };
+}
 
 export function OngletTypes({
   peutConfigurer,
@@ -88,24 +183,8 @@ export function OngletTypes({
     if (!edition) return;
     const { type, saisie } = edition;
 
-    const plafond = saisie.plafondReportJours.trim();
-    const corps = {
-      libelle: saisie.libelle,
-      couleur: saisie.couleur,
-      decompteLeSolde: saisie.decompteLeSolde,
-      justificatifRequis: saisie.justificatifRequis,
-      visibleDesCollegues: saisie.visibleDesCollegues,
-      reportable: saisie.reportable,
-      // `null` et non l'omission : décocher le report doit effacer le plafond,
-      // et un champ omis laisserait la valeur d'avant, que le serveur refuse.
-      plafondReportDemiJournees:
-        saisie.reportable && plafond.length > 0 ? Math.round(Number(plafond) * 2) : null,
-      modeDecompte: saisie.modeDecompte,
-      preavisJours: Math.max(0, Math.round(Number(saisie.preavisJours.trim() || '0'))),
-      derogationPreavisAutorisee: saisie.derogationPreavisAutorisee,
-      regularisationAutorisee: saisie.regularisationAutorisee,
-      ...(type ? {} : { code: saisie.code }),
-    };
+    if (saisie.nature === null) return;
+    const corps = corpsDe(saisie, saisie.nature, type === null);
 
     const ok = await actions.agir(
       () =>
@@ -140,7 +219,7 @@ export function OngletTypes({
         <span className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="inline-block size-3 rounded-full"
+            className="inline-block size-4 rounded-[3px]"
             style={{ backgroundColor: ligne.couleur }}
           />
           {ligne.libelle}
@@ -152,7 +231,19 @@ export function OngletTypes({
       header: t('colonnes.comportement'),
       cell: (ligne) => {
         const dits = [
-          ligne.decompteLeSolde ? t('indicateurs.decompte') : t('indicateurs.sansDecompte'),
+          ...(ligne.nature === 'AUTORISATION'
+            ? [
+                t('indicateurs.heures', {
+                  plafond: enHeures(ligne.plafondJournalierMinutes ?? 0),
+                  creneau: enHeures(ligne.creneauMinutes ?? 0),
+                }),
+              ]
+            : [ligne.decompteLeSolde ? t('indicateurs.decompte') : t('indicateurs.sansDecompte')]),
+          ...(ligne.plafondAnnuelDemiJournees === null
+            ? []
+            : [
+                t('indicateurs.plafondAnnuel', { jours: enJours(ligne.plafondAnnuelDemiJournees) }),
+              ]),
           ...(ligne.justificatifRequis ? [t('indicateurs.justificatif')] : []),
           ...(ligne.visibleDesCollegues ? [] : [t('indicateurs.discret')]),
           ...(ligne.reportable
@@ -164,7 +255,6 @@ export function OngletTypes({
                     }),
               ]
             : []),
-          t(`modesDecompte.${ligne.modeDecompte.toLowerCase()}`),
         ];
         return dits.join(' · ');
       },
@@ -172,7 +262,11 @@ export function OngletTypes({
     {
       key: 'statut',
       header: t('colonnes.statut'),
-      cell: (ligne) => t(`statuts.${ligne.statut.toLowerCase()}`),
+      cell: (ligne) => (
+        <BadgeStatut statut={ligne.statut}>
+          {t(`statuts.${ligne.statut.toLowerCase()}`)}
+        </BadgeStatut>
+      ),
     },
   ];
 
@@ -207,28 +301,7 @@ export function OngletTypes({
                   statut={ligne.statut}
                   enCours={actions.enCours}
                   nom={ligne.libelle}
-                  onModifier={() =>
-                    setEdition({
-                      type: ligne,
-                      saisie: {
-                        code: ligne.code,
-                        libelle: ligne.libelle,
-                        couleur: ligne.couleur,
-                        decompteLeSolde: ligne.decompteLeSolde,
-                        justificatifRequis: ligne.justificatifRequis,
-                        visibleDesCollegues: ligne.visibleDesCollegues,
-                        reportable: ligne.reportable,
-                        plafondReportJours:
-                          ligne.plafondReportDemiJournees === null
-                            ? ''
-                            : enJours(ligne.plafondReportDemiJournees),
-                        modeDecompte: ligne.modeDecompte,
-                        preavisJours: String(ligne.preavisJours),
-                        derogationPreavisAutorisee: ligne.derogationPreavisAutorisee,
-                        regularisationAutorisee: ligne.regularisationAutorisee,
-                      },
-                    })
-                  }
+                  onModifier={() => setEdition({ type: ligne, saisie: saisieDe(ligne) })}
                   onArchiver={() => void changerStatut(ligne, 'ARCHIVED')}
                   onReactiver={() => void changerStatut(ligne, 'ACTIVE')}
                   onSupprimer={() => void supprimer(ligne)}
@@ -249,82 +322,276 @@ export function OngletTypes({
 
           <BandeauActions erreur={actions.erreur} succes={null} />
 
-          <div className="space-y-3">
-            {edition?.type ? null : (
-              <FormField
-                id="type-code"
-                label={t('champs.code')}
-                hint={t('champs.aideCode')}
-                required
-              >
-                <Input
-                  value={edition?.saisie.code ?? ''}
-                  onChange={(evenement) => majSaisie({ code: evenement.target.value })}
-                />
-              </FormField>
+          {edition ? (
+            <Reglages
+              type={edition.type}
+              saisie={edition.saisie}
+              existants={items}
+              onChange={majSaisie}
+            />
+          ) : null}
+
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setEdition(null)}>
+              {t('actions.annuler')}
+            </Button>
+            <Button
+              type="button"
+              disabled={actions.enCours || edition?.saisie.nature == null}
+              onClick={() => void enregistrer()}
+            >
+              {t('actions.enregistrer')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+/** Les réglages d'un type : le libellé d'abord, puis ce que sa nature appelle. */
+function Reglages({
+  type,
+  saisie,
+  existants,
+  onChange,
+}: {
+  type: TypeCongeFiche | null;
+  saisie: Saisie;
+  existants: readonly TypeCongeFiche[];
+  onChange: (champ: Partial<Saisie>) => void;
+}): React.JSX.Element {
+  const t = useTranslations('conges.parametres');
+  const { nature } = saisie;
+  const autres = existants.filter((ligne) => ligne.id !== type?.id).map((ligne) => ligne.libelle);
+  const decompte = nature === 'CONGE' || (nature === 'AUTRE' && saisie.decompteLeSolde);
+  const preavis = Number(saisie.preavisJours || '0') > 0;
+
+  const choisirLibelle = (libelle: string): void => {
+    const propose = LIBELLES.find((ligne) => ligne.libelle === libelle);
+    // En modification, la nature ne change pas : des demandes la suivent.
+    if (type) onChange({ libelle });
+    else if (propose) {
+      onChange({ libelle, libre: false, nature: propose.nature, ...DEPART[propose.nature] });
+    } else onChange({ libelle, libre: libelle !== '', nature: null });
+  };
+
+  return (
+    <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField id="type-libelle" label={t('champs.libelle')} required>
+          <SelecteurAjout
+            value={saisie.libelle}
+            options={LIBELLES.filter(({ libelle }) => !autres.includes(libelle)).map(
+              ({ libelle }) => ({ value: libelle, label: libelle }),
             )}
+            dejaPris={autres}
+            onChange={choisirLibelle}
+            onAjouter={choisirLibelle}
+          />
+        </FormField>
+        <ChampCode id="type-code" chemin="/conges/types/prochain-code" valeur={type?.code} />
+      </div>
 
-            <FormField id="type-libelle" label={t('champs.libelle')} required>
-              <Input
-                value={edition?.saisie.libelle ?? ''}
-                onChange={(evenement) => majSaisie({ libelle: evenement.target.value })}
-              />
-            </FormField>
+      {saisie.libre ? (
+        <FormField
+          id="type-nature"
+          label={t('champs.nature')}
+          hint={t('champs.aideNature')}
+          required
+        >
+          <Select
+            value={nature ?? ''}
+            onChange={(evenement) => {
+              const choisie = NATURES_CONGE.find((valeur) => valeur === evenement.target.value);
+              onChange(choisie ? { nature: choisie, ...DEPART[choisie] } : { nature: null });
+            }}
+          >
+            <option value="">{t('champs.choisir')}</option>
+            {NATURES_CONGE.map((valeur) => (
+              <option key={valeur} value={valeur}>
+                {t(`natures.${valeur.toLowerCase()}`)}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+      ) : null}
 
-            <FormField id="type-couleur" label={t('champs.couleur')}>
-              <Input
-                type="color"
-                className="h-9 w-20 p-1"
-                value={edition?.saisie.couleur ?? '#2e7d32'}
-                onChange={(evenement) => majSaisie({ couleur: evenement.target.value })}
-              />
-            </FormField>
+      <Palette valeur={saisie.couleur} onChange={(couleur) => onChange({ couleur })} />
 
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">{t('types.legendeIndicateurs')}</legend>
-
+      {nature === null ? (
+        <p className="text-muted-foreground text-sm">{t('types.choisirLibelle')}</p>
+      ) : (
+        <>
+          <Bloc titre={t(`types.reglages.${nature.toLowerCase()}`)}>
+            {nature === 'AUTRE' ? (
               <Case
                 id="type-decompte"
                 label={t('champs.decompteLeSolde')}
-                coche={edition?.saisie.decompteLeSolde ?? true}
-                onChange={(coche) => majSaisie({ decompteLeSolde: coche })}
+                coche={saisie.decompteLeSolde}
+                onChange={(coche) => onChange({ decompteLeSolde: coche })}
               />
-              <Case
-                id="type-justificatif"
-                label={t('champs.justificatifRequis')}
-                coche={edition?.saisie.justificatifRequis ?? false}
-                onChange={(coche) => majSaisie({ justificatifRequis: coche })}
-              />
-              <Case
-                id="type-visible"
-                label={t('champs.visibleDesCollegues')}
-                aide={t('champs.aideVisible')}
-                coche={edition?.saisie.visibleDesCollegues ?? true}
-                onChange={(coche) => majSaisie({ visibleDesCollegues: coche })}
-              />
-              <Case
-                id="type-report"
-                label={t('champs.reportable')}
-                coche={edition?.saisie.reportable ?? false}
-                onChange={(coche) =>
-                  majSaisie(
-                    coche ? { reportable: true } : { reportable: false, plafondReportJours: '' },
-                  )
-                }
-              />
-              {/*
-                `HRP-061`, CA-6 — la régularisation est l'exception : une
-                absence déclarée après coup échappe à tout arbitrage.
-              */}
-              <Case
-                id="type-regularisation"
-                label={t('champs.regularisationAutorisee')}
-                aide={t('champs.aideRegularisation')}
-                coche={edition?.saisie.regularisationAutorisee ?? false}
-                onChange={(coche) => majSaisie({ regularisationAutorisee: coche })}
-              />
-            </fieldset>
+            ) : null}
 
+            {decompte && type === null ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField id="type-acquisition" label={t('champs.acquisition')}>
+                  <Select
+                    value={saisie.acquisitionMode}
+                    onChange={(evenement) =>
+                      onChange(
+                        evenement.target.value === 'MENSUEL'
+                          ? { acquisitionMode: 'MENSUEL', acquisitionJours: '1' }
+                          : { acquisitionMode: 'FORFAIT_ANNUEL', acquisitionJours: '21' },
+                      )
+                    }
+                  >
+                    <option value="MENSUEL">{t('acquisitions.mensuel')}</option>
+                    <option value="FORFAIT_ANNUEL">{t('acquisitions.annuel')}</option>
+                  </Select>
+                </FormField>
+                <FormField
+                  id="type-acquisition-jours"
+                  label={t(
+                    saisie.acquisitionMode === 'MENSUEL'
+                      ? 'champs.joursParMois'
+                      : 'champs.joursParAn',
+                  )}
+                  hint={
+                    saisie.acquisitionMode === 'MENSUEL'
+                      ? t('champs.soitParAn', {
+                          jours: String(Number(saisie.acquisitionJours || '0') * 12).replace(
+                            '.',
+                            ',',
+                          ),
+                        })
+                      : undefined
+                  }
+                  required
+                >
+                  <Input
+                    type="number"
+                    min={0.5}
+                    step={0.5}
+                    value={saisie.acquisitionJours}
+                    onChange={(evenement) => onChange({ acquisitionJours: evenement.target.value })}
+                  />
+                </FormField>
+              </div>
+            ) : null}
+            {decompte && type !== null ? (
+              <p className="text-muted-foreground text-sm">{t('types.acquisitionAilleurs')}</p>
+            ) : null}
+
+            {nature === 'MALADIE' || nature === 'AUTRE' ? (
+              <FormField
+                id="type-plafond-annuel"
+                label={t('champs.plafondAnnuel')}
+                hint={t('champs.aidePlafondAnnuel')}
+              >
+                <Input
+                  type="number"
+                  min={0.5}
+                  step={0.5}
+                  value={saisie.plafondAnnuelJours}
+                  onChange={(evenement) => onChange({ plafondAnnuelJours: evenement.target.value })}
+                />
+              </FormField>
+            ) : null}
+
+            {nature === 'AUTORISATION' ? (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField id="type-creneau" label={t('champs.creneau')} required>
+                    <Select
+                      value={saisie.creneauMinutes}
+                      onChange={(evenement) => {
+                        const creneau = Number(evenement.target.value);
+                        onChange({
+                          creneauMinutes: creneau,
+                          // Le plafond reste un multiple du créneau.
+                          plafondJournalierMinutes: Math.max(
+                            creneau,
+                            Math.trunc(saisie.plafondJournalierMinutes / creneau) * creneau,
+                          ),
+                        });
+                      }}
+                    >
+                      {CRENEAUX_AUTORISATION.map((minutes) => (
+                        <option key={minutes} value={minutes}>
+                          {enHeures(minutes)}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                  <FormField id="type-plafond-heures" label={t('champs.plafondHeures')} required>
+                    <Select
+                      value={saisie.plafondJournalierMinutes}
+                      onChange={(evenement) =>
+                        onChange({ plafondJournalierMinutes: Number(evenement.target.value) })
+                      }
+                    >
+                      {dureesPossibles(saisie.creneauMinutes, PLAFOND_JOURNALIER_MAX_MINUTES).map(
+                        (minutes) => (
+                          <option key={minutes} value={minutes}>
+                            {enHeures(minutes)}
+                          </option>
+                        ),
+                      )}
+                    </Select>
+                  </FormField>
+                </div>
+                {/* Ce que l'employé verra : la règle se comprend sur ses choix. */}
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium">{t('types.dureesProposees')}</p>
+                  <ul className="flex flex-wrap gap-1.5">
+                    {dureesPossibles(saisie.creneauMinutes, saisie.plafondJournalierMinutes).map(
+                      (minutes) => (
+                        <li key={minutes} className="bg-muted rounded-md px-2 py-1 text-xs">
+                          {enHeures(minutes)}
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                  <p className="text-muted-foreground text-xs">{t('types.titreEtMotif')}</p>
+                </div>
+              </>
+            ) : null}
+
+            {decompte ? (
+              <>
+                <Case
+                  id="type-report"
+                  label={t('champs.reportable')}
+                  coche={saisie.reportable}
+                  onChange={(coche) =>
+                    onChange(
+                      coche ? { reportable: true } : { reportable: false, plafondReportJours: '' },
+                    )
+                  }
+                />
+                {saisie.reportable ? (
+                  <FormField
+                    id="type-plafond"
+                    label={t('champs.plafondReport')}
+                    hint={t('champs.aidePlafond')}
+                  >
+                    <Input
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      value={saisie.plafondReportJours}
+                      onChange={(evenement) =>
+                        onChange({ plafondReportJours: evenement.target.value })
+                      }
+                    />
+                  </FormField>
+                ) : null}
+              </>
+            ) : null}
+          </Bloc>
+
+          <Bloc titre={t('types.reglesDemande')}>
             <FormField
               id="type-preavis"
               label={t('champs.preavisJours')}
@@ -335,11 +602,11 @@ export function OngletTypes({
                 min={0}
                 max={365}
                 step={1}
-                value={edition?.saisie.preavisJours ?? '0'}
+                value={saisie.preavisJours}
                 onChange={(evenement) =>
-                  majSaisie(
-                    // Décocher la dérogation en même temps : elle ne lève que
-                    // ce qui existe, et le serveur la refuse sans préavis.
+                  onChange(
+                    // Une dérogation ne lève que ce qui existe : sans préavis,
+                    // le serveur la refuse.
                     Number(evenement.target.value) > 0
                       ? { preavisJours: evenement.target.value }
                       : { preavisJours: evenement.target.value, derogationPreavisAutorisee: false },
@@ -347,68 +614,93 @@ export function OngletTypes({
                 }
               />
             </FormField>
-
-            {Number(edition?.saisie.preavisJours ?? '0') > 0 ? (
+            {preavis ? (
               <Case
                 id="type-derogation"
                 label={t('champs.derogationPreavisAutorisee')}
                 aide={t('champs.aideDerogation')}
-                coche={edition?.saisie.derogationPreavisAutorisee ?? false}
-                onChange={(coche) => majSaisie({ derogationPreavisAutorisee: coche })}
+                coche={saisie.derogationPreavisAutorisee}
+                onChange={(coche) => onChange({ derogationPreavisAutorisee: coche })}
               />
             ) : null}
-
-            {edition?.saisie.reportable ? (
-              <FormField
-                id="type-plafond"
-                label={t('champs.plafondReport')}
-                hint={t('champs.aidePlafond')}
-              >
-                <Input
-                  type="number"
-                  min={0}
-                  step={0.5}
-                  value={edition.saisie.plafondReportJours}
-                  onChange={(evenement) =>
-                    majSaisie({ plafondReportJours: evenement.target.value })
-                  }
-                />
-              </FormField>
-            ) : null}
-
-            <FormField
-              id="type-mode"
-              label={t('champs.modeDecompte')}
-              hint={t('champs.aideModeDecompte')}
-            >
-              <select
-                id="type-mode"
-                className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
-                value={edition?.saisie.modeDecompte ?? 'OUVRE'}
-                onChange={(evenement) =>
-                  majSaisie({ modeDecompte: evenement.target.value as Saisie['modeDecompte'] })
-                }
-              >
-                {MODES_DECOMPTE.map((mode) => (
-                  <option key={mode} value={mode}>
-                    {t(`modesDecompte.${mode.toLowerCase()}`)}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setEdition(null)}>
-              {t('actions.annuler')}
-            </Button>
-            <Button type="button" disabled={actions.enCours} onClick={() => void enregistrer()}>
-              {t('actions.enregistrer')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <Case
+              id="type-justificatif"
+              label={t('champs.justificatifRequis')}
+              coche={saisie.justificatifRequis}
+              onChange={(coche) => onChange({ justificatifRequis: coche })}
+            />
+            <Case
+              id="type-visible"
+              label={t('champs.visibleDesCollegues')}
+              aide={t('champs.aideVisible')}
+              coche={saisie.visibleDesCollegues}
+              onChange={(coche) => onChange({ visibleDesCollegues: coche })}
+            />
+            <Case
+              id="type-regularisation"
+              label={t('champs.regularisationAutorisee')}
+              coche={saisie.regularisationAutorisee}
+              onChange={(coche) => onChange({ regularisationAutorisee: coche })}
+            />
+          </Bloc>
+        </>
+      )}
     </div>
+  );
+}
+
+function Bloc({
+  titre,
+  children,
+}: {
+  titre: string;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <fieldset className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4">
+      <legend className="px-1 text-sm font-semibold">{titre}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+/** Des couleurs prédéfinies, en carrés. Une ancienne couleur libre reste offerte. */
+function Palette({
+  valeur,
+  onChange,
+}: {
+  valeur: string;
+  onChange: (couleur: string) => void;
+}): React.JSX.Element {
+  const t = useTranslations('conges.parametres');
+  const couleurs: readonly string[] = PALETTE_CONGES;
+  const offertes = couleurs.includes(valeur) ? couleurs : [valeur, ...couleurs];
+
+  return (
+    <fieldset className="space-y-1.5">
+      <legend className="text-sm font-medium">{t('champs.couleur')}</legend>
+      <div className="flex flex-wrap gap-2">
+        {offertes.map((couleur, rang) => (
+          <label
+            key={couleur}
+            className={cn(
+              'has-focus-visible:ring-ring block size-8 cursor-pointer rounded-[3px] ring-offset-2 has-focus-visible:ring-2',
+              couleur === valeur && 'ring-foreground ring-2',
+            )}
+            style={{ backgroundColor: couleur }}
+          >
+            <input
+              type="radio"
+              name="type-couleur"
+              className="sr-only"
+              aria-label={t('champs.couleurNumero', { numero: rang + 1 })}
+              checked={couleur === valeur}
+              onChange={() => onChange(couleur)}
+            />
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

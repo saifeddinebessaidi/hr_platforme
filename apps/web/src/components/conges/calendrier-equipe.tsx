@@ -3,6 +3,7 @@
 import type { AbsenceCalendrier, CalendrierEquipe, JourCalendrier } from '@hrp/shared';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
+import { dateFr } from '@/lib/format';
 
 /**
  * Calendrier d'équipe — zone 2 de `LEA-DSH-001` (HRP-065).
@@ -83,7 +84,7 @@ function Grille({
   const decalage = premier ? indexDansLaSemaine(premier.date) : 0;
 
   return (
-    <table className="w-full table-fixed border-collapse text-sm">
+    <table className="border-border-soft bg-card shadow-card w-full table-fixed border-separate border-spacing-1 rounded-xl border p-3 text-sm">
       <caption className="sr-only">
         {t('tableauDeBord.calendrierLegende', { mois: calendrier.mois })}
       </caption>
@@ -102,7 +103,7 @@ function Grille({
             {semaine.map((jour, position) => (
               <td
                 key={jour?.date ?? `vide-${String(index)}-${String(position)}`}
-                className="border-border h-24 border p-1 align-top"
+                className="border-border-soft h-24 rounded-lg border p-1.5 align-top"
               >
                 {jour ? <Case jour={jour} absences={absencesParJour.get(jour.date) ?? []} /> : null}
               </td>
@@ -190,7 +191,7 @@ function ListeParJour({
       {jours.map((jour) => (
         <li key={jour.date} className="space-y-1 py-2">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-sm font-medium">{jour.date}</span>
+            <span className="text-sm font-medium">{dateFr(jour.date)}</span>
             {jour.tendu ? (
               <span className="text-destructive text-xs font-semibold">
                 {t('tableauDeBord.tendu')}

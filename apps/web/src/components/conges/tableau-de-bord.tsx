@@ -22,7 +22,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { enJours } from './nouvelle-demande';
+import { Select } from '@/components/ui/select';
+import { decalerMois } from '@/lib/calendrier';
+import { dateFr, moisFr } from '@/lib/format';
+import { enQuantite } from './commun';
 
 /**
  * Tableau de bord des congés — écran `LEA-DSH-001` (HRP-065).
@@ -100,7 +103,7 @@ export function TableauDeBordConges(): React.JSX.Element {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold">{t('tableauDeBord.titre')}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t('tableauDeBord.titre')}</h1>
 
       {/* --------------------------------------------------------------- */}
       {/* Zone 1 — les demandes à traiter (CA-1)                           */}
@@ -135,9 +138,12 @@ export function TableauDeBordConges(): React.JSX.Element {
                   </TableCell>
                   <TableCell>{demande.typeLibelle}</TableCell>
                   <TableCell>
-                    {t('mesDemandes.periode', { debut: demande.debut, fin: demande.fin })}
+                    {t('mesDemandes.periode', {
+                      debut: dateFr(demande.debut),
+                      fin: dateFr(demande.fin),
+                    })}
                   </TableCell>
-                  <TableCell>{enJours(demande.demiJournees)}</TableCell>
+                  <TableCell>{enQuantite(demande)}</TableCell>
                   <TableCell>
                     {/* `CA-1` — le retard porte un **mot**, pas une teinte :
                         une pastille rouge seule ne se lit pas. */}
@@ -159,28 +165,33 @@ export function TableauDeBordConges(): React.JSX.Element {
       {/* Zone 2 — le calendrier (CA-2, CA-3, CA-4, CA-6, CA-7)            */}
       {/* --------------------------------------------------------------- */}
       <div className="flex flex-wrap items-end gap-3">
-        <label className="text-sm">
+        <label className="block text-sm">
           <span className="text-muted-foreground block text-xs">
             {t('tableauDeBord.filtres.mois')}
           </span>
-          <input
-            type="month"
-            className="border-input bg-background mt-1 rounded-md border px-3 py-2 text-sm"
+          <Select
+            className="mt-1 w-48"
             value={moisAffiche}
             onChange={(evenement) => naviguer({ mois: evenement.target.value })}
-          />
+          >
+            {moisAutour(moisAffiche).map((valeur) => (
+              <option key={valeur} value={valeur}>
+                {moisFr(valeur)}
+              </option>
+            ))}
+          </Select>
         </label>
 
         {/* `CA-3` — les filtres existent pour qui a un périmètre à resserrer.
             Un manager n'a qu'une équipe : la liste lui revient vide, et le
             filtre disparaît plutôt que de proposer un choix sans effet. */}
         {departements.items.length > 1 ? (
-          <label className="text-sm">
+          <label className="block text-sm">
             <span className="text-muted-foreground block text-xs">
               {t('tableauDeBord.filtres.departement')}
             </span>
-            <select
-              className="border-input bg-background mt-1 rounded-md border px-3 py-2 text-sm"
+            <Select
+              className="mt-1 w-auto"
               value={departementId}
               onChange={(evenement) => naviguer({ departementId: evenement.target.value })}
             >
@@ -190,17 +201,17 @@ export function TableauDeBordConges(): React.JSX.Element {
                   {departement.nom}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : null}
 
         {sites.items.length > 1 ? (
-          <label className="text-sm">
+          <label className="block text-sm">
             <span className="text-muted-foreground block text-xs">
               {t('tableauDeBord.filtres.site')}
             </span>
-            <select
-              className="border-input bg-background mt-1 rounded-md border px-3 py-2 text-sm"
+            <Select
+              className="mt-1 w-auto"
               value={siteId}
               onChange={(evenement) => naviguer({ siteId: evenement.target.value })}
             >
@@ -210,7 +221,7 @@ export function TableauDeBordConges(): React.JSX.Element {
                   {site.nom}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : null}
       </div>
@@ -262,9 +273,14 @@ export function TableauDeBordConges(): React.JSX.Element {
 
 function Indicateur({ libelle, valeur }: { libelle: string; valeur: string }): React.JSX.Element {
   return (
-    <div className="border-border rounded-md border p-3">
+    <div className="border-border-soft bg-card shadow-card rounded-xl border p-4">
       <dt className="text-muted-foreground text-xs">{libelle}</dt>
       <dd className="text-lg font-semibold">{valeur}</dd>
     </div>
   );
+}
+
+/** Un an avant et après le mois affiché, qui reste donc toujours dans la liste. */
+function moisAutour(mois: string): string[] {
+  return Array.from({ length: 25 }, (_, rang) => decalerMois(`${mois}-01`, rang - 12).slice(0, 7));
 }

@@ -25,6 +25,10 @@ const DETAIL: DemandeDetail = {
   employeId: 'e-1',
   typeCongeId: 't-cp',
   typeCode: 'CP',
+  typeNature: 'CONGE' as const,
+  titre: null,
+  heureDebutMinutes: null,
+  dureeMinutes: null,
   typeLibelle: 'Congé payé',
   typeCouleur: '#2e7d32',
   debut: '2027-06-07',
@@ -194,7 +198,7 @@ describe('DetailDemande — CA-4 : la demande déjà traitée', () => {
     await utilisateur.click(screen.getByRole('button', { name: 'Confirmer la validation' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Cette demande a déjà été traitée par Sami Trabelsi le 2027-05-21.',
+      'Cette demande a déjà été traitée par Sami Trabelsi le 21/05/2027.',
     );
   });
 

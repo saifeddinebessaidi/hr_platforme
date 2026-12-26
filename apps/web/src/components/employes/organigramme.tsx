@@ -23,6 +23,7 @@ import { DataTable, type DataTableColumn, type SortState } from '@/components/co
 import { useListe, useRessource } from '@/components/common/ressources';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 
 /**
  * Écran `EMP-ORG-001` — organigramme, vue tableau (HRP-049).
@@ -268,19 +269,14 @@ function Choix({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <select
-        id={id}
-        className="border-input bg-background h-10 w-full rounded-md border px-3 text-sm"
-        value={valeur}
-        onChange={(evenement) => onChange(evenement.target.value)}
-      >
+      <Select id={id} value={valeur} onChange={(evenement) => onChange(evenement.target.value)}>
         <option value="">{vide}</option>
         {options.map((option) => (
           <option key={option.id} value={option.id}>
             {option.nom}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }

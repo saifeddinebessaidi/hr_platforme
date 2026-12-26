@@ -10,12 +10,25 @@ import type {
   SoldeConge,
   DemandeFiche,
 } from '@hrp/shared';
+import {
+  CalendarDays,
+  FileText,
+  IdCard,
+  Send,
+  Target,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type * as React from 'react';
 import { useRessource, type Traduire } from '@/components/common/ressources';
+import { Avatar } from '@/components/common/avatar';
+import { BadgeStatut } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { enJours } from '@/components/conges/commun';
+import { dateFr, moisFr } from '@/lib/format';
 
 /**
  * Mon espace — écran `EMP-ESP-001` (HRP-069, `CA-ESP-01`).
@@ -65,7 +78,7 @@ export function MonEspaceEcran(): React.JSX.Element {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold">
+          <h1 className="text-2xl font-semibold tracking-tight">
             {t('titre', { prenom: mien.informations.prenom })}
           </h1>
           <p className="text-muted-foreground text-sm">
@@ -116,11 +129,13 @@ export function MonEspaceEcran(): React.JSX.Element {
  */
 function Cadre({
   titre,
+  icone: Icone,
   lien,
   libelleLien,
   children,
 }: {
   titre: string;
+  icone: LucideIcon;
   lien?: string;
   libelleLien?: string;
   children: React.ReactNode;
@@ -130,14 +145,20 @@ function Cadre({
   return (
     <section
       aria-labelledby={identifiant}
-      className="border-border flex flex-col gap-2 rounded-md border p-4"
+      className="border-border-soft bg-card shadow-card flex flex-col gap-4 rounded-xl border p-5"
     >
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 id={identifiant} className="text-sm font-semibold">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="bg-primary-surface text-primary-on-surface flex size-9 shrink-0 items-center justify-center rounded-lg"
+        >
+          <Icone className="size-4" />
+        </span>
+        <h2 id={identifiant} className="flex-1 font-semibold">
           {titre}
         </h2>
         {lien && libelleLien ? (
-          <Link className="text-sm underline" href={lien}>
+          <Link className="text-primary text-sm font-medium hover:underline" href={lien}>
             {libelleLien}
           </Link>
         ) : null}
@@ -170,15 +191,35 @@ function CarteInformations({ espace }: { espace: MonEspace }): React.JSX.Element
   const informations = espace.informations;
 
   return (
-    <Cadre titre={t('cartes.informations')} lien="/moi/informations" libelleLien={t('voirTout')}>
+    <Cadre
+      icone={IdCard}
+      titre={t('cartes.informations')}
+      lien="/moi/informations"
+      libelleLien={t('voirTout')}
+    >
       <dl className="grid gap-2 text-sm">
         <Ligne libelle={t('champs.matricule')} valeur={informations.matricule} />
         <Ligne libelle={t('champs.poste')} valeur={informations.poste} />
         <Ligne libelle={t('champs.emailPro')} valeur={informations.emailPro} />
         <Ligne libelle={t('champs.site')} valeur={informations.site ?? t('sansSite')} />
-        <Ligne libelle={t('champs.dateEmbauche')} valeur={informations.dateEmbauche} />
+        <Ligne libelle={t('champs.dateEmbauche')} valeur={dateFr(informations.dateEmbauche)} />
       </dl>
     </Cadre>
+  );
+}
+
+/** Au-delà, la carte renvoie à l'écran « Mon équipe ». */
+const COLLEGUES_AFFICHES = 4;
+
+function Personne({ nom, detail }: { nom: string; detail: string }): React.JSX.Element {
+  return (
+    <li className="flex items-center gap-3">
+      <Avatar nom={nom} />
+      <span className="min-w-0">
+        <span className="block truncate font-medium">{nom}</span>
+        <span className="text-muted-foreground block truncate text-xs">{detail}</span>
+      </span>
+    </li>
   );
 }
 
@@ -186,7 +227,7 @@ function CarteEquipe({ carte }: { carte: Carte<EquipeCarte> }): React.JSX.Elemen
   const t = useTranslations('monEspace');
 
   return (
-    <Cadre titre={t('cartes.equipe')} lien="/moi/equipe" libelleLien={t('voirTout')}>
+    <Cadre icone={Users} titre={t('cartes.equipe')} lien="/moi/equipe" libelleLien={t('voirTout')}>
       {carte.etat === 'erreur' ? (
         <EnEchec t={t} />
       ) : carte.valeur.manager === null ? (
@@ -197,18 +238,19 @@ function CarteEquipe({ carte }: { carte: Carte<EquipeCarte> }): React.JSX.Elemen
           })}
         />
       ) : (
-        <ul className="space-y-1 text-sm">
-          <li className="font-medium">
-            {t('equipeManager', {
-              nom: carte.valeur.manager.nom,
-              poste: carte.valeur.manager.poste,
-            })}
-          </li>
-          {carte.valeur.collegues.map((collegue) => (
-            <li key={collegue.employeId}>
-              {t('equipeCollegue', { nom: collegue.nom, poste: collegue.poste })}
-            </li>
+        <ul className="space-y-3 text-sm">
+          <Personne
+            nom={carte.valeur.manager.nom}
+            detail={t('equipeManager', { poste: carte.valeur.manager.poste })}
+          />
+          {carte.valeur.collegues.slice(0, COLLEGUES_AFFICHES).map((collegue) => (
+            <Personne key={collegue.employeId} nom={collegue.nom} detail={collegue.poste} />
           ))}
+          {carte.valeur.collegues.length > COLLEGUES_AFFICHES ? (
+            <li className="text-muted-foreground text-xs">
+              {t('equipeAutres', { nombre: carte.valeur.collegues.length - COLLEGUES_AFFICHES })}
+            </li>
+          ) : null}
         </ul>
       )}
     </Cadre>
@@ -226,6 +268,7 @@ function CarteSoldes({
 
   return (
     <Cadre
+      icone={Wallet}
       titre={t('cartes.soldes')}
       {...(ouvert ? { lien: '/conges', libelleLien: t('voirTout') } : {})}
     >
@@ -234,13 +277,14 @@ function CarteSoldes({
       ) : carte.valeur.length === 0 ? (
         <Vide texte={t('soldesVides')} />
       ) : (
-        <dl className="grid gap-2 text-sm">
+        <dl className="grid grid-cols-2 gap-3">
           {carte.valeur.map((solde) => (
-            <Ligne
-              key={solde.typeCongeId}
-              libelle={solde.typeCongeLibelle}
-              valeur={t('jours', { jours: enJours(solde.disponibleDemiJournees) })}
-            />
+            <div key={solde.typeCongeId} className="bg-muted/60 rounded-lg p-3">
+              <dt className="text-muted-foreground text-xs">{solde.typeCongeLibelle}</dt>
+              <dd className="text-2xl font-semibold tabular-nums">
+                {t('jours', { jours: enJours(solde.disponibleDemiJournees) })}
+              </dd>
+            </div>
           ))}
         </dl>
       )}
@@ -253,25 +297,30 @@ function CarteDemandes({ carte }: { carte: Carte<readonly DemandeFiche[]> }): Re
   const tConges = useTranslations('conges');
 
   return (
-    <Cadre titre={t('cartes.demandes')} lien="/conges" libelleLien={t('voirTout')}>
+    <Cadre icone={Send} titre={t('cartes.demandes')} lien="/conges" libelleLien={t('voirTout')}>
       {carte.etat === 'erreur' ? (
         <EnEchec t={t} />
       ) : carte.valeur.length === 0 ? (
         <Vide texte={t('demandesVides')} />
       ) : (
-        <ul className="space-y-1 text-sm">
+        <ul className="space-y-3 text-sm">
           {carte.valeur.map((demande) => (
-            <li key={demande.id}>
-              <Link className="underline" href={`/conges/${demande.id}`}>
-                {tConges('mesDemandes.periode', { debut: demande.debut, fin: demande.fin })}
-              </Link>{' '}
-              <span className="text-muted-foreground">
-                {/* `CA-3` — statut **et** date de soumission. */}
-                {t('demandeEtat', {
-                  statut: tConges(`mesDemandes.statuts.${demande.statut.toLowerCase()}`),
-                  le: demande.soumiseLe.slice(0, 10),
-                })}
+            <li key={demande.id} className="flex items-start justify-between gap-3">
+              <span>
+                <Link className="font-medium hover:underline" href={`/conges/${demande.id}`}>
+                  {tConges('mesDemandes.periode', {
+                    debut: dateFr(demande.debut),
+                    fin: dateFr(demande.fin),
+                  })}
+                </Link>
+                <span className="text-muted-foreground block text-xs">
+                  {t('demandeDeposee', { le: dateFr(demande.soumiseLe) })}
+                </span>
               </span>
+              {/* `CA-3` — statut **et** date de soumission. */}
+              <BadgeStatut statut={demande.statut}>
+                {tConges(`mesDemandes.statuts.${demande.statut.toLowerCase()}`)}
+              </BadgeStatut>
             </li>
           ))}
         </ul>
@@ -285,7 +334,12 @@ function CarteCalendrier({ carte }: { carte: Carte<CalendrierCarte> }): React.JS
 
   if (carte.etat === 'erreur') {
     return (
-      <Cadre titre={t('cartes.calendrier')} lien="/moi/calendrier" libelleLien={t('voirTout')}>
+      <Cadre
+        icone={CalendarDays}
+        titre={t('cartes.calendrier')}
+        lien="/moi/calendrier"
+        libelleLien={t('voirTout')}
+      >
         <EnEchec t={t} />
       </Cadre>
     );
@@ -294,12 +348,17 @@ function CarteCalendrier({ carte }: { carte: Carte<CalendrierCarte> }): React.JS
   const vide = carte.valeur.absences.length === 0 && carte.valeur.joursFeries.length === 0;
 
   return (
-    <Cadre titre={t('cartes.calendrier')} lien="/moi/calendrier" libelleLien={t('voirTout')}>
-      <p className="text-muted-foreground text-xs">{carte.valeur.mois}</p>
+    <Cadre
+      icone={CalendarDays}
+      titre={t('cartes.calendrier')}
+      lien="/moi/calendrier"
+      libelleLien={t('voirTout')}
+    >
+      <p className="text-muted-foreground text-xs">{moisFr(carte.valeur.mois)}</p>
       {vide ? (
         <Vide texte={t('calendrierVide')} />
       ) : (
-        <ul className="space-y-1 text-sm">
+        <ul className="space-y-3 text-sm">
           {carte.valeur.absences.map((absence) => (
             <li key={absence.demandeId} className="flex items-center gap-2">
               <span
@@ -310,14 +369,14 @@ function CarteCalendrier({ carte }: { carte: Carte<CalendrierCarte> }): React.JS
               {/* Le type est **écrit** : rien ne tient à la seule couleur. */}
               {t('calendrierAbsence', {
                 type: absence.typeLibelle,
-                debut: absence.debut,
-                fin: absence.fin,
+                debut: dateFr(absence.debut),
+                fin: dateFr(absence.fin),
               })}
             </li>
           ))}
           {carte.valeur.joursFeries.map((ferie) => (
             <li key={ferie.date} className="text-muted-foreground">
-              {t('calendrierFerie', { libelle: ferie.libelle, date: ferie.date })}
+              {t('calendrierFerie', { libelle: ferie.libelle, date: dateFr(ferie.date) })}
             </li>
           ))}
         </ul>
@@ -330,13 +389,18 @@ function CarteDocuments({ carte }: { carte: Carte<readonly DocumentCarte[]> }): 
   const t = useTranslations('monEspace');
 
   return (
-    <Cadre titre={t('cartes.documents')} lien="/moi/documents" libelleLien={t('voirTout')}>
+    <Cadre
+      icone={FileText}
+      titre={t('cartes.documents')}
+      lien="/moi/documents"
+      libelleLien={t('voirTout')}
+    >
       {carte.etat === 'erreur' ? (
         <EnEchec t={t} />
       ) : carte.valeur.length === 0 ? (
         <Vide texte={t('documentsVides')} />
       ) : (
-        <ul className="space-y-1 text-sm">
+        <ul className="space-y-3 text-sm">
           {carte.valeur.map((document) => (
             <li key={document.id}>
               {document.titre}
@@ -372,18 +436,18 @@ function CarteDeveloppement({
   const t = useTranslations('monEspace');
 
   return (
-    <Cadre titre={t('cartes.developpement')}>
+    <Cadre icone={Target} titre={t('cartes.developpement')}>
       {carte.etat === 'erreur' ? (
         <EnEchec t={t} />
       ) : carte.valeur.length === 0 ? (
         <Vide texte={t('developpementVide')} />
       ) : (
-        <ul className="space-y-1 text-sm">
+        <ul className="space-y-3 text-sm">
           {carte.valeur.map((action) => (
             <li key={action.id}>
               {action.libelle}
               <span className="text-muted-foreground ml-2 text-xs">
-                {t('developpementEcheance', { date: action.echeance })}
+                {t('developpementEcheance', { date: dateFr(action.echeance) })}
               </span>
               {action.enRetard ? (
                 <span className="text-destructive ml-2 text-xs font-semibold">

@@ -32,6 +32,7 @@ import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
 import { ArbreCartes } from './arbre-cartes';
 import { ExportOrganigramme } from './export-organigramme';
@@ -375,9 +376,8 @@ export function ArbreOrganigramme(): React.JSX.Element {
 
         <div className="space-y-1.5">
           <Label htmlFor="arbre-departement">{t('filtres.departement')}</Label>
-          <select
+          <Select
             id="arbre-departement"
-            className="border-input bg-background h-10 w-full rounded-md border px-3 text-sm"
             value={departementId}
             onChange={(evenement) =>
               // Un découpage par département remplace une racine manager :
@@ -392,7 +392,7 @@ export function ArbreOrganigramme(): React.JSX.Element {
                 {departement.nom}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         {/*
@@ -402,9 +402,8 @@ export function ArbreOrganigramme(): React.JSX.Element {
         */}
         <div className="space-y-1.5">
           <Label htmlFor="arbre-statut">{t('filtres.statut')}</Label>
-          <select
+          <Select
             id="arbre-statut"
-            className="border-input bg-background h-10 w-full rounded-md border px-3 text-sm"
             value={statut}
             onChange={(evenement) => poserFiltre({ statut: evenement.target.value })}
           >
@@ -414,7 +413,7 @@ export function ArbreOrganigramme(): React.JSX.Element {
                 {tEmployes(`statuts.${valeur.toLowerCase()}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 
@@ -426,7 +425,7 @@ export function ArbreOrganigramme(): React.JSX.Element {
       ) : null}
 
       {resultats !== null && resultats.length > 0 ? (
-        <ul className="border-border space-y-1 rounded-md border p-3 text-sm">
+        <ul className="border-border-soft bg-card shadow-card space-y-1 rounded-xl border p-4 text-sm">
           {resultats.map((resultat) => (
             <li key={resultat.id}>
               <button
@@ -453,7 +452,7 @@ export function ArbreOrganigramme(): React.JSX.Element {
       ) : null}
 
       {/* `CA-6` — borné des deux côtés : lisible en bas, vue d'ensemble en haut. */}
-      <div className="flex items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <Button
           type="button"
           variant="outline"

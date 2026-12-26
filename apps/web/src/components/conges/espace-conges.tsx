@@ -49,7 +49,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { enJours, messageDErreur } from './commun';
+import { enJours, enQuantite, messageDErreur } from './commun';
 import { SelecteurDepartements } from './selecteur-departements';
 import {
   couvre,
@@ -491,7 +491,7 @@ function Carte({
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <section className="bg-card shadow-card border-border-soft flex h-full flex-col gap-2 rounded-xl border p-5">
+    <section className="border-border-soft bg-card shadow-card flex h-full flex-col gap-2 rounded-xl border p-5">
       <h2 className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
         <span
           aria-hidden="true"
@@ -605,7 +605,7 @@ function GrilleMois({
   const jours = t.raw('joursCourts') as string[];
 
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[42rem] table-fixed border-separate border-spacing-1">
         <caption className="sr-only">
           {t('legende', { mois: LIBELLE_MOIS.format(new Date(`${mois}-01T00:00:00Z`)) })}
@@ -876,7 +876,7 @@ function DialogueMaDemande({
             <Ligne terme={t('mesDemandes.colonnes.statut')}>
               <Statut statut={d.statut} />
             </Ligne>
-            <Ligne terme={t('mesDemandes.colonnes.jours')}>{enJours(d.demiJournees)}</Ligne>
+            <Ligne terme={t('mesDemandes.colonnes.jours')}>{enQuantite(d)}</Ligne>
             <Ligne terme={t('espace.dialogue.soumiseLe')}>
               {dateLisible(d.soumiseLe.slice(0, 10))}
             </Ligne>
@@ -1214,7 +1214,7 @@ function Historique({
   return (
     <section
       aria-labelledby="historique-titre"
-      className="bg-card shadow-card border-border-soft rounded-xl border p-4 sm:p-5"
+      className="border-border-soft bg-card shadow-card rounded-xl border p-4 sm:p-5"
     >
       <h2 id="historique-titre" className="mb-3 text-base font-semibold">
         {t('mesDemandes.titre')}
@@ -1237,7 +1237,7 @@ function Historique({
                   })}
                 </span>
                 <span className="text-muted-foreground w-16 text-sm tabular-nums">
-                  {t('espace.jours', { jours: enJours(demande.demiJournees) })}
+                  {enQuantite(demande)}
                 </span>
                 <Statut statut={demande.statut} />
               </Link>

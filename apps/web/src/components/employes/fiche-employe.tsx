@@ -2,12 +2,15 @@
 
 import {
   PERMISSIONS,
+  nomDuPays,
   type DepartementFiche,
   type EntreeHistoriqueAffichee,
   type EmployeFiche,
+  type EquipeFiche,
   type FicheEmployeComplete,
   type GradeFiche,
   type ReponseSalaire,
+  type RoleRhFiche,
   type SiteFiche,
 } from '@hrp/shared';
 import Link from 'next/link';
@@ -25,6 +28,7 @@ import { CongesEmploye } from '@/components/conges/conges-employe';
 import { ObjectifsEmploye } from '@/components/objectifs/objectifs';
 import { PrimesEmploye } from '@/components/primes/primes-employe';
 import { DocumentsEmploye } from './documents';
+import { formatDate, dateFr } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /**
@@ -57,9 +61,12 @@ export function FicheEmploye({
   const permissions = usePermissions();
 
   const fiche = useRessource<FicheEmployeComplete>(`/employes/${employeId}`, 0);
-  const sites = useListe<SiteFiche>('/sites', 0);
-  const departements = useListe<DepartementFiche>('/departements', 0);
-  const grades = useListe<GradeFiche>('/grades', 0);
+  // Archivés compris : un dossier garde le nom de son rattachement.
+  const sites = useListe<SiteFiche>('/sites?inclureArchives=true', 0);
+  const departements = useListe<DepartementFiche>('/departements?inclureArchives=true', 0);
+  const equipes = useListe<EquipeFiche>('/equipes?inclureArchives=true', 0);
+  const roles = useListe<RoleRhFiche>('/roles-rh?inclureArchives=true', 0);
+  const grades = useListe<GradeFiche>('/grades?inclureArchives=true', 0);
 
   // `?onglet=` est lu par la page serveur (liens du centre d'actions RH) ;
   // un onglet inconnu retombe sur « informations » par la règle d'en dessous.
@@ -87,17 +94,17 @@ export function FicheEmploye({
       {/* `CA-4` — le bandeau dit le départ et sa date, avant tout le reste. */}
       {parti ? (
         <p role="note" className="border-border bg-muted/40 rounded-md border px-3 py-2 text-sm">
-          {t('fiche.bandeauDepart', { date: employe.dateSortie ?? '' })}
+          {t('fiche.bandeauDepart', { date: dateFr(employe.dateSortie ?? '') })}
         </p>
       ) : null}
 
       {/* Quatre yeux — ce qui attend d'être approuvé n'est pas encore sur la fiche. */}
       <ChangementEnAttente employeId={employe.id} />
 
-      <header className="border-border space-y-2 rounded-md border p-4">
+      <header className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold">
+            <h1 className="text-2xl font-semibold tracking-tight">
               {employe.prenom} {employe.nom}
             </h1>
             <p className="text-muted-foreground text-sm">{employe.poste}</p>
@@ -121,6 +128,11 @@ export function FicheEmploye({
             libelle={t('champs.departement')}
             valeur={nommer(departements.items, employe.departementId)}
           />
+          <Donnee libelle={t('champs.equipe')} valeur={nommer(equipes.items, employe.equipeId)} />
+          <Donnee
+            libelle={t('champs.role')}
+            valeur={nommer(roles.items, employe.roleId) ?? employe.poste}
+          />
           <Donnee libelle={t('champs.site')} valeur={nommer(sites.items, employe.siteId)} />
           <Donnee
             libelle={t('champs.manager')}
@@ -142,6 +154,8 @@ export function FicheEmploye({
                 ) : (
                   `${complete.manager.prenom} ${complete.manager.nom}`
                 )
+              ) : complete.managerAttendu ? (
+                t('fiche.managerAttendu', { reference: complete.managerAttendu })
               ) : null
             }
           />
@@ -212,14 +226,17 @@ function Informations({
     peutLireSalaire ? `/employes/${employe.id}/salaire` : null,
     0,
   );
-  const champs = Object.entries(employe.champsPersonnalises);
 
   return (
     <div className="space-y-6">
       <Bloc titre={t('sections.contrat')}>
         <Donnee libelle={t('champs.emailPro')} valeur={employe.emailPro} />
-        <Donnee libelle={t('champs.dateEmbauche')} valeur={employe.dateEmbauche} />
+        <Donnee libelle={t('champs.dateEmbauche')} valeur={formatDate(employe.dateEmbauche)} />
         <Donnee libelle={t('champs.grade')} valeur={grade} />
+        <Donnee
+          libelle={t('champs.regimeHeures')}
+          valeur={employe.regimeHeures ? t('regime', { heures: employe.regimeHeures }) : null}
+        />
       </Bloc>
 
       {/*
@@ -229,6 +246,14 @@ function Informations({
       */}
       {employe.coordonneesLisibles ? (
         <Bloc titre={t('sections.coordonnees')}>
+          <Donnee
+            libelle={t('champs.genre')}
+            valeur={employe.genre ? t(`genres.${employe.genre.toLowerCase()}`) : null}
+          />
+          <Donnee
+            libelle={t('champs.dateNaissance')}
+            valeur={employe.dateNaissance ? formatDate(employe.dateNaissance) : null}
+          />
           <Donnee libelle={t('champs.telephone')} valeur={employe.telephone ?? null} />
           <Donnee
             libelle={t('champs.telephonePersonnel')}
@@ -237,6 +262,10 @@ function Informations({
           <Donnee libelle={t('champs.emailPersonnel')} valeur={employe.emailPersonnel ?? null} />
           <Donnee libelle={t('champs.adresse')} valeur={employe.adresse ?? null} />
           <Donnee libelle={t('champs.ville')} valeur={employe.ville ?? null} />
+          <Donnee
+            libelle={t('champs.pays')}
+            valeur={employe.pays ? nomDuPays(employe.pays) : null}
+          />
           <Donnee
             libelle={t('champs.contactUrgenceNom')}
             valeur={employe.contactUrgenceNom ?? null}
@@ -247,14 +276,6 @@ function Informations({
           {t('fiche.coordonneesFermees')}
         </p>
       )}
-
-      {champs.length > 0 ? (
-        <Bloc titre={t('sections.champsPersonnalises')}>
-          {champs.map(([code, valeur]) => (
-            <Donnee key={code} libelle={code} valeur={valeur === null ? null : String(valeur)} />
-          ))}
-        </Bloc>
-      ) : null}
 
       {peutLireSalaire ? (
         <Bloc titre={t('sections.salaire')}>
@@ -354,7 +375,7 @@ function Historique({ employeId }: { employeId: string }): React.JSX.Element {
             </div>
 
             <div className="text-muted-foreground flex items-center gap-3 text-xs">
-              <span>{entree.dateEffet}</span>
+              <span>{dateFr(entree.dateEffet)}</span>
               {entree.dureeJours === null ? null : (
                 <span>{t('historique.duree', { jours: entree.dureeJours })}</span>
               )}
@@ -393,7 +414,7 @@ function Bloc({
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <section className="border-border space-y-3 rounded-md border p-4">
+    <section className="border-border-soft bg-card shadow-card space-y-3 rounded-xl border p-4">
       <h2 className="text-sm font-semibold">{titre}</h2>
       <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">{children}</dl>
     </section>

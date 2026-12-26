@@ -19,13 +19,12 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { ApiError, RESEAU, apiBlob, apiFetch, enregistrerSous } from '@/lib/api';
 import { DPI_IMPRESSION, svgVersPng } from './export-png';
 
 /** Ce que l'utilisateur choisit ; le PNG passe par le SVG du serveur. */
 type FormatEcran = 'PDF' | 'PNG';
-
-const CLASSE_SELECT = 'border-input bg-background h-10 w-full rounded-md border px-3 text-sm';
 
 /**
  * Export de l'organigramme (`HRP-128`).
@@ -185,9 +184,8 @@ export function ExportOrganigramme({ racine }: { racine: string | null }): React
             {format === 'PDF' ? (
               <div className="space-y-1">
                 <Label htmlFor="export-mise-en-page">{t('miseEnPage')}</Label>
-                <select
+                <Select
                   id="export-mise-en-page"
-                  className={CLASSE_SELECT}
                   value={miseEnPage}
                   onChange={(evenement) =>
                     setMiseEnPage(evenement.target.value as MiseEnPageExport)
@@ -195,7 +193,7 @@ export function ExportOrganigramme({ racine }: { racine: string | null }): React
                 >
                   <option value="PAGINEE">{t('misesEnPage.paginee')}</option>
                   <option value="PAGE_UNIQUE">{t('misesEnPage.page_unique')}</option>
-                </select>
+                </Select>
               </div>
             ) : (
               <p className="text-muted-foreground text-xs">

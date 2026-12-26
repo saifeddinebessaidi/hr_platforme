@@ -2,14 +2,17 @@
 
 import {
   aUnCalendrierNational,
+  nomDuPays,
   type CalendrierFeriesFiche,
   type ImportCalendrierResultat,
   type JourFerieFiche,
 } from '@hrp/shared';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import { DataTable, type DataTableColumn } from '@/components/common/data-table';
+import { ChampCode } from '@/components/common/champ-code';
 import { FormField } from '@/components/common/form-field';
+import { SelecteurPays } from '@/components/common/lieu';
 import { BandeauActions, BoutonsDeLigne } from '@/components/organisation/elements';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,7 +24,17 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { apiFetch } from '@/lib/api';
+import { BadgeStatut } from '@/components/ui/badge';
 import { cheminListe, useActions, useListe } from './commun';
 
 /**
@@ -35,12 +48,11 @@ import { cheminListe, useActions, useListe } from './commun';
  */
 
 interface SaisieCalendrier {
-  code: string;
   nom: string;
   pays: string;
 }
 
-const VIDE: SaisieCalendrier = { code: '', nom: '', pays: '' };
+const VIDE: SaisieCalendrier = { nom: '', pays: '' };
 
 export function OngletJoursFeries({
   peutConfigurer,
@@ -51,6 +63,7 @@ export function OngletJoursFeries({
 }): React.JSX.Element {
   const t = useTranslations('conges.parametres');
   const tErreurs = useTranslations('erreurs');
+  const langue = useLocale();
 
   const [version, setVersion] = React.useState(0);
   const recharger = React.useCallback(() => setVersion((n) => n + 1), []);
@@ -80,11 +93,7 @@ export function OngletJoursFeries({
       () =>
         apiFetch(calendrier ? `/calendriers-feries/${calendrier.id}` : '/calendriers-feries', {
           method: calendrier ? 'PATCH' : 'POST',
-          body: {
-            nom: saisie.nom,
-            pays: saisie.pays,
-            ...(calendrier ? {} : { code: saisie.code }),
-          },
+          body: saisie,
         }),
       calendrier ? t('succes.modifie') : t('succes.cree'),
     );
@@ -111,7 +120,7 @@ export function OngletJoursFeries({
   const colonnes: readonly DataTableColumn<CalendrierFeriesFiche>[] = [
     { key: 'code', header: t('colonnes.code'), cell: (ligne) => ligne.code },
     { key: 'nom', header: t('colonnes.nom'), cell: (ligne) => ligne.nom },
-    { key: 'pays', header: t('colonnes.pays'), cell: (ligne) => ligne.pays },
+    { key: 'pays', header: t('colonnes.pays'), cell: (ligne) => nomDuPays(ligne.pays, langue) },
     {
       key: 'jours',
       header: t('colonnes.jours'),
@@ -121,7 +130,11 @@ export function OngletJoursFeries({
     {
       key: 'statut',
       header: t('colonnes.statut'),
-      cell: (ligne) => t(`statuts.${ligne.statut.toLowerCase()}`),
+      cell: (ligne) => (
+        <BadgeStatut statut={ligne.statut}>
+          {t(`statuts.${ligne.statut.toLowerCase()}`)}
+        </BadgeStatut>
+      ),
     },
   ];
 
@@ -162,7 +175,7 @@ export function OngletJoursFeries({
                 onModifier={() =>
                   setEdition({
                     calendrier: ligne,
-                    saisie: { code: ligne.code, nom: ligne.nom, pays: ligne.pays },
+                    saisie: { nom: ligne.nom, pays: ligne.pays },
                   })
                 }
                 onArchiver={() => void changerStatut(ligne, 'ARCHIVED')}
@@ -186,23 +199,24 @@ export function OngletJoursFeries({
           <BandeauActions erreur={actions.erreur} succes={null} />
 
           <div className="space-y-3">
-            {edition?.calendrier ? null : (
-              <FormField
-                id="calendrier-code"
-                label={t('champs.code')}
-                hint={t('champs.aideCodeCalendrier')}
-                required
-              >
-                <Input
-                  value={edition?.saisie.code ?? ''}
-                  onChange={(evenement) =>
-                    setEdition((p) =>
-                      p ? { ...p, saisie: { ...p.saisie, code: evenement.target.value } } : p,
-                    )
-                  }
-                />
-              </FormField>
-            )}
+            <FormField id="calendrier-pays" label={t('champs.pays')} required>
+              <SelecteurPays
+                value={edition?.saisie.pays ?? ''}
+                onChange={(pays) =>
+                  setEdition((p) => {
+                    if (!p) return p;
+                    // Un nom déduit du pays suit le pays ; un nom écrit à la main reste.
+                    const deduit = (code: string): string =>
+                      code === ''
+                        ? ''
+                        : t('calendriers.nomPropose', { pays: nomDuPays(code, langue) });
+                    const nom =
+                      p.saisie.nom === deduit(p.saisie.pays) ? deduit(pays) : p.saisie.nom;
+                    return { ...p, saisie: { nom, pays } };
+                  })
+                }
+              />
+            </FormField>
 
             <FormField id="calendrier-nom" label={t('champs.nom')} required>
               <Input
@@ -215,21 +229,13 @@ export function OngletJoursFeries({
               />
             </FormField>
 
-            <FormField
-              id="calendrier-pays"
-              label={t('champs.pays')}
-              hint={t('champs.aidePays')}
-              required
-            >
-              <Input
-                value={edition?.saisie.pays ?? ''}
-                onChange={(evenement) =>
-                  setEdition((p) =>
-                    p ? { ...p, saisie: { ...p.saisie, pays: evenement.target.value } } : p,
-                  )
-                }
+            {edition ? (
+              <ChampCode
+                id="calendrier-code"
+                chemin="/calendriers-feries/prochain-code"
+                valeur={edition.calendrier?.code}
               />
-            </FormField>
+            ) : null}
           </div>
 
           <DialogFooter>
@@ -273,6 +279,7 @@ function JoursDuCalendrier({
   const t = useTranslations('conges.parametres');
   const tFeries = useTranslations('conges.feries');
   const tErreurs = useTranslations('erreurs');
+  const langue = useLocale();
 
   // Le dialogue tient sa propre liste : elle naît du calendrier passé en
   // propriété et se remonte par la clé, jamais par un effet de
@@ -282,6 +289,12 @@ function JoursDuCalendrier({
   const [nonGeneres, setNonGeneres] = React.useState<readonly string[]>([]);
 
   const actions = useActions(() => undefined, t, tErreurs);
+
+  const changer = (rang: number, champ: Partial<JourFerieFiche>): void =>
+    setJours((liste) =>
+      liste.map((ligne, index) => (index === rang ? { ...ligne, ...champ } : ligne)),
+    );
+  const incomplet = jours.some((jour) => jour.date === '' || jour.libelle.trim() === '');
 
   const importer = (remplacer: boolean) =>
     actions.agir(async () => {
@@ -311,7 +324,7 @@ function JoursDuCalendrier({
 
   return (
     <Dialog open onOpenChange={(etat) => !etat && onFerme()}>
-      <DialogContent closeLabel={t('dialogue.fermer')}>
+      <DialogContent className="max-w-2xl" closeLabel={t('dialogue.fermer')}>
         <DialogHeader>
           <DialogTitle>{t('jours.titre', { nom: calendrier.nom })}</DialogTitle>
           <DialogDescription>{t('jours.description')}</DialogDescription>
@@ -322,13 +335,16 @@ function JoursDuCalendrier({
         {peutConfigurer ? (
           <div className="flex flex-wrap items-end gap-2">
             <FormField id="import-annee" label={t('champs.annee')}>
-              <Input
-                type="number"
-                min={2000}
-                max={2100}
-                value={annee}
-                onChange={(evenement) => setAnnee(evenement.target.value)}
-              />
+              <Select value={annee} onChange={(evenement) => setAnnee(evenement.target.value)}>
+                {[-1, 0, 1, 2].map((ecart) => {
+                  const valeur = String(new Date().getFullYear() + ecart);
+                  return (
+                    <option key={valeur} value={valeur}>
+                      {valeur}
+                    </option>
+                  );
+                })}
+              </Select>
             </FormField>
             <Button
               type="button"
@@ -350,7 +366,7 @@ function JoursDuCalendrier({
 
         {aUnCalendrierNational(calendrier.pays) ? null : (
           <p role="note" className="text-muted-foreground text-sm">
-            {t('jours.sansCatalogue', { pays: calendrier.pays })}
+            {t('jours.sansCatalogue', { pays: nomDuPays(calendrier.pays, langue) })}
           </p>
         )}
 
@@ -362,64 +378,72 @@ function JoursDuCalendrier({
           </p>
         ) : null}
 
-        <div className="max-h-80 space-y-2 overflow-y-auto">
-          {jours.length === 0 ? <p className="text-sm">{t('jours.aucun')}</p> : null}
-          {jours.map((jour, rang) => (
-            <div key={jour.id} className="flex flex-wrap items-center gap-2">
-              <Input
-                type="date"
-                className="w-40"
-                aria-label={t('champs.date')}
-                disabled={!peutConfigurer}
-                value={jour.date}
-                onChange={(evenement) =>
-                  setJours((liste) =>
-                    liste.map((ligne, index) =>
-                      index === rang ? { ...ligne, date: evenement.target.value } : ligne,
-                    ),
-                  )
-                }
-              />
-              <Input
-                className="flex-1"
-                aria-label={t('champs.libelle')}
-                disabled={!peutConfigurer}
-                value={jour.libelle}
-                onChange={(evenement) =>
-                  setJours((liste) =>
-                    liste.map((ligne, index) =>
-                      index === rang ? { ...ligne, libelle: evenement.target.value } : ligne,
-                    ),
-                  )
-                }
-              />
-              <label className="flex items-center gap-1 text-sm">
-                <input
-                  type="checkbox"
-                  disabled={!peutConfigurer}
-                  checked={jour.chome}
-                  onChange={(evenement) =>
-                    setJours((liste) =>
-                      liste.map((ligne, index) =>
-                        index === rang ? { ...ligne, chome: evenement.target.checked } : ligne,
-                      ),
-                    )
-                  }
-                />
-                {t('champs.chome')}
-              </label>
-              {peutConfigurer ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => setJours((liste) => liste.filter((_, index) => index !== rang))}
-                >
-                  {t('actions.retirer')}
-                </Button>
-              ) : null}
-            </div>
-          ))}
-        </div>
+        {jours.length === 0 ? (
+          <p className="text-muted-foreground text-sm">{t('jours.aucun')}</p>
+        ) : (
+          <div className="border-border-soft max-h-80 overflow-y-auto rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('champs.date')}</TableHead>
+                  <TableHead>{t('champs.titre')}</TableHead>
+                  <TableHead>{t('champs.chome')}</TableHead>
+                  {peutConfigurer ? (
+                    <TableHead>
+                      <span className="sr-only">{t('colonnes.actions')}</span>
+                    </TableHead>
+                  ) : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {jours.map((jour, rang) => (
+                  <TableRow key={jour.id}>
+                    <TableCell>
+                      <Input
+                        type="date"
+                        className="w-40"
+                        aria-label={t('champs.date')}
+                        disabled={!peutConfigurer}
+                        value={jour.date}
+                        onChange={(evenement) => changer(rang, { date: evenement.target.value })}
+                      />
+                    </TableCell>
+                    <TableCell className="w-full">
+                      <Input
+                        aria-label={t('champs.titre')}
+                        disabled={!peutConfigurer}
+                        value={jour.libelle}
+                        onChange={(evenement) => changer(rang, { libelle: evenement.target.value })}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <input
+                        type="checkbox"
+                        aria-label={t('champs.chome')}
+                        disabled={!peutConfigurer}
+                        checked={jour.chome}
+                        onChange={(evenement) => changer(rang, { chome: evenement.target.checked })}
+                      />
+                    </TableCell>
+                    {peutConfigurer ? (
+                      <TableCell>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() =>
+                            setJours((liste) => liste.filter((_, index) => index !== rang))
+                          }
+                        >
+                          {t('actions.retirer')}
+                        </Button>
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onFerme}>
@@ -433,13 +457,17 @@ function JoursDuCalendrier({
                 onClick={() =>
                   setJours((liste) => [
                     ...liste,
-                    { id: `nouveau-${String(liste.length)}`, date: '', libelle: '', chome: true },
+                    { id: `nouveau-${crypto.randomUUID()}`, date: '', libelle: '', chome: true },
                   ])
                 }
               >
                 {t('jours.ajouter')}
               </Button>
-              <Button type="button" disabled={actions.enCours} onClick={() => void enregistrer()}>
+              <Button
+                type="button"
+                disabled={actions.enCours || incomplet}
+                onClick={() => void enregistrer()}
+              >
                 {t('actions.enregistrer')}
               </Button>
             </>

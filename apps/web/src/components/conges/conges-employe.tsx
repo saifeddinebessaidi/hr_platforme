@@ -14,7 +14,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatDate } from '@/lib/format';
-import { enJours, useListe } from './commun';
+import { enJours, enQuantite, useListe } from './commun';
 
 /**
  * Onglet « Congés » de la fiche employé (`EMP-PRO-001`, `HRP-040`).
@@ -50,7 +50,10 @@ export function CongesEmploye({ employeId }: { employeId: string }): React.JSX.E
           </h2>
           <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {soldes.items.map((solde) => (
-              <div key={solde.typeCongeId} className="border-border rounded-md border p-3">
+              <div
+                key={solde.typeCongeId}
+                className="border-border-soft bg-card shadow-card rounded-xl border p-4"
+              >
                 <dt className="text-muted-foreground text-sm">{solde.typeCongeLibelle}</dt>
                 <dd className="text-lg font-semibold">
                   {t('jours', { jours: enJours(solde.disponibleDemiJournees) })}
@@ -105,7 +108,7 @@ export function CongesEmploye({ employeId }: { employeId: string }): React.JSX.E
                       fin: formatDate(demande.fin),
                     })}
                   </TableCell>
-                  <TableCell>{enJours(demande.demiJournees)}</TableCell>
+                  <TableCell>{enQuantite(demande)}</TableCell>
                   <TableCell>{tStatuts(demande.statut.toLowerCase())}</TableCell>
                 </TableRow>
               ))}

@@ -38,6 +38,9 @@ const EMPLOYE: EmployeFiche = {
   poste: 'Développeuse',
   departementId: 'd-1',
   siteId: 's-1',
+  equipeId: null,
+  roleId: null,
+  regimeHeures: null,
   gradeId: null,
   managerId: 'm-1',
   userId: null,
@@ -92,6 +95,7 @@ function router(options: Options = {}): void {
     if (chemin.startsWith('/employes/'))
       return Promise.resolve({
         employe: { ...EMPLOYE, ...options.employe },
+        managerAttendu: null,
         manager:
           options.manager === undefined
             ? { id: 'm-1', prenom: 'Sami', nom: 'Trabelsi', accessible: true }
@@ -129,7 +133,7 @@ describe('FicheEmploye', () => {
     rendre();
 
     expect(await screen.findByRole('heading', { name: 'Amina Ben Salah' })).toBeInTheDocument();
-    expect(screen.getByText('Développeuse')).toBeInTheDocument();
+    expect(screen.getAllByText('Développeuse')[0]).toBeInTheDocument();
     expect(screen.getByText('Actif')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('Tech')).toBeInTheDocument());
     expect(screen.getByText('Siège')).toBeInTheDocument();
@@ -187,7 +191,7 @@ describe('FicheEmploye', () => {
     rendre();
 
     const bandeau = await screen.findByRole('note');
-    expect(bandeau).toHaveTextContent('2026-06-30');
+    expect(bandeau).toHaveTextContent('30/06/2026');
     expect(screen.queryByRole('link', { name: 'Modifier' })).not.toBeInTheDocument();
   });
 
@@ -232,7 +236,7 @@ describe('FicheEmploye', () => {
       await userEvent.click(await screen.findByRole('tab', { name: 'Historique' }));
 
       expect(await screen.findByText(/Développeuse → Ingénieure/)).toBeInTheDocument();
-      expect(screen.getByText('2026-03-01')).toBeInTheDocument();
+      expect(screen.getByText('01/03/2026')).toBeInTheDocument();
       expect(screen.getByText('120 j')).toBeInTheDocument();
     });
 

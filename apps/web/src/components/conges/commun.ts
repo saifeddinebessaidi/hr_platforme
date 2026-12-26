@@ -48,7 +48,10 @@ export function messageDErreur(cause: unknown, t: Traduire, tErreurs: Traduire):
   if (regle === REFUS_CONGES.CALENDRIER_REFERENCE)
     return t('erreurs.calendrierReference', { nombre: Number(parametres['sites'] ?? 0) });
   if (regle === REFUS_CONGES.CALENDRIER_INCONNU) return t('erreurs.calendrierInconnu');
-  if (regle === REFUS_CONGES.DEROGATION_SANS_PREAVIS) return t('erreurs.derogationSansPreavis');
+  if (regle === REFUS_CONGES.LIBELLE_EN_DOUBLE) return t('erreurs.libelleEnDouble');
+  if (regle === REFUS_CONGES.PLAFOND_JOURNALIER_INVALIDE)
+    return t('erreurs.plafondJournalierInvalide');
+  if (regle === REFUS_CONGES.CRENEAU_REQUIS) return t('erreurs.creneauRequis');
   if (regle === REFUS_CONGES.DEROGATION_SANS_PREAVIS) return t('erreurs.derogationSansPreavis');
 
   if (cause.code === 'VALIDATION_FAILED') return t('erreurs.saisie');
@@ -75,6 +78,33 @@ export function useActions(recharger: () => void, t: Traduire, tErreurs: Traduir
 export function enJours(demiJournees: number): string {
   const entier = Math.trunc(demiJournees / 2);
   return demiJournees % 2 === 0 ? String(entier) : `${String(entier)},5`;
+}
+
+/** Une durée en minutes : « 30 min », « 2 h », « 1 h 30 ». */
+export function enHeures(minutes: number): string {
+  const heures = Math.trunc(minutes / 60);
+  const reste = minutes % 60;
+  if (heures === 0) return `${String(reste)} min`;
+  return reste === 0
+    ? `${String(heures)} h`
+    : `${String(heures)} h ${String(reste).padStart(2, '0')}`;
+}
+
+/** Ce que coûte une demande : des heures pour une autorisation, des jours sinon. */
+export function enQuantite(demande: { demiJournees: number; dureeMinutes: number | null }): string {
+  return demande.dureeMinutes === null
+    ? `${enJours(demande.demiJournees)} j`
+    : enHeures(demande.dureeMinutes);
+}
+
+/** Une heure du jour en minutes depuis minuit : « 09:30 ». */
+export function heureDuJour(minutes: number): string {
+  return `${String(Math.trunc(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** Les durées admises : du créneau au plafond, par pas d'un créneau. */
+export function dureesPossibles(creneau: number, plafond: number): number[] {
+  return Array.from({ length: Math.trunc(plafond / creneau) }, (_, rang) => (rang + 1) * creneau);
 }
 
 /** Une moyenne en centièmes de demi-journée, dite en jours signés. */

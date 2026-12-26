@@ -1,18 +1,15 @@
 import { MOTIFS_LECTURE_SEULE, type EmployeFiche, type MesInformations } from '@hrp/shared';
-import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ClientApi from '@/lib/api';
 import { MesInformationsEcran } from './mes-informations';
 import { render, screen } from '@/test/render';
 
 /**
- * Mes informations — `EMP-ESP-002` (HRP-070).
+ * Mes informations — `EMP-ESP-002`.
  *
- * Trois choses s'y vérifient : le formulaire est **construit depuis la
- * configuration** (`CA-1`), un champ fermé **dit pourquoi** et reste
- * atteignable au clavier (`CA-3`), et l'enregistrement n'envoie que ce qui a
- * été modifié — jamais le dossier entier, qui se ferait refuser en bloc à la
- * première case fermée.
+ * L'employé **consulte** son dossier ; les RH le modifient. Ce qui se vérifie
+ * est donc surtout une absence : aucun champ de saisie, quoi que dise le
+ * serveur de la modifiabilité d'un champ.
  */
 
 const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
@@ -67,7 +64,13 @@ const DONNEES: MesInformations<EmployeFiche> = {
     contactUrgenceLien: null,
     contactUrgenceTelephone: null,
   } as unknown as EmployeFiche,
-  rattachements: { departement: 'Produit', site: 'Tunis', grade: null, manager: null },
+  rattachements: {
+    departement: 'Produit',
+    equipe: 'Web',
+    site: 'Tunis',
+    grade: null,
+    manager: null,
+  },
   sections: [
     { id: 'identite', champs: [champ('matricule'), champ('prenom')] },
     { id: 'organisation', champs: [champ('poste'), champ('departement')] },
@@ -98,85 +101,28 @@ beforeEach(() => {
   apiFetch.mockResolvedValue(DONNEES);
 });
 
-describe('MesInformationsEcran — CA-1 : le formulaire suit la configuration', () => {
-  it('ouvre ce que l’entreprise a ouvert et ferme le reste', async () => {
+describe('MesInformationsEcran — consultation seulement', () => {
+  it('montre le dossier, rattachements en libellés', async () => {
     render(<MesInformationsEcran />);
 
-    const telephone = await screen.findByLabelText(/Téléphone professionnel/);
-    expect(telephone).not.toHaveAttribute('readonly');
-
-    expect(screen.getByLabelText(/Poste/)).toHaveAttribute('readonly');
-    expect(screen.getByLabelText(/Matricule/)).toHaveAttribute('readonly');
+    expect(await screen.findByText('Produit')).toBeInTheDocument();
+    expect(screen.getByText('A-001')).toBeInTheDocument();
+    expect(screen.getByText('+216 20 000 000')).toBeInTheDocument();
   });
 
-  it('montre la valeur des rattachements en libellé, pas en identifiant', async () => {
+  it('n’offre aucune saisie, même pour un champ que le serveur dirait ouvert', async () => {
     render(<MesInformationsEcran />);
+    await screen.findByText('Produit');
 
-    expect(await screen.findByLabelText(/Département/)).toHaveValue('Produit');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('rend un champ personnalisé selon son type déclaré — CA-5', async () => {
+  it('ne montre plus les champs personnalisés', async () => {
     render(<MesInformationsEcran />);
+    await screen.findByText('Produit');
 
-    const liste = await screen.findByLabelText(/Taille de t-shirt/);
-    expect(liste.tagName).toBe('SELECT');
-    expect(liste).toHaveValue('M');
-  });
-});
-
-describe('MesInformationsEcran — CA-3 : un champ fermé dit pourquoi', () => {
-  it('affiche la mention et la rattache au champ', async () => {
-    render(<MesInformationsEcran />);
-
-    const poste = await screen.findByLabelText(/Poste/);
-    // Rattachée au champ : elle est annoncée au moment où il prend le focus,
-    // et pas seulement visible à qui survole.
-    expect(poste).toHaveAccessibleDescription(/ressources humaines/);
-    expect(poste).toHaveAttribute('title', expect.stringContaining('ressources humaines'));
-  });
-
-  it('distingue le définitif du configurable', async () => {
-    render(<MesInformationsEcran />);
-
-    expect(await screen.findByLabelText(/Téléphone personnel/)).toHaveAccessibleDescription(
-      /n’a pas ouvert ce champ/,
-    );
-  });
-
-  it('laisse un champ fermé atteignable au clavier', async () => {
-    render(<MesInformationsEcran />);
-
-    const poste = await screen.findByLabelText(/Poste/);
-    // `readOnly` et non `disabled` : un champ désactivé sort du parcours de
-    // tabulation, et sa mention devient inatteignable sans souris.
-    expect(poste).not.toBeDisabled();
-  });
-});
-
-describe('MesInformationsEcran — enregistrement', () => {
-  it('n’envoie que ce qui a changé', async () => {
-    const utilisateur = userEvent.setup();
-    render(<MesInformationsEcran />);
-
-    const telephone = await screen.findByLabelText(/Téléphone professionnel/);
-    await utilisateur.clear(telephone);
-    await utilisateur.type(telephone, '+216 20 999 999');
-    await utilisateur.click(screen.getByRole('button', { name: 'Enregistrer' }));
-
-    expect(apiFetch).toHaveBeenCalledWith('/moi/informations', {
-      method: 'PATCH',
-      body: { telephone: '+216 20 999 999' },
-    });
-  });
-
-  it('confirme l’enregistrement', async () => {
-    const utilisateur = userEvent.setup();
-    render(<MesInformationsEcran />);
-
-    const telephone = await screen.findByLabelText(/Téléphone professionnel/);
-    await utilisateur.type(telephone, '0');
-    await utilisateur.click(screen.getByRole('button', { name: 'Enregistrer' }));
-
-    expect(await screen.findByRole('status')).toHaveTextContent('enregistrées');
+    expect(screen.queryByText(/t-shirt/i)).not.toBeInTheDocument();
   });
 });

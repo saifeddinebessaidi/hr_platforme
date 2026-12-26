@@ -4,7 +4,9 @@ import type { MembreEquipe, MonEquipe } from '@hrp/shared';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type * as React from 'react';
+import { Avatar } from '@/components/common/avatar';
 import { useRessource } from '@/components/common/ressources';
+import { Badge } from '@/components/ui/badge';
 
 /**
  * Mon équipe — écran `EMP-ESP-003` (HRP-071, `EXI-ESP-03`).
@@ -93,20 +95,26 @@ function Section({
       {membres.length === 0 ? (
         <p className="text-muted-foreground text-sm">{vide}</p>
       ) : (
-        <ul className="divide-border divide-y rounded-md border">
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {membres.map((membre) => (
             <li
               key={membre.employeId}
-              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 p-3 text-sm"
+              className="border-border-soft bg-card shadow-card flex items-start gap-3 rounded-xl border p-4 text-sm"
             >
-              <span className="font-medium">{membre.nom}</span>
-              <span className="text-muted-foreground">{membre.poste}</span>
-              <a className="underline" href={`mailto:${membre.emailPro}`}>
-                {membre.emailPro}
-              </a>
-              <span className={membre.absent ? 'font-medium' : 'text-muted-foreground'}>
-                {membre.absent ? t('absent') : t('present')}
+              <Avatar nom={membre.nom} />
+              <span className="min-w-0 flex-1 space-y-0.5">
+                <span className="block font-medium">{membre.nom}</span>
+                <span className="text-muted-foreground block">{membre.poste}</span>
+                <a
+                  className="text-primary block truncate hover:underline"
+                  href={`mailto:${membre.emailPro}`}
+                >
+                  {membre.emailPro}
+                </a>
               </span>
+              <Badge ton={membre.absent ? 'attente' : 'succes'}>
+                {membre.absent ? t('absent') : t('present')}
+              </Badge>
             </li>
           ))}
         </ul>

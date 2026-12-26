@@ -5,6 +5,7 @@ import { Building2, Check, ChevronDown, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { Input } from '@/components/ui/input';
 
 export interface DepartementChoix {
   id: string;
@@ -107,20 +108,20 @@ export function SelecteurDepartements({
         {ouvert ? (
           <div
             id={idPanneau}
-            className="bg-card border-border-soft shadow-card absolute right-0 z-30 mt-2 w-72 rounded-xl border p-3"
+            className="border-border-soft bg-card shadow-card absolute right-0 z-30 mt-2 w-72 rounded-xl border p-4"
           >
             <fieldset className="space-y-2">
               <legend className="text-muted-foreground mb-2 text-xs font-medium">
                 {t('departements')}
               </legend>
               {departements.length > SEUIL_RECHERCHE ? (
-                <input
+                <Input
                   type="search"
                   value={recherche}
                   onChange={(e) => setRecherche(e.target.value)}
                   aria-label={t('rechercher')}
                   placeholder={t('rechercher')}
-                  className="border-input bg-background h-8 w-full rounded-md border px-2 text-sm"
+                  className="w-full"
                 />
               ) : null}
               <ul className="max-h-64 space-y-0.5 overflow-y-auto">

@@ -2,7 +2,8 @@ import { REFUS_CONTROLE, type ApercuDemande, type TypeCongeFiche } from '@hrp/sh
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ClientApi from '@/lib/api';
-import { NouvelleDemande, enJours } from './nouvelle-demande';
+import { enJours } from './commun';
+import { NouvelleDemande } from './nouvelle-demande';
 import { render, screen, waitFor } from '@/test/render';
 
 /**
@@ -32,6 +33,10 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 const CP: TypeCongeFiche = {
   id: 't-cp',
+  nature: 'CONGE',
+  plafondAnnuelDemiJournees: null,
+  plafondJournalierMinutes: null,
+  creneauMinutes: null,
   code: 'CP',
   libelle: 'Congé payé',
   couleur: '#2e7d32',
@@ -50,9 +55,21 @@ const CP: TypeCongeFiche = {
 const MALADIE: TypeCongeFiche = {
   ...CP,
   id: 't-mal',
+  nature: 'MALADIE',
   code: 'MALADIE',
   libelle: 'Maladie',
   justificatifRequis: true,
+};
+
+const AUTORISATION: TypeCongeFiche = {
+  ...CP,
+  id: 't-aut',
+  nature: 'AUTORISATION',
+  code: 'AUTORISATION',
+  libelle: 'Autorisation',
+  decompteLeSolde: false,
+  plafondJournalierMinutes: 120,
+  creneauMinutes: 30,
 };
 
 const ARCHIVE: TypeCongeFiche = {
@@ -76,6 +93,7 @@ function apercu(partiel: Partial<ApercuDemande> = {}): ApercuDemande {
         { date: '2026-06-05', demiJournees: 2, motif: 'TRAVAILLE' },
       ],
     },
+    dureeMinutes: null,
     soldeAvantDemiJournees: 40,
     soldeApresDemiJournees: 30,
     decompteDuSolde: true,
@@ -95,19 +113,21 @@ const apercus = (): unknown[] =>
 
 function repondre(resultat: ApercuDemande | Error): void {
   apiFetch.mockImplementation((chemin: string) => {
-    if (chemin === '/conges/types') return Promise.resolve([CP, MALADIE, ARCHIVE]);
+    if (chemin === '/conges/demandes/types')
+      return Promise.resolve([CP, MALADIE, AUTORISATION, ARCHIVE]);
     if (chemin === '/conges/demandes/simuler') {
       return resultat instanceof Error ? Promise.reject(resultat) : Promise.resolve(resultat);
     }
+    if (chemin === '/conges/justificatifs') return Promise.resolve({ id: 'f-1' });
     if (chemin === '/conges/demandes') return Promise.resolve({ id: 'd-1' });
     return Promise.resolve([]);
   });
 }
 
 /** Remplit le type et les deux dates : le minimum pour déclencher l'aperçu. */
-async function remplir(fin = '2026-06-05'): Promise<void> {
+async function remplir(fin = '2026-06-05', type = 't-cp'): Promise<void> {
   await waitFor(() => expect(screen.getByLabelText(/Type de congé/)).toBeInTheDocument());
-  await userEvent.selectOptions(screen.getByLabelText(/Type de congé/), 't-cp');
+  await userEvent.selectOptions(screen.getByLabelText(/Type de congé/), type);
   await userEvent.type(screen.getByLabelText(/Date de début/), '2026-06-01');
   await userEvent.type(screen.getByLabelText(/Date de fin/), fin);
 }
@@ -179,15 +199,67 @@ describe('LEA-REQ-001 — nouvelle demande', () => {
     );
   });
 
-  it('ferme l’envoi quand le type exige une pièce justificative — CA-2', async () => {
+  it('ferme l’envoi tant que la pièce exigée n’est pas jointe — CA-2', async () => {
     repondre(apercu({ justificatifRequis: true }));
     render(<NouvelleDemande />);
-    await remplir();
+    await remplir('2026-06-05', 't-mal');
 
-    await waitFor(() =>
-      expect(screen.getByText(/exige une pièce justificative/)).toBeInTheDocument(),
+    const envoyer = screen.getByRole('button', { name: 'Envoyer la demande' });
+    await waitFor(() => expect(screen.getByText('Jours décomptés')).toBeInTheDocument());
+    expect(envoyer).toBeDisabled();
+
+    await userEvent.upload(
+      screen.getByLabelText(/Pièce justificative/),
+      new File(['%PDF-1.4'], 'certificat.pdf', { type: 'application/pdf' }),
     );
-    expect(screen.getByRole('button', { name: 'Envoyer la demande' })).toBeDisabled();
+    await waitFor(() => expect(envoyer).toBeEnabled());
+    await userEvent.click(envoyer);
+
+    // La pièce est déposée d'abord ; la demande n'en porte que l'identifiant.
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/conges/demandes',
+      expect.objectContaining({ body: expect.objectContaining({ justificatifId: 'f-1' }) }),
+    );
+  });
+
+  it('demande une autorisation par heure et durée, sous le plafond du jour', async () => {
+    repondre(apercu({ dureeMinutes: 90, decompteDuSolde: false }));
+    render(<NouvelleDemande />);
+    await waitFor(() => expect(screen.getByLabelText(/Type de congé/)).toBeInTheDocument());
+    await userEvent.selectOptions(screen.getByLabelText(/Type de congé/), 't-aut');
+
+    // Pas de date de fin : une autorisation tient dans une journée.
+    expect(screen.queryByLabelText(/Date de fin/)).not.toBeInTheDocument();
+    // Pas de 30 min jusqu'au plafond de 2 h, et rien au-delà.
+    const duree = screen.getByLabelText(/^Durée/);
+    expect(
+      [...duree.querySelectorAll('option')].map((o) => o.value).filter((v) => v !== ''),
+    ).toEqual(['30', '60', '90', '120']);
+
+    await userEvent.type(screen.getByLabelText(/^Jour/), '2026-06-01');
+    await userEvent.selectOptions(duree, '90');
+
+    const envoyer = screen.getByRole('button', { name: 'Envoyer la demande' });
+    await waitFor(() => expect(apercus()).toHaveLength(1));
+    expect(envoyer).toBeDisabled(); // titre et motif manquent
+
+    await userEvent.type(screen.getByLabelText(/^Titre/), 'Rendez-vous');
+    await userEvent.type(screen.getByLabelText(/^Motif/), 'Médecin');
+    await waitFor(() => expect(envoyer).toBeEnabled());
+    await userEvent.click(envoyer);
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/conges/demandes',
+      expect.objectContaining({
+        body: expect.objectContaining({
+          debut: '2026-06-01',
+          fin: '2026-06-01',
+          dureeMinutes: 90,
+          titre: 'Rendez-vous',
+          motif: 'Médecin',
+        }),
+      }),
+    );
   });
 
   it('n’envoie pas tant que l’aperçu n’a pas répondu — CA-3', async () => {
@@ -347,9 +419,9 @@ describe('LEA-REQ-001 — nouvelle demande', () => {
     await remplir();
 
     await waitFor(() =>
-      expect(screen.getByText('2026-06-02 — Fête du Travail')).toBeInTheDocument(),
+      expect(screen.getByText('02/06/2026 — Fête du Travail')).toBeInTheDocument(),
     );
-    expect(screen.getByText('2026-06-06 — jour non travaillé')).toBeInTheDocument();
+    expect(screen.getByText('06/06/2026 — jour non travaillé')).toBeInTheDocument();
   });
 });
 

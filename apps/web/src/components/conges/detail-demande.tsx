@@ -20,8 +20,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Textarea } from '@/components/ui/textarea';
 import { ApiError, RESEAU, apiFetch } from '@/lib/api';
-import { enJours } from './nouvelle-demande';
+import { dateFr } from '@/lib/format';
+import { BadgeStatut } from '@/components/ui/badge';
+import { enJours, enQuantite, heureDuJour } from './commun';
 
 /**
  * Écran `LEA-REQ-002` — détail et validation d'une demande (HRP-062).
@@ -123,7 +126,7 @@ export function DetailDemande({ id }: { id: string }): React.JSX.Element {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-2xl font-semibold tracking-tight">
           {t('detail.titre', { nom: detail.demandeur.nom })}
         </h1>
         <p className="text-muted-foreground text-sm">
@@ -145,7 +148,7 @@ export function DetailDemande({ id }: { id: string }): React.JSX.Element {
 
       <section
         aria-labelledby="demande-titre"
-        className="border-border space-y-2 rounded-md border p-4"
+        className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4"
       >
         <h2 id="demande-titre" className="text-sm font-semibold">
           {t('detail.sections.demande')}
@@ -154,12 +157,22 @@ export function DetailDemande({ id }: { id: string }): React.JSX.Element {
           <Ligne libelle={t('detail.champs.type')} valeur={detail.typeLibelle} />
           <Ligne
             libelle={t('detail.champs.periode')}
-            valeur={t('mesDemandes.periode', { debut: detail.debut, fin: detail.fin })}
+            valeur={t('mesDemandes.periode', {
+              debut: dateFr(detail.debut),
+              fin: dateFr(detail.fin),
+            })}
           />
-          <Ligne
-            libelle={t('detail.champs.jours')}
-            valeur={t('detail.jours', { jours: enJours(detail.demiJournees) })}
-          />
+          <Ligne libelle={t('detail.champs.jours')} valeur={enQuantite(detail)} />
+          {detail.titre ? <Ligne libelle={t('detail.champs.titre')} valeur={detail.titre} /> : null}
+          {detail.heureDebutMinutes !== null && detail.dureeMinutes !== null ? (
+            <Ligne
+              libelle={t('detail.champs.horaire')}
+              valeur={t('detail.horaire', {
+                debut: heureDuJour(detail.heureDebutMinutes),
+                fin: heureDuJour(detail.heureDebutMinutes + detail.dureeMinutes),
+              })}
+            />
+          ) : null}
           <Ligne
             libelle={t('detail.champs.statut')}
             valeur={t(`mesDemandes.statuts.${detail.statut.toLowerCase()}`)}
@@ -189,7 +202,7 @@ export function DetailDemande({ id }: { id: string }): React.JSX.Element {
 
       <section
         aria-labelledby="solde-titre"
-        className="border-border space-y-2 rounded-md border p-4"
+        className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4"
       >
         <h2 id="solde-titre" className="text-sm font-semibold">
           {t('detail.sections.solde')}
@@ -199,7 +212,7 @@ export function DetailDemande({ id }: { id: string }): React.JSX.Element {
         ) : detail.soldeLisible ? (
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
             <Ligne
-              libelle={t('demande.apercu.soldeAvant')}
+              libelle={t('detail.soldeAvant')}
               valeur={t('detail.jours', { jours: enJours(detail.soldeDemiJournees ?? 0) })}
             />
             <Ligne
@@ -215,7 +228,7 @@ export function DetailDemande({ id }: { id: string }): React.JSX.Element {
 
       <section
         aria-labelledby="equipe-titre"
-        className="border-border space-y-2 rounded-md border p-4"
+        className="border-border-soft bg-card shadow-card space-y-2 rounded-xl border p-4"
       >
         <h2 id="equipe-titre" className="text-sm font-semibold">
           {t('demande.apercu.equipe')}
@@ -229,8 +242,8 @@ export function DetailDemande({ id }: { id: string }): React.JSX.Element {
                 {/* `RG-CON-05` : un nom et deux dates, jamais le type. */}
                 {t('demande.apercu.absent', {
                   nom: absence.nom,
-                  debut: absence.debut,
-                  fin: absence.fin,
+                  debut: dateFr(absence.debut),
+                  fin: dateFr(absence.fin),
                 })}
               </li>
             ))}
@@ -259,10 +272,17 @@ export function DetailDemande({ id }: { id: string }): React.JSX.Element {
                 <TableRow key={ligne.id}>
                   <TableCell>{ligne.typeLibelle}</TableCell>
                   <TableCell>
-                    {t('mesDemandes.periode', { debut: ligne.debut, fin: ligne.fin })}
+                    {t('mesDemandes.periode', {
+                      debut: dateFr(ligne.debut),
+                      fin: dateFr(ligne.fin),
+                    })}
                   </TableCell>
-                  <TableCell>{enJours(ligne.demiJournees)}</TableCell>
-                  <TableCell>{t(`mesDemandes.statuts.${ligne.statut.toLowerCase()}`)}</TableCell>
+                  <TableCell>{enQuantite(ligne)}</TableCell>
+                  <TableCell>
+                    <BadgeStatut statut={ligne.statut}>
+                      {t(`mesDemandes.statuts.${ligne.statut.toLowerCase()}`)}
+                    </BadgeStatut>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -271,11 +291,14 @@ export function DetailDemande({ id }: { id: string }): React.JSX.Element {
       </section>
 
       {detail.decision ? (
-        <p role="status" className="border-border rounded-md border p-3 text-sm">
+        <p
+          role="status"
+          className="border-border-soft bg-card shadow-card rounded-xl border p-4 text-sm"
+        >
           {t('detail.decidee', {
             statut: t(`mesDemandes.statuts.${detail.decision.statut.toLowerCase()}`),
             par: detail.decision.parNom ?? t('detail.decideurInconnu'),
-            le: detail.decision.le.slice(0, 10),
+            le: dateFr(detail.decision.le),
           })}
           {detail.decision.motif ? ` — ${detail.decision.motif}` : ''}
         </p>
@@ -318,16 +341,21 @@ export function DetailDemande({ id }: { id: string }): React.JSX.Element {
                   hint={t('detail.aideMotif')}
                   required
                 >
-                  <textarea
+                  <Textarea
                     id="decision-motif"
                     rows={3}
-                    className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
                     value={motif}
                     onChange={(evenement) => setMotif(evenement.target.value)}
                   />
                 </FormField>
               ) : (
-                <p className="text-muted-foreground text-sm">{t('detail.confirmerValidation')}</p>
+                <p className="text-muted-foreground text-sm">
+                  {t(
+                    detail.decompteDuSolde
+                      ? 'detail.confirmerValidation'
+                      : 'detail.confirmerValidationHorsSolde',
+                  )}
+                </p>
               )}
 
               <div className="flex flex-wrap gap-2">
@@ -393,10 +421,9 @@ export function DetailDemande({ id }: { id: string }): React.JSX.Element {
                   hint={t('detail.aideMotif')}
                   required
                 >
-                  <textarea
+                  <Textarea
                     id="annulation-motif"
                     rows={3}
-                    className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
                     value={motif}
                     onChange={(evenement) => setMotif(evenement.target.value)}
                   />
@@ -459,7 +486,7 @@ export function phraseDeRefusDecision(cause: unknown, t: Traduire, tErreurs: Tra
   if (regle === REFUS_DECISION.DEJA_TRAITEE) {
     return t('detail.erreurs.dejaTraitee', {
       par: String(params['par'] ?? t('detail.decideurInconnu')),
-      le: String(params['le'] ?? '').slice(0, 10),
+      le: dateFr(String(params['le'] ?? '')),
     });
   }
   if (regle === REFUS_DECISION.MOTIF_REQUIS) return t('detail.erreurs.motifRequis');

@@ -13,6 +13,7 @@ import {
 } from '@hrp/shared';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Download, FileUp, UserPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { DataTable, type DataTableColumn, type SortState } from '@/components/common/data-table';
@@ -21,6 +22,7 @@ import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { ApiError, RESEAU, apiTelecharger } from '@/lib/api';
 
 /**
@@ -86,6 +88,7 @@ export function Annuaire(): React.JSX.Element {
   const router = useRouter();
   const parametres = useSearchParams();
   const permissions = usePermissions();
+  const peutCreer = permissions.has(PERMISSIONS.EMPLOYES_FICHE_CREER);
   const peutExporter = permissions.has(PERMISSIONS.EMPLOYES_ANNUAIRE_EXPORTER);
 
   const filtres = lireFiltres(parametres);
@@ -143,9 +146,17 @@ export function Annuaire(): React.JSX.Element {
       header: t('colonnes.nom'),
       sortable: true,
       cell: (ligne) => (
-        <Link href={`/employes/${ligne.id}`} className="text-primary underline">
-          {ligne.prenom} {ligne.nom}
-        </Link>
+        <span className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="bg-primary-surface text-primary-on-surface flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+          >
+            {initiales(ligne)}
+          </span>
+          <Link href={`/employes/${ligne.id}`} className="font-medium hover:underline">
+            {ligne.prenom} {ligne.nom}
+          </Link>
+        </span>
       ),
     },
     { key: 'poste', header: t('colonnes.poste'), sortable: true, cell: (ligne) => ligne.poste },
@@ -176,7 +187,7 @@ export function Annuaire(): React.JSX.Element {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold">{t('titre')}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
           <p className="text-muted-foreground text-sm">{t('sousTitre')}</p>
         </div>
 
@@ -185,11 +196,30 @@ export function Annuaire(): React.JSX.Element {
           refusé —, mais masquer n'est pas protéger : le serveur refuse et
           **journalise** la tentative (`TST-027`).
         */}
-        {peutExporter ? (
-          <Button type="button" variant="outline" disabled={exportEnCours} onClick={exporter}>
-            {t('exporter')}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {peutExporter ? (
+            <Button type="button" variant="outline" disabled={exportEnCours} onClick={exporter}>
+              <Download aria-hidden="true" />
+              {t('exporter')}
+            </Button>
+          ) : null}
+          {peutCreer ? (
+            <>
+              <Button asChild variant="outline">
+                <Link href="/employes/import">
+                  <FileUp aria-hidden="true" />
+                  {t('importer')}
+                </Link>
+              </Button>
+              <Button asChild>
+                <Link href="/employes/nouveau">
+                  <UserPlus aria-hidden="true" />
+                  {t('ajouter')}
+                </Link>
+              </Button>
+            </>
+          ) : null}
+        </div>
       </header>
 
       {erreurExport ? (
@@ -201,7 +231,7 @@ export function Annuaire(): React.JSX.Element {
         </p>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="border-border-soft bg-card shadow-card grid gap-4 rounded-xl border p-4 sm:grid-cols-3">
         <div className="space-y-1.5">
           <Label htmlFor="annuaire-recherche">{t('filtres.recherche')}</Label>
           <Input
@@ -252,6 +282,10 @@ export function Annuaire(): React.JSX.Element {
   );
 }
 
+function initiales({ prenom, nom }: { prenom: string; nom: string }): string {
+  return `${prenom.charAt(0)}${nom.charAt(0)}`.toUpperCase();
+}
+
 function Choix({
   id,
   label,
@@ -270,19 +304,14 @@ function Choix({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <select
-        id={id}
-        className="border-input bg-background h-10 w-full rounded-md border px-3 text-sm"
-        value={valeur}
-        onChange={(evenement) => onChange(evenement.target.value)}
-      >
+      <Select id={id} value={valeur} onChange={(evenement) => onChange(evenement.target.value)}>
         <option value="">{vide}</option>
         {options.map((option) => (
           <option key={option.id} value={option.id}>
             {option.nom}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }

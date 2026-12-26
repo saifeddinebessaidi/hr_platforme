@@ -232,6 +232,93 @@ describe('ParametresConges', () => {
       expect(ecritures('/calendriers-feries/c-1/jours')).toHaveLength(1);
     });
   });
+
+  // -------------------------------------------------------------------------
+  // Un type se règle selon sa nature
+  // -------------------------------------------------------------------------
+
+  const choisirType = async (libelle: string): Promise<void> => {
+    router();
+    rendre();
+    await userEvent.click(await screen.findByRole('button', { name: /Ajouter un type/i }));
+    await userEvent.selectOptions(screen.getByLabelText(/^Libellé/), libelle);
+  };
+
+  const corpsEnvoye = async (): Promise<unknown> => {
+    await userEvent.click(screen.getByRole('button', { name: /^Enregistrer$/ }));
+    await waitFor(() => {
+      expect(ecritures('/conges/types')).toHaveLength(1);
+    });
+    return ecritures('/conges/types')[0]?.[1]?.body;
+  };
+
+  it('demande comment un congé s’acquiert, et rien sur les heures', async () => {
+    await choisirType('Congé');
+
+    expect(screen.queryByLabelText(/^Créneau/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Plafond, en jours par an/)).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText(/Comment les droits/), 'FORFAIT_ANNUEL');
+
+    // 21 jours par an, en demi-journées.
+    expect(await corpsEnvoye()).toMatchObject({
+      nature: 'CONGE',
+      acquisition: { mode: 'FORFAIT_ANNUEL', valeurDemiJournees: 42 },
+      creneauMinutes: null,
+    });
+  });
+
+  it('plafonne une maladie en jours par an, sans acquisition', async () => {
+    await choisirType('Congé maladie');
+
+    expect(screen.queryByLabelText(/Comment les droits/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Plafond, en jours par an/), '10');
+
+    const corps = await corpsEnvoye();
+    expect(corps).toMatchObject({ nature: 'MALADIE', plafondAnnuelDemiJournees: 20 });
+    expect(corps).not.toHaveProperty('acquisition');
+  });
+
+  it('règle une autorisation en créneaux et en heures par jour', async () => {
+    await choisirType('Autorisation');
+    await userEvent.selectOptions(screen.getByLabelText(/^Créneau/), '60');
+
+    expect(await corpsEnvoye()).toMatchObject({
+      nature: 'AUTORISATION',
+      creneauMinutes: 60,
+      plafondJournalierMinutes: 120,
+      plafondAnnuelDemiJournees: null,
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // La table des jours fériés
+  // -------------------------------------------------------------------------
+
+  it('ajoute un jour férié par sa date et son titre', async () => {
+    router();
+    rendre();
+    await allerA(/Jours fériés/);
+    await userEvent.click(await screen.findByRole('button', { name: /Voir les jours/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter un jour' }));
+
+    // Une ligne sans date ni titre ne s'enregistre pas.
+    expect(screen.getByRole('button', { name: /^Enregistrer$/ })).toBeDisabled();
+    await userEvent.type(screen.getAllByLabelText('Date').at(-1) as HTMLElement, '2026-05-01');
+    await userEvent.type(
+      screen.getAllByLabelText('Titre').at(-1) as HTMLElement,
+      'Fête du Travail',
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Enregistrer$/ }));
+
+    await waitFor(() => {
+      expect(ecritures('/calendriers-feries/c-1/jours')[0]?.[1]?.body).toEqual({
+        jours: [
+          { date: '2026-01-01', libelle: "Jour de l'An", chome: true },
+          { date: '2026-05-01', libelle: 'Fête du Travail', chome: true },
+        ],
+      });
+    });
+  });
 });
 
 interface AppelApi {

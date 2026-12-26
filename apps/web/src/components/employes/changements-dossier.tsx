@@ -13,6 +13,7 @@ import * as React from 'react';
 import { FormField } from '@/components/common/form-field';
 import { useListe, useRessource, type Traduire } from '@/components/common/ressources';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 
@@ -77,7 +78,9 @@ function Contexte({ changement }: { changement: ChangementDossier }): React.JSX.
       {changement.dateEffet ? (
         <p>{t('dateEffet', { date: formatDate(changement.dateEffet) })}</p>
       ) : null}
-      {changement.motifDemande ? <p>{t('motifDemande', { motif: changement.motifDemande })}</p> : null}
+      {changement.motifDemande ? (
+        <p>{t('motifDemande', { motif: changement.motifDemande })}</p>
+      ) : null}
     </div>
   );
 }
@@ -288,10 +291,9 @@ function CarteChangement({
             hint={t('motifRejetAide', { min: MOTIF_REJET_CHANGEMENT_MIN })}
             required
           >
-            <textarea
+            <Textarea
               id={`motif-${changement.id}`}
               rows={3}
-              className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
               value={motif}
               onChange={(evenement) => setMotif(evenement.target.value)}
             />

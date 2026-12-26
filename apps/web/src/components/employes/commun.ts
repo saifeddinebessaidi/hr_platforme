@@ -1,6 +1,6 @@
 'use client';
 
-import { REFUS_CHAMPS, REFUS_EMPLOYE, type ApiErrorDetail } from '@hrp/shared';
+import { REFUS_EMPLOYE, type ApiErrorDetail } from '@hrp/shared';
 import { ApiError, RESEAU } from '@/lib/api';
 import { type Traduire } from '@/components/common/ressources';
 
@@ -67,8 +67,14 @@ function phrase(detail: Pick<ApiErrorDetail, 'rule' | 'params'>, t: Traduire): s
       return t('erreurs.rattachementArchive');
     case REFUS_EMPLOYE.TRANSITION_REFUSEE:
       return t('erreurs.transitionRefusee');
-    case REFUS_CHAMPS.VALEUR_OBLIGATOIRE:
-      return t('erreurs.champObligatoire');
+    case REFUS_EMPLOYE.DATE_EMBAUCHE_HORS_BORNES:
+      return t('erreurs.dateEmbaucheHorsBornes');
+    case REFUS_EMPLOYE.DATE_NAISSANCE_INCOHERENTE:
+      return t('erreurs.dateNaissanceIncoherente');
+    case REFUS_EMPLOYE.EQUIPE_HORS_DEPARTEMENT:
+      return t('erreurs.equipeHorsDepartement');
+    case REFUS_EMPLOYE.ROLE_HORS_EQUIPE:
+      return t('erreurs.roleHorsEquipe');
     default:
       return t('erreurs.saisie');
   }

@@ -1,4 +1,4 @@
-import type { RapportImport } from '@hrp/shared';
+import type { EtatLigne, LigneApercu, RapportImport } from '@hrp/shared';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ClientApi from '@/lib/api';
@@ -24,6 +24,7 @@ const SANS_ERREUR: RapportImport = {
   lues: 2,
   valides: 2,
   erreurs: [],
+  avertissements: [],
   conflits: [],
   referencesInconnues: [],
 };
@@ -32,20 +33,54 @@ const AVEC_ERREUR: RapportImport = {
   lues: 2,
   valides: 1,
   erreurs: [{ ligne: 3, champ: 'emailPro', regle: 'import-valeur-invalide', valeur: 'x' }],
+  avertissements: [],
   conflits: [],
   referencesInconnues: [],
 };
 
-function router(rapport: RapportImport): void {
+const apercu = (ligne: number, nom: string, etat: EtatLigne): LigneApercu => ({
+  ligne,
+  etat,
+  matricule: '',
+  prenom: 'Amina',
+  nom,
+  emailPro: `${nom.toLowerCase()}@a.tn`,
+  poste: 'Analyste',
+  departement: 'Technique',
+  manager: etat === 'A_VERIFIER' ? 'chef@a.tn' : '',
+  dateEmbauche: '2026-03-01',
+});
+
+const MANAGER_ATTENDU: RapportImport = {
+  ...SANS_ERREUR,
+  avertissements: [
+    { ligne: 3, champ: 'manager', regle: 'import-manager-attendu', valeur: 'chef@a.tn' },
+  ],
+};
+
+function router(
+  rapport: RapportImport,
+  lignes: LigneApercu[] = [
+    apercu(2, 'Zouari', 'PRETE'),
+    apercu(3, 'Said', rapport.erreurs.length > 0 ? 'ERREUR' : 'PRETE'),
+  ],
+): void {
   apiFetch.mockImplementation((chemin: string) => {
     if (chemin === '/imports/employes/analyse')
       return Promise.resolve({
         rapport,
+        apercu: lignes,
         entetes: ['matricule', 'prenom', 'nom', 'email'],
         correspondance: { matricule: 0, prenom: 1, nom: 2, emailPro: 3 },
       });
     if (chemin === '/imports/employes')
-      return Promise.resolve({ crees: 2, invitations: 0, conflitsTraites: 0 });
+      return Promise.resolve({
+        crees: 2,
+        invitations: 0,
+        conflitsTraites: 0,
+        managersAttendus: rapport.avertissements.length,
+        rattaches: 0,
+      });
     return Promise.resolve({ correspondance: {}, enregistreeLe: null });
   });
 }
@@ -57,8 +92,8 @@ async function analyser(): Promise<void> {
   const fichier = new File(['matricule;prenom\nE-001;Amina'], 'employes.csv', {
     type: 'text/csv',
   });
-  await userEvent.upload(screen.getByLabelText('Fichier CSV'), fichier);
-  await userEvent.click(screen.getByRole('button', { name: 'Analyser le fichier' }));
+  await userEvent.upload(screen.getByLabelText(/Déposez le fichier rempli/), fichier);
+  await userEvent.click(screen.getByRole('button', { name: 'Vérifier le fichier' }));
 }
 
 describe('ImportEmployes', () => {
@@ -70,7 +105,7 @@ describe('ImportEmployes', () => {
     router(SANS_ERREUR);
     await analyser();
 
-    expect(await screen.findByText(/2 lignes lues/)).toBeInTheDocument();
+    expect(await screen.findByText('Le fichier est prêt à être importé.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Importer 2 employés' })).toBeInTheDocument();
   });
 
@@ -78,7 +113,7 @@ describe('ImportEmployes', () => {
     router(AVEC_ERREUR);
     await analyser();
 
-    expect(await screen.findByText(/Ligne 3/)).toBeInTheDocument();
+    expect(await screen.findByText('1 erreur à corriger avant l’import.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Importer/ })).not.toBeInTheDocument();
     expect(screen.getByRole('note')).toHaveTextContent('rien ne sera importé');
   });
@@ -87,7 +122,9 @@ describe('ImportEmployes', () => {
     router(AVEC_ERREUR);
     await analyser();
 
-    expect(await screen.findByText(/colonne « emailPro » : valeur invalide/)).toBeInTheDocument();
+    expect(
+      await screen.findByText('Adresse professionnelle « x » : valeur invalide'),
+    ).toBeInTheDocument();
   });
 
   it('propose la correspondance des colonnes, pré-remplie (CA-5)', async () => {
@@ -126,5 +163,32 @@ describe('ImportEmployes', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Importer 2 employés' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('2 employés importés');
+  });
+
+  it('n’empêche pas l’import quand un manager n’est pas encore dans l’entreprise', async () => {
+    router(MANAGER_ATTENDU, [apercu(2, 'Zouari', 'PRETE'), apercu(3, 'Said', 'A_VERIFIER')]);
+    await analyser();
+
+    expect(await screen.findByText(/pas encore dans l’entreprise/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Importer 2 employés' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('1 employé attend son manager');
+  });
+
+  it('filtre les lignes par état', async () => {
+    router(AVEC_ERREUR);
+    await analyser();
+
+    expect(await screen.findByText('Amina Zouari')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Erreur/ }));
+    expect(screen.queryByText('Amina Zouari')).not.toBeInTheDocument();
+    expect(screen.getByText('Amina Said')).toBeInTheDocument();
+  });
+
+  it('revient au choix du fichier', async () => {
+    router(AVEC_ERREUR);
+    await analyser();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Choisir un autre fichier' }));
+    expect(screen.getByLabelText(/Déposez le fichier rempli/)).toBeInTheDocument();
   });
 });
