@@ -6,6 +6,7 @@ import * as React from 'react';
 import { useRessource } from '@/components/common/ressources';
 import { usePermissions } from '@/components/layout/contexte-utilisateur';
 import { apiFetch } from '@/lib/api';
+import { dateFr } from '@/lib/format';
 
 /**
  * Écran `EMP-LIF-001` — checklists d'intégration et de départ (HRP-055).
@@ -39,7 +40,7 @@ export function ChecklistsEmploye({ employeId }: { employeId: string }): React.J
     try {
       await apiFetch(`/checklists/taches/${tache.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ faite: tache.statut !== 'FAITE' }),
+        body: { faite: tache.statut !== 'FAITE' },
       });
       // Rechargée plutôt que modifiée sur place : cocher la dernière tâche
       // clôt la checklist (`CA-6`), et l'écran doit le montrer.
@@ -66,7 +67,7 @@ export function ChecklistsEmploye({ employeId }: { employeId: string }): React.J
               {t(`checklists.type.${checklist.type.toLowerCase() as Lowercase<TypeChecklist>}`)}
             </h3>
             <p className="text-muted-foreground text-sm">
-              {t('checklists.reference', { date: checklist.dateReference })}
+              {t('checklists.reference', { date: dateFr(checklist.dateReference) })}
             </p>
             <p className="text-sm font-medium">
               {t(`checklists.statut.${checklist.statut === 'TERMINEE' ? 'terminee' : 'enCours'}`)}
@@ -97,7 +98,7 @@ export function ChecklistsEmploye({ employeId }: { employeId: string }): React.J
                   {tache.responsableNom ?? t('checklists.sansResponsable')}
                 </span>
                 <span className="text-muted-foreground">
-                  {t('checklists.echeance', { date: tache.echeance })}
+                  {t('checklists.echeance', { date: dateFr(tache.echeance) })}
                 </span>
 
                 {/*
