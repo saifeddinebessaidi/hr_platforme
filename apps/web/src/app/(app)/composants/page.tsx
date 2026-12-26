@@ -12,7 +12,7 @@ export default async function ComposantsPage(): Promise<React.JSX.Element> {
   return (
     <div className="space-y-8">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t('titre')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('titre')}</h1>
         <p className="text-muted-foreground max-w-prose">{t('description')}</p>
       </header>
       <ComponentGallery />
