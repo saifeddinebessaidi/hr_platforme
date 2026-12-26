@@ -87,6 +87,13 @@ describe('CA-2 — un employé sans autre rôle', () => {
       'notifications',
       'conges',
       'performance',
+      // `HRP-125` — `moi.primes.consulter` est accordée à tous : la
+      // politique d'entreprise, fermée par défaut, ferme l'écran par la
+      // **forme** (`MesPrimes` fermé n'a aucun champ de montant), et l'écran
+      // dit pourquoi plutôt que de disparaître (`HRP-069`).
+      'mesPrimes',
+      // `HRP-126` — lire ses objectifs et renseigner leur avancement.
+      'mesObjectifs',
       // `HRP-112` — **« Postes » a disparu, « Postes ouverts » l'a
       // remplacée**, et c'est la décision que `HRP-108` renvoyait ici.
       // `postes.demande.consulter` ouvrait `POS-LST-001` à un salarié qui

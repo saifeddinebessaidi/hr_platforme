@@ -42,6 +42,57 @@ export const codeStructureSchema = z
     message: 'lettres, chiffres, tiret et souligné ; commence par une lettre ou un chiffre',
   });
 
+/**
+ * Code à la création : **facultatif, et attribué par le serveur** quand il est
+ * absent — c'est ce que fait l'interface, où il se lit sans se saisir. Il reste
+ * accepté pour les chemins qui apportent leur propre référence (import CSV,
+ * reprise de données).
+ */
+export const codeFacultatifSchema = codeStructureSchema.optional();
+
+/** Préfixe des codes attribués, par nature. Le rang suit, sur trois chiffres. */
+export const PREFIXES_CODE = {
+  SITE: 'SITE',
+  DEPARTEMENT: 'DEP',
+  EQUIPE: 'EQU',
+  ROLE_RH: 'ROLE',
+  GRADE: 'GRA',
+  TYPE_CONGE: 'CNG',
+  CALENDRIER: 'CAL',
+  EMPLOYE: 'EMP',
+} as const;
+
+export type NatureCode = keyof typeof PREFIXES_CODE;
+
+/** Ce que rend `…/prochain-code` : une annonce, pas une réservation. */
+export interface ProchainCode {
+  code: string;
+}
+
+/**
+ * Le prochain code libre d'une série : le plus grand rang attribué, plus un.
+ *
+ * Le plus grand et non le premier trou : reprendre le code d'une ligne
+ * supprimée ferait désigner deux choses par la même référence.
+ */
+export function prochainCode(prefixe: string, existants: readonly string[]): string {
+  const forme = new RegExp(`^${prefixe}-(\\d{1,9})$`);
+  let rang = 0;
+  for (const code of existants) {
+    const trouve = forme.exec(code);
+    if (trouve) rang = Math.max(rang, Number(trouve[1]));
+  }
+  return `${prefixe}-${String(rang + 1).padStart(3, '0')}`;
+}
+
+/**
+ * Deux libellés désignent-ils la même chose ? Accents, casse et espaces
+ * indifférents : « tech » et « Tech » sont un doublon, pas deux départements.
+ */
+export function cleLibelle(libelle: string): string {
+  return libelle.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
 export const nomStructureSchema = z.string().trim().min(1).max(NOM_STRUCTURE_MAX);
 
 const identifiantSchema = z.uuid();
@@ -79,7 +130,7 @@ export const montantSchema = z
 // ---------------------------------------------------------------------------
 
 export const creerSiteSchema = z.object({
-  code: codeStructureSchema,
+  code: codeFacultatifSchema,
   nom: nomStructureSchema,
   pays: paysSchema,
   ville: z.string().trim().min(1).max(NOM_STRUCTURE_MAX),
@@ -126,7 +177,7 @@ export interface SiteFiche {
 // ---------------------------------------------------------------------------
 
 export const creerDepartementSchema = z.object({
-  code: codeStructureSchema,
+  code: codeFacultatifSchema,
   nom: nomStructureSchema,
   /** Département parent. Absent : le département est une racine. */
   parentId: identifiantSchema.nullish(),
@@ -154,6 +205,50 @@ export interface DepartementFiche {
 }
 
 // ---------------------------------------------------------------------------
+// Équipes et rôles RH — département → équipe → rôle
+// ---------------------------------------------------------------------------
+
+export const creerEquipeSchema = z.object({
+  code: codeFacultatifSchema,
+  nom: nomStructureSchema,
+  departementId: identifiantSchema,
+});
+
+export type CreerEquipeInput = z.infer<typeof creerEquipeSchema>;
+
+export const creerRoleRhSchema = z.object({
+  code: codeFacultatifSchema,
+  nom: nomStructureSchema,
+  equipeId: identifiantSchema,
+});
+
+export type CreerRoleRhInput = z.infer<typeof creerRoleRhSchema>;
+
+/**
+ * Seul le nom se corrige : déplacer une équipe d'un département à l'autre
+ * déplacerait d'un coup tous ses membres, sans passer par leurs dossiers.
+ */
+export const renommerStructureSchema = z.object({ nom: nomStructureSchema }).strict();
+
+export type RenommerStructureInput = z.infer<typeof renommerStructureSchema>;
+
+export interface EquipeFiche {
+  id: string;
+  code: string;
+  nom: string;
+  departementId: string;
+  statut: StructureStatut;
+}
+
+export interface RoleRhFiche {
+  id: string;
+  code: string;
+  nom: string;
+  equipeId: string;
+  statut: StructureStatut;
+}
+
+// ---------------------------------------------------------------------------
 // Grades
 // ---------------------------------------------------------------------------
 
@@ -166,9 +261,10 @@ export const NIVEAU_GRADE_MAX = 999;
 
 export const creerGradeSchema = z
   .object({
-    code: codeStructureSchema,
+    code: codeFacultatifSchema,
     nom: nomStructureSchema,
-    niveau: z.int().min(NIVEAU_GRADE_MIN).max(NIVEAU_GRADE_MAX),
+    /** Rang du grade. Absent : à la suite des grades existants. */
+    niveau: z.int().min(NIVEAU_GRADE_MIN).max(NIVEAU_GRADE_MAX).optional(),
     salaireMin: montantSchema.optional(),
     salaireMax: montantSchema.optional(),
   })
@@ -240,6 +336,8 @@ export type ChangerStatutStructureInput = z.infer<typeof changerStatutStructureS
 export interface EffectifDepartement {
   /** Employés rattachés. Vaut 0 tant que `HRP-036` n'existe pas. */
   employes: number;
+  /** Équipes rattachées, archivées comprises. */
+  equipes: number;
   /** Sous-départements, archivés compris. */
   sousDepartements: number;
 }
@@ -276,4 +374,8 @@ export const REFUS_STRUCTURE = {
   CODE_EN_DOUBLE: 'structure-code-en-double',
   /** Le rang est déjà occupé par un autre grade. */
   NIVEAU_EN_DOUBLE: 'grade-niveau-en-double',
+  /** Une ligne de même nom existe déjà au même endroit, archivées comprises. */
+  NOM_EN_DOUBLE: 'structure-nom-en-double',
+  /** L'équipe ou le rôle s'ajouterait sous une ligne archivée. */
+  PARENT_ARCHIVE: 'structure-parent-archive',
 } as const;

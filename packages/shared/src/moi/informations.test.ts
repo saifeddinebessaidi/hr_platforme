@@ -3,7 +3,6 @@ import {
   MOTIFS_LECTURE_SEULE,
   SECTION_CHAMPS_PERSONNALISES,
   formulaireMesInformations,
-  modifierMesInformationsSchema,
 } from './informations';
 import {
   CHAMPS_EMPLOYE_OUVRABLES,
@@ -157,26 +156,5 @@ describe('le formulaire et la garde disent la même chose', () => {
         expect(refuse).toBe(!colonne.modifiable);
       }
     }
-  });
-});
-
-describe('modifierMesInformationsSchema', () => {
-  it('accepte une coordonnée seule', () => {
-    expect(modifierMesInformationsSchema.safeParse({ telephone: '+216 20 000 000' }).success).toBe(
-      true,
-    );
-  });
-
-  it('refuse une clé hors du vocabulaire — le poste n’y figure pas', () => {
-    // La garde répond 403 avant d'en arriver là (`CA-2`) ; le schéma est le
-    // second filet, pas le premier.
-    expect(modifierMesInformationsSchema.safeParse({ poste: 'Directeur' }).success).toBe(false);
-  });
-
-  it('accepte les valeurs de champs personnalisés en bloc', () => {
-    const resultat = modifierMesInformationsSchema.safeParse({
-      champsPersonnalises: { TAILLE_TSHIRT: 'M' },
-    });
-    expect(resultat.success).toBe(true);
   });
 });

@@ -28,8 +28,6 @@
  * elle évite de proposer ce qui sera refusé, elle n'est pas ce qui refuse.
  */
 
-import { z } from 'zod';
-import { coordonneesPersonnellesSchema } from '../employes/employe.schema';
 import {
   estChampOuvrable,
   estChampReserveRh,
@@ -75,10 +73,13 @@ export type MotifLectureSeule = (typeof MOTIFS_LECTURE_SEULE)[keyof typeof MOTIF
  * une personne à prévenir.
  */
 export const SECTIONS_MES_INFORMATIONS: readonly { id: string; champs: readonly string[] }[] = [
-  { id: 'identite', champs: ['matricule', 'prenom', 'nom', 'emailPro', 'dateEmbauche'] },
+  {
+    id: 'identite',
+    champs: ['matricule', 'prenom', 'nom', 'emailPro', 'dateEmbauche', 'genre', 'dateNaissance'],
+  },
   {
     id: 'organisation',
-    champs: ['poste', 'departement', 'site', 'grade', 'manager', 'statut'],
+    champs: ['poste', 'departement', 'equipe', 'site', 'grade', 'manager', 'statut'],
   },
   {
     id: 'coordonnees',
@@ -146,6 +147,7 @@ export interface SectionMesInformations {
  */
 export interface RattachementsAffiches {
   departement: string | null;
+  equipe: string | null;
   site: string | null;
   grade: string | null;
   manager: string | null;
@@ -239,34 +241,3 @@ function champPersonnalise(
     libelle: champ.libelle,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Écriture — PATCH /moi/informations
-// ---------------------------------------------------------------------------
-
-/**
- * Ce qu'un employé envoie sur son propre dossier.
- *
- * **Le schéma n'est pas la protection** — la garde de `HRP-035` l'est, et
- * elle tranche avant lui : `TST-002` envoie `poste`, et la réponse est un
- * **403** assorti d'une entrée d'audit, jamais un 422. La nuance compte,
- * « ce champ ne vous appartient pas » et « cette valeur est mal formée »
- * n'appellent pas la même correction.
- *
- * Ce que le schéma ajoute est un **refus de forme** (`.strict()`), posé pour
- * le jour où une clé entrerait dans le corps sans entrer dans le périmètre.
- * Les deux disent la même chose ; ils ne la disent pas au même moment, et
- * c'est ce qui fait qu'aucun des deux n'est de trop.
- *
- * Les clés sont **exactement** celles de `coordonneesPersonnellesSchema`,
- * c'est-à-dire celles que `HRP-035` déclare ouvrables : un troisième
- * vocabulaire aurait fait d'une case cochée une case sans effet.
- */
-export const modifierMesInformationsSchema = coordonneesPersonnellesSchema
-  .extend({
-    /** Valeurs des champs déclarés par l'entreprise. Validées par le service (`CA-5`). */
-    champsPersonnalises: z.record(z.string(), z.unknown()).optional(),
-  })
-  .strict();
-
-export type ModifierMesInformationsInput = z.infer<typeof modifierMesInformationsSchema>;

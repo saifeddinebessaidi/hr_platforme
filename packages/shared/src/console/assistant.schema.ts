@@ -15,9 +15,7 @@
  *    carte de reprise la rappelle tant que l'assistant n'est pas achevé.
  */
 
-import { z } from 'zod';
 import { PERMISSIONS, type Permission } from '../auth/permissions';
-import { NOM_ENTREPRISE_MAX, deviseSchema, estFuseauConnu } from './creation.schema';
 
 // ---------------------------------------------------------------------------
 // Les étapes
@@ -137,11 +135,9 @@ export function etatAssistant(entree: {
 // ---------------------------------------------------------------------------
 
 /**
- * Ce que l'étape « profil » montre et laisse ajuster.
- *
- * Ni le pays ni l'identifiant légal : ils fondent la facturation et la
- * conformité, et se changent depuis la console opérateur (`HRP-020`) — pas
- * depuis un assistant de mise en route.
+ * Ce que l'étape « profil » montre, en **lecture seule** : ces données sont
+ * saisies par l'éditeur à la création de l'entreprise (`HRP-020`) et se
+ * changent depuis sa console.
  */
 export interface ProfilEntreprise {
   nom: string;
@@ -149,21 +145,6 @@ export interface ProfilEntreprise {
   fuseau: string;
   devise: string;
 }
-
-/**
- * Ajustement du profil, depuis l'assistant.
- *
- * Le **fuseau** et la **devise** sont les deux réglages qu'une entreprise
- * découvre faux à l'usage : un horaire décalé d'une heure, un montant dans la
- * mauvaise monnaie. Les ouvrir ici évite d'avoir à rappeler l'éditeur.
- */
-export const modifierProfilSchema = z.object({
-  nom: z.string().trim().min(1).max(NOM_ENTREPRISE_MAX),
-  fuseau: z.string().trim().min(1).refine(estFuseauConnu, { message: 'fuseau IANA inconnu' }),
-  devise: deviseSchema,
-});
-
-export type ModifierProfilInput = z.infer<typeof modifierProfilSchema>;
 
 /** Pourcentage d'avancement, pour la barre de progression. */
 export function progression(etat: EtatAssistant): number {
