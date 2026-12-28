@@ -185,45 +185,22 @@ describe('ParametresConges', () => {
   // -------------------------------------------------------------------------
 
   it('importe un calendrier national puis laisse modifier les jours un à un — CA-3', async () => {
-    apiFetch.mockImplementation((chemin: string, options?: { method?: string }) => {
-      if (chemin === '/moi/contexte') return Promise.resolve(CONFIGURATEUR);
-      if (chemin.endsWith('/importer')) {
-        return Promise.resolve({
-          calendrier: {
-            ...CALENDRIER,
-            jours: [
-              ...CALENDRIER.jours,
-              { id: 'j-2', date: '2026-03-20', libelle: 'Fête de l’Indépendance', chome: true },
-            ],
-          },
-          joursAjoutes: 1,
-          joursRetires: 0,
-          joursNonGeneres: ['conges.feries.aidElFitr'],
-        });
-      }
-      if (options?.method && options.method !== 'GET') return Promise.resolve({});
-      if (chemin.startsWith('/conges/types')) return Promise.resolve([CONGE_PAYE]);
-      if (chemin.startsWith('/calendriers-feries')) return Promise.resolve([CALENDRIER]);
-      return Promise.resolve([]);
-    });
-
+    router();
     rendre();
 
     await allerA(/Jours fériés/);
-    await userEvent.click(await screen.findByRole('button', { name: /Voir les jours/i }));
-    await userEvent.click(
-      await screen.findByRole('button', { name: /Importer l’année|Importer l'année/i }),
-    );
+    await userEvent.click(await screen.findByRole('button', { name: /^Modifier$/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Importer l'année/i }));
 
     await waitFor(() => {
-      expect(screen.getByDisplayValue('Fête de l’Indépendance')).toBeInTheDocument();
+      expect(screen.getByDisplayValue("Fête de l'Indépendance")).toBeInTheDocument();
     });
 
     // Les fêtes que le catalogue ne calcule pas sont nommées, pas inventées.
     expect(screen.getByText(/Aïd el-Fitr/)).toBeInTheDocument();
 
     // Chaque jour reste modifiable : ce sont des lignes ordinaires.
-    const libelle = screen.getByDisplayValue('Fête de l’Indépendance');
+    const libelle = screen.getByDisplayValue("Fête de l'Indépendance");
     await userEvent.clear(libelle);
     await userEvent.type(libelle, 'Indépendance');
     await userEvent.click(screen.getByRole('button', { name: /^Enregistrer$/ }));
@@ -294,30 +271,97 @@ describe('ParametresConges', () => {
   // La table des jours fériés
   // -------------------------------------------------------------------------
 
-  it('ajoute un jour férié par sa date et son titre', async () => {
+  const remplirAjout = async (nom: string, debut: string, fin?: string): Promise<void> => {
+    await userEvent.type(screen.getByLabelText(/^Nom du jour férié/), nom);
+    await userEvent.type(screen.getByLabelText(/^Du/), debut);
+    if (fin) await userEvent.type(screen.getByLabelText(/^Au/), fin);
+  };
+
+  it('ajoute une fête de plusieurs jours sous un seul nom', async () => {
     router();
     rendre();
     await allerA(/Jours fériés/);
-    await userEvent.click(await screen.findByRole('button', { name: /Voir les jours/i }));
-    await userEvent.click(screen.getByRole('button', { name: 'Ajouter un jour' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Modifier$/ }));
 
-    // Une ligne sans date ni titre ne s'enregistre pas.
+    // Un nom sans date ne s'enregistre pas.
+    await userEvent.type(screen.getByLabelText(/^Nom du jour férié/), 'x');
     expect(screen.getByRole('button', { name: /^Enregistrer$/ })).toBeDisabled();
-    await userEvent.type(screen.getAllByLabelText('Date').at(-1) as HTMLElement, '2026-05-01');
-    await userEvent.type(
-      screen.getAllByLabelText('Titre').at(-1) as HTMLElement,
-      'Fête du Travail',
-    );
+    await userEvent.clear(screen.getByLabelText(/^Nom du jour férié/));
+
+    await remplirAjout('Aïd el-Fitr', '2026-03-20', '2026-03-21');
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter' }));
     await userEvent.click(screen.getByRole('button', { name: /^Enregistrer$/ }));
 
     await waitFor(() => {
       expect(ecritures('/calendriers-feries/c-1/jours')[0]?.[1]?.body).toEqual({
         jours: [
           { date: '2026-01-01', libelle: "Jour de l'An", chome: true },
-          { date: '2026-05-01', libelle: 'Fête du Travail', chome: true },
+          { date: '2026-03-20', libelle: 'Aïd el-Fitr', chome: true },
+          { date: '2026-03-21', libelle: 'Aïd el-Fitr', chome: true },
         ],
       });
     });
+  });
+
+  it('refuse une date déjà dans la liste', async () => {
+    router();
+    rendre();
+    await allerA(/Jours fériés/);
+    await userEvent.click(await screen.findByRole('button', { name: /^Modifier$/ }));
+    await remplirAjout('Doublon', '2026-01-01');
+
+    expect(screen.getByText(/est déjà dans la liste/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ajouter' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Enregistrer$/ })).toBeDisabled();
+  });
+
+  it('crée le calendrier et ses jours ensemble, sans doublon si les jours échouent', async () => {
+    let refuser = true;
+    router();
+    const base = apiFetch.getMockImplementation() as (
+      chemin: string,
+      options?: { method?: string },
+    ) => Promise<unknown>;
+    apiFetch.mockImplementation((chemin: string, options?: { method?: string }) => {
+      if (chemin === '/calendriers-feries' && options?.method === 'POST') {
+        return Promise.resolve({ ...CALENDRIER, id: 'c-2', jours: [] });
+      }
+      if (chemin === '/calendriers-feries/c-2/jours' && refuser) {
+        refuser = false;
+        return Promise.reject(new Error('panne'));
+      }
+      return base(chemin, options);
+    });
+    rendre();
+    await allerA(/Jours fériés/);
+    await userEvent.click(await screen.findByRole('button', { name: /Ajouter un calendrier/ }));
+    await userEvent.selectOptions(await screen.findByLabelText(/^Pays/), 'TN');
+    await userEvent.clear(screen.getByLabelText(/^Nom(?! du)/));
+    await userEvent.type(screen.getByLabelText(/^Nom(?! du)/), 'Tunisie');
+
+    // La ligne d'ajout remplie compte, même sans cliquer « Ajouter ».
+    await remplirAjout('Fête du Travail', '2026-05-01');
+    await userEvent.click(screen.getByRole('button', { name: /^Enregistrer$/ }));
+    await waitFor(() => {
+      expect(ecritures('/calendriers-feries/c-2/jours')).toHaveLength(1);
+    });
+
+    // Le dialogue reste ouvert ; réessayer n'envoie que les jours.
+    await userEvent.click(await screen.findByRole('button', { name: /^Enregistrer$/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(ecritures('/calendriers-feries')).toHaveLength(1);
+    expect(ecritures('/calendriers-feries/c-2/jours')[1]?.[1]?.body).toEqual({
+      jours: [{ date: '2026-05-01', libelle: 'Fête du Travail', chome: true }],
+    });
+  });
+
+  it('choisit la couleur d’un type dans une liste déroulante', async () => {
+    await choisirType('Congé');
+    await userEvent.selectOptions(screen.getByLabelText(/^Couleur/), 'Rouge');
+
+    expect(await corpsEnvoye()).toMatchObject({ couleur: '#dc2626' });
   });
 });
 
