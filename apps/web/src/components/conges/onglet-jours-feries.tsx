@@ -2,10 +2,13 @@
 
 import {
   aUnCalendrierNational,
+  decalerDeJours,
+  joursFeriesNationaux,
+  LIBELLE_JOUR_FERIE_MAX,
   nomDuPays,
   type CalendrierFeriesFiche,
-  type ImportCalendrierResultat,
   type JourFerieFiche,
+  type JourFerieInput,
 } from '@hrp/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
@@ -34,8 +37,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { apiFetch } from '@/lib/api';
+import { dateFr } from '@/lib/format';
 import { BadgeStatut } from '@/components/ui/badge';
-import { cheminListe, useActions, useListe } from './commun';
+import { cheminListe, useActions, useListe, type Actions } from './commun';
 
 /**
  * Onglet « Jours fériés » de l'écran `CFG-LEA-001` (HRP-057).
@@ -46,13 +50,6 @@ import { cheminListe, useActions, useListe } from './commun';
  * de proposer une liste qui aurait l'air complète, parce que personne ne
  * relit une liste qui a l'air complète.
  */
-
-interface SaisieCalendrier {
-  nom: string;
-  pays: string;
-}
-
-const VIDE: SaisieCalendrier = { nom: '', pays: '' };
 
 export function OngletJoursFeries({
   peutConfigurer,
@@ -73,33 +70,19 @@ export function OngletJoursFeries({
   );
   const actions = useActions(recharger, t, tErreurs);
 
-  const [edition, setEdition] = React.useState<{
-    calendrier: CalendrierFeriesFiche | null;
-    saisie: SaisieCalendrier;
-  } | null>(null);
   /**
    * Le calendrier ouvert est **gardé en état**, et non retrouvé dans la liste
    * à chaque rendu : la liste se recharge après une écriture, et pendant ce
-   * rechargement elle est vide — le dialogue se démonterait, emportant la
-   * saisie en cours et le résultat de l'import qu'on venait d'afficher.
+   * rechargement elle est vide — le dialogue se démonterait avec la saisie.
    */
-  const [ouvert, setOuvert] = React.useState<CalendrierFeriesFiche | null>(null);
+  const [edition, setEdition] = React.useState<{
+    calendrier: CalendrierFeriesFiche | null;
+  } | null>(null);
 
-  async function enregistrer(): Promise<void> {
-    if (!edition) return;
-    const { calendrier, saisie } = edition;
-
-    const ok = await actions.agir(
-      () =>
-        apiFetch(calendrier ? `/calendriers-feries/${calendrier.id}` : '/calendriers-feries', {
-          method: calendrier ? 'PATCH' : 'POST',
-          body: saisie,
-        }),
-      calendrier ? t('succes.modifie') : t('succes.cree'),
-    );
-
-    if (ok) setEdition(null);
-  }
+  const ouvrir = (calendrier: CalendrierFeriesFiche | null): void => {
+    actions.oublier();
+    setEdition({ calendrier });
+  };
 
   const changerStatut = (calendrier: CalendrierFeriesFiche, statut: 'ACTIVE' | 'ARCHIVED') =>
     actions.agir(
@@ -142,16 +125,13 @@ export function OngletJoursFeries({
     <div className="space-y-4">
       {peutConfigurer ? (
         <div className="flex justify-end">
-          <Button type="button" onClick={() => setEdition({ calendrier: null, saisie: VIDE })}>
+          <Button type="button" onClick={() => ouvrir(null)}>
             {t('calendriers.ajouter')}
           </Button>
         </div>
       ) : null}
 
-      <BandeauActions
-        erreur={edition !== null || ouvert !== null ? null : actions.erreur}
-        succes={actions.succes}
-      />
+      <BandeauActions erreur={edition ? null : actions.erreur} succes={actions.succes} />
 
       <DataTable
         columns={colonnes}
@@ -162,103 +142,34 @@ export function OngletJoursFeries({
         errorCode={erreur === 'RESEAU' ? 'INTERNAL_ERROR' : erreur}
         onRetry={recharger}
         emptyDescription={t('calendriers.aucun')}
-        rowActions={(ligne: CalendrierFeriesFiche) => (
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setOuvert(ligne)}>
+        rowActions={(ligne: CalendrierFeriesFiche) =>
+          peutConfigurer ? (
+            <BoutonsDeLigne
+              statut={ligne.statut}
+              enCours={actions.enCours}
+              nom={ligne.nom}
+              onModifier={() => ouvrir(ligne)}
+              onArchiver={() => void changerStatut(ligne, 'ARCHIVED')}
+              onReactiver={() => void changerStatut(ligne, 'ACTIVE')}
+              onSupprimer={() => void supprimer(ligne)}
+            />
+          ) : (
+            <Button type="button" variant="ghost" onClick={() => ouvrir(ligne)}>
               {t('calendriers.voirLesJours')}
             </Button>
-            {peutConfigurer ? (
-              <BoutonsDeLigne
-                statut={ligne.statut}
-                enCours={actions.enCours}
-                nom={ligne.nom}
-                onModifier={() =>
-                  setEdition({
-                    calendrier: ligne,
-                    saisie: { nom: ligne.nom, pays: ligne.pays },
-                  })
-                }
-                onArchiver={() => void changerStatut(ligne, 'ARCHIVED')}
-                onReactiver={() => void changerStatut(ligne, 'ACTIVE')}
-                onSupprimer={() => void supprimer(ligne)}
-              />
-            ) : null}
-          </div>
-        )}
+          )
+        }
       />
 
-      <Dialog open={edition !== null} onOpenChange={(etat) => !etat && setEdition(null)}>
-        <DialogContent closeLabel={t('dialogue.fermer')}>
-          <DialogHeader>
-            <DialogTitle>
-              {edition?.calendrier ? t('calendriers.titreEdition') : t('calendriers.titreCreation')}
-            </DialogTitle>
-            <DialogDescription>{t('calendriers.description')}</DialogDescription>
-          </DialogHeader>
-
-          <BandeauActions erreur={actions.erreur} succes={null} />
-
-          <div className="space-y-3">
-            <FormField id="calendrier-pays" label={t('champs.pays')} required>
-              <SelecteurPays
-                value={edition?.saisie.pays ?? ''}
-                onChange={(pays) =>
-                  setEdition((p) => {
-                    if (!p) return p;
-                    // Un nom déduit du pays suit le pays ; un nom écrit à la main reste.
-                    const deduit = (code: string): string =>
-                      code === ''
-                        ? ''
-                        : t('calendriers.nomPropose', { pays: nomDuPays(code, langue) });
-                    const nom =
-                      p.saisie.nom === deduit(p.saisie.pays) ? deduit(pays) : p.saisie.nom;
-                    return { ...p, saisie: { nom, pays } };
-                  })
-                }
-              />
-            </FormField>
-
-            <FormField id="calendrier-nom" label={t('champs.nom')} required>
-              <Input
-                value={edition?.saisie.nom ?? ''}
-                onChange={(evenement) =>
-                  setEdition((p) =>
-                    p ? { ...p, saisie: { ...p.saisie, nom: evenement.target.value } } : p,
-                  )
-                }
-              />
-            </FormField>
-
-            {edition ? (
-              <ChampCode
-                id="calendrier-code"
-                chemin="/calendriers-feries/prochain-code"
-                valeur={edition.calendrier?.code}
-              />
-            ) : null}
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setEdition(null)}>
-              {t('actions.annuler')}
-            </Button>
-            <Button type="button" disabled={actions.enCours} onClick={() => void enregistrer()}>
-              {t('actions.enregistrer')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {ouvert ? (
-        <JoursDuCalendrier
-          key={ouvert.id}
-          calendrier={ouvert}
+      {edition ? (
+        <DialogueCalendrier
+          calendrier={edition.calendrier}
           peutConfigurer={peutConfigurer}
+          actions={actions}
           onFerme={() => {
-            setOuvert(null);
-            // Le compteur de jours de la liste a pu changer : on le rejoue au
-            // serveur plutôt que de le recomposer de tête.
-            recharger();
+            setEdition(null);
+            // Une création dont les jours ont échoué existe déjà au serveur.
+            if (peutConfigurer) recharger();
           }}
         />
       ) : null}
@@ -266,211 +177,353 @@ export function OngletJoursFeries({
   );
 }
 
-/** Les jours d'un calendrier : import national, puis retouche ligne à ligne. */
-function JoursDuCalendrier({
+/** Un pont férié tient en quelques jours ; au-delà, c'est une date mal saisie. */
+const JOURS_MAX_PAR_AJOUT = 31;
+
+const AJOUT_VIDE = { nom: '', debut: '', fin: '' };
+
+const parDate = (gauche: JourFerieFiche, droite: JourFerieFiche): number =>
+  gauche.date.localeCompare(droite.date);
+
+const nouvelleLigne = (jour: JourFerieInput): JourFerieFiche => ({
+  ...jour,
+  id: `nouveau-${crypto.randomUUID()}`,
+});
+
+/**
+ * Un calendrier et ses jours, dans **un seul dialogue**.
+ *
+ * Rien ne s'écrit avant « Enregistrer », import national compris : il amorce
+ * la liste à l'écran, par la fonction même du serveur.
+ */
+function DialogueCalendrier({
   calendrier,
   peutConfigurer,
+  actions,
   onFerme,
 }: {
-  calendrier: CalendrierFeriesFiche;
+  calendrier: CalendrierFeriesFiche | null;
   peutConfigurer: boolean;
+  actions: Actions;
   onFerme: () => void;
 }): React.JSX.Element {
   const t = useTranslations('conges.parametres');
   const tFeries = useTranslations('conges.feries');
-  const tErreurs = useTranslations('erreurs');
   const langue = useLocale();
 
-  // Le dialogue tient sa propre liste : elle naît du calendrier passé en
-  // propriété et se remonte par la clé, jamais par un effet de
-  // synchronisation — un effet écraserait la saisie en cours.
-  const [jours, setJours] = React.useState<JourFerieFiche[]>([...calendrier.jours]);
+  // Le calendrier et ses jours sont deux écritures. Si la seconde échoue, on
+  // retient ce qui existe déjà : réessayer ne crée pas un doublon.
+  const [enregistre, setEnregistre] = React.useState(calendrier);
+  const [nom, setNom] = React.useState(calendrier?.nom ?? '');
+  const [pays, setPays] = React.useState(calendrier?.pays ?? '');
+  const [jours, setJours] = React.useState<readonly JourFerieFiche[]>(calendrier?.jours ?? []);
+  const [ajout, setAjout] = React.useState(AJOUT_VIDE);
   const [annee, setAnnee] = React.useState(String(new Date().getFullYear()));
   const [nonGeneres, setNonGeneres] = React.useState<readonly string[]>([]);
-
-  const actions = useActions(() => undefined, t, tErreurs);
 
   const changer = (rang: number, champ: Partial<JourFerieFiche>): void =>
     setJours((liste) =>
       liste.map((ligne, index) => (index === rang ? { ...ligne, ...champ } : ligne)),
     );
-  const incomplet = jours.some((jour) => jour.date === '' || jour.libelle.trim() === '');
 
-  const importer = (remplacer: boolean) =>
-    actions.agir(async () => {
-      const resultat = await apiFetch<ImportCalendrierResultat>(
-        `/calendriers-feries/${calendrier.id}/importer`,
-        { method: 'POST', body: { annee: Number(annee), remplacer } },
-      );
-      setJours([...resultat.calendrier.jours]);
-      setNonGeneres(resultat.joursNonGeneres);
-    }, t('succes.importe'));
+  const choisirPays = (code: string): void => {
+    // Un nom déduit du pays suit le pays ; un nom écrit à la main reste.
+    const deduit = (valeur: string): string =>
+      valeur === '' ? '' : t('calendriers.nomPropose', { pays: nomDuPays(valeur, langue) });
+    if (nom === deduit(pays)) setNom(deduit(code));
+    setPays(code);
+    setNonGeneres([]);
+  };
 
-  const enregistrer = () =>
-    actions.agir(
-      () =>
-        apiFetch(`/calendriers-feries/${calendrier.id}/jours`, {
-          method: 'PUT',
-          body: {
-            jours: jours.map((jour) => ({
-              date: jour.date,
-              libelle: jour.libelle,
-              chome: jour.chome,
-            })),
-          },
-        }),
-      t('succes.joursEnregistres'),
+  // La ligne d'ajout : un nom, et un ou plusieurs jours qui se suivent.
+  const dernierJour =
+    ajout.debut === '' ? '' : decalerDeJours(ajout.debut, JOURS_MAX_PAR_AJOUT - 1);
+  const fin = ajout.fin === '' ? ajout.debut : ajout.fin;
+  const ajoutVide = ajout.nom.trim() === '' && ajout.debut === '' && ajout.fin === '';
+  const ajoutPret =
+    ajout.nom.trim() !== '' && ajout.debut !== '' && fin >= ajout.debut && fin <= dernierJour;
+
+  const datesAjoutees: string[] = [];
+  if (ajoutPret) {
+    for (let date = ajout.debut; date <= fin; date = decalerDeJours(date, 1)) {
+      datesAjoutees.push(date);
+    }
+  }
+  const dejaPrise = datesAjoutees.find((date) => jours.some((jour) => jour.date === date));
+
+  const avecAjout = (): readonly JourFerieFiche[] =>
+    datesAjoutees.length === 0
+      ? jours
+      : [
+          ...jours,
+          ...datesAjoutees.map((date) =>
+            nouvelleLigne({ date, libelle: ajout.nom.trim(), chome: true }),
+          ),
+        ].sort(parDate);
+
+  const ajouter = (): void => {
+    setJours(avecAjout());
+    setAjout(AJOUT_VIDE);
+  };
+
+  const importer = (remplacer: boolean): void => {
+    const national = joursFeriesNationaux(pays, Number(annee));
+    setJours((liste) => {
+      const gardes = remplacer ? liste.filter((jour) => !jour.date.startsWith(annee)) : liste;
+      const prises = new Set(gardes.map((jour) => jour.date));
+      const nouveaux = national.jours.filter((jour) => !prises.has(jour.date));
+      return [...gardes, ...nouveaux.map(nouvelleLigne)].sort(parDate);
+    });
+    setNonGeneres(national.joursNonGeneres);
+  };
+
+  const incomplet =
+    nom.trim() === '' ||
+    pays === '' ||
+    jours.some((jour) => jour.date === '' || jour.libelle.trim() === '') ||
+    !(ajoutVide || ajoutPret) ||
+    dejaPrise !== undefined;
+
+  async function enregistrer(): Promise<void> {
+    // Une ligne d'ajout remplie compte, même sans avoir cliqué « Ajouter ».
+    const aEcrire = avecAjout();
+
+    const ok = await actions.agir(
+      async () => {
+        let cible = enregistre;
+        if (cible === null) {
+          cible = await apiFetch<CalendrierFeriesFiche>('/calendriers-feries', {
+            method: 'POST',
+            body: { nom, pays },
+          });
+          setEnregistre(cible);
+        } else if (cible.nom !== nom || cible.pays !== pays) {
+          await apiFetch(`/calendriers-feries/${cible.id}`, {
+            method: 'PATCH',
+            body: { nom, pays },
+          });
+          setEnregistre({ ...cible, nom, pays });
+        }
+
+        const inchanges = calendrier ? aEcrire === calendrier.jours : aEcrire.length === 0;
+        if (!inchanges) {
+          await apiFetch(`/calendriers-feries/${cible.id}/jours`, {
+            method: 'PUT',
+            body: { jours: aEcrire.map(({ date, libelle, chome }) => ({ date, libelle, chome })) },
+          });
+        }
+      },
+      calendrier ? t('succes.modifie') : t('succes.cree'),
     );
+
+    if (ok) onFerme();
+  }
+
+  const catalogue = aUnCalendrierNational(pays);
 
   return (
     <Dialog open onOpenChange={(etat) => !etat && onFerme()}>
-      <DialogContent className="max-w-2xl" closeLabel={t('dialogue.fermer')}>
+      <DialogContent className="max-w-4xl" closeLabel={t('dialogue.fermer')}>
         <DialogHeader>
-          <DialogTitle>{t('jours.titre', { nom: calendrier.nom })}</DialogTitle>
-          <DialogDescription>{t('jours.description')}</DialogDescription>
+          <DialogTitle>
+            {!peutConfigurer
+              ? t('jours.titre', { nom })
+              : calendrier
+                ? t('calendriers.titreEdition')
+                : t('calendriers.titreCreation')}
+          </DialogTitle>
+          <DialogDescription>{t('calendriers.description')}</DialogDescription>
         </DialogHeader>
 
-        <BandeauActions erreur={actions.erreur} succes={actions.succes} />
+        <BandeauActions erreur={actions.erreur} succes={null} />
 
-        {peutConfigurer ? (
-          <div className="flex flex-wrap items-end gap-2">
-            <FormField id="import-annee" label={t('champs.annee')}>
-              <Select value={annee} onChange={(evenement) => setAnnee(evenement.target.value)}>
-                {[-1, 0, 1, 2].map((ecart) => {
-                  const valeur = String(new Date().getFullYear() + ecart);
-                  return (
-                    <option key={valeur} value={valeur}>
-                      {valeur}
-                    </option>
-                  );
-                })}
-              </Select>
-            </FormField>
-            <Button
-              type="button"
-              disabled={actions.enCours || !aUnCalendrierNational(calendrier.pays)}
-              onClick={() => void importer(false)}
+        <div className="max-h-[65vh] space-y-4 overflow-y-auto p-1">
+          {peutConfigurer ? (
+            <>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <FormField id="calendrier-pays" label={t('champs.pays')} required>
+                  <SelecteurPays value={pays} onChange={choisirPays} />
+                </FormField>
+                <FormField id="calendrier-nom" label={t('champs.nom')} required>
+                  <Input value={nom} onChange={(evenement) => setNom(evenement.target.value)} />
+                </FormField>
+                <ChampCode
+                  id="calendrier-code"
+                  chemin="/calendriers-feries/prochain-code"
+                  valeur={enregistre?.code}
+                />
+              </div>
+
+              <fieldset className="border-border-soft space-y-3 rounded-xl border p-4">
+                <legend className="px-1 text-sm font-semibold">{t('jours.ajouterTitre')}</legend>
+                <div className="grid items-end gap-3 sm:grid-cols-[1fr_10rem_10rem_auto]">
+                  <FormField id="ferie-nom" label={t('jours.nom')} required>
+                    <Input
+                      maxLength={LIBELLE_JOUR_FERIE_MAX}
+                      value={ajout.nom}
+                      onChange={(evenement) => setAjout({ ...ajout, nom: evenement.target.value })}
+                    />
+                  </FormField>
+                  <FormField id="ferie-debut" label={t('jours.du')} required>
+                    <Input
+                      type="date"
+                      value={ajout.debut}
+                      onChange={(evenement) =>
+                        setAjout({ ...ajout, debut: evenement.target.value })
+                      }
+                    />
+                  </FormField>
+                  <FormField id="ferie-fin" label={t('jours.au')}>
+                    <Input
+                      type="date"
+                      {...(ajout.debut === '' ? {} : { min: ajout.debut, max: dernierJour })}
+                      value={ajout.fin}
+                      onChange={(evenement) => setAjout({ ...ajout, fin: evenement.target.value })}
+                    />
+                  </FormField>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!ajoutPret || dejaPrise !== undefined}
+                    onClick={ajouter}
+                  >
+                    {t('jours.ajouter')}
+                  </Button>
+                </div>
+                <p role="status" className="text-muted-foreground text-xs">
+                  {dejaPrise !== undefined
+                    ? t('jours.dejaPrise', { date: dateFr(dejaPrise) })
+                    : ajoutVide || ajoutPret
+                      ? t('jours.aideAjout')
+                      : t('jours.ajoutIncomplet')}
+                </p>
+              </fieldset>
+
+              {catalogue ? (
+                <div className="flex flex-wrap items-end gap-2">
+                  <FormField id="import-annee" label={t('champs.annee')} required>
+                    <Select
+                      value={annee}
+                      onChange={(evenement) => setAnnee(evenement.target.value)}
+                    >
+                      {[-1, 0, 1, 2].map((ecart) => {
+                        const valeur = String(new Date().getFullYear() + ecart);
+                        return (
+                          <option key={valeur} value={valeur}>
+                            {valeur}
+                          </option>
+                        );
+                      })}
+                    </Select>
+                  </FormField>
+                  <Button type="button" variant="outline" onClick={() => importer(false)}>
+                    {t('jours.importer')}
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={() => importer(true)}>
+                    {t('jours.remplacer')}
+                  </Button>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+
+          {nonGeneres.length > 0 ? (
+            <p
+              role="note"
+              className="border-border bg-muted/40 rounded-md border px-3 py-2 text-sm"
             >
-              {t('jours.importer')}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={actions.enCours || !aUnCalendrierNational(calendrier.pays)}
-              onClick={() => void importer(true)}
-            >
-              {t('jours.remplacer')}
-            </Button>
-          </div>
-        ) : null}
+              {t('jours.nonGeneres', {
+                fetes: nonGeneres
+                  .map((cle) => tFeries(cle.replace('conges.feries.', '')))
+                  .join(', '),
+              })}
+            </p>
+          ) : null}
 
-        {aUnCalendrierNational(calendrier.pays) ? null : (
-          <p role="note" className="text-muted-foreground text-sm">
-            {t('jours.sansCatalogue', { pays: nomDuPays(calendrier.pays, langue) })}
-          </p>
-        )}
-
-        {nonGeneres.length > 0 ? (
-          <p role="note" className="border-border bg-muted/40 rounded-md border px-3 py-2 text-sm">
-            {t('jours.nonGeneres', {
-              fetes: nonGeneres.map((cle) => tFeries(cle.replace('conges.feries.', ''))).join(', '),
-            })}
-          </p>
-        ) : null}
-
-        {jours.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t('jours.aucun')}</p>
-        ) : (
-          <div className="border-border-soft max-h-80 overflow-y-auto rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('champs.date')}</TableHead>
-                  <TableHead>{t('champs.titre')}</TableHead>
-                  <TableHead>{t('champs.chome')}</TableHead>
-                  {peutConfigurer ? (
-                    <TableHead>
-                      <span className="sr-only">{t('colonnes.actions')}</span>
-                    </TableHead>
-                  ) : null}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {jours.map((jour, rang) => (
-                  <TableRow key={jour.id}>
-                    <TableCell>
-                      <Input
-                        type="date"
-                        className="w-40"
-                        aria-label={t('champs.date')}
-                        disabled={!peutConfigurer}
-                        value={jour.date}
-                        onChange={(evenement) => changer(rang, { date: evenement.target.value })}
-                      />
-                    </TableCell>
-                    <TableCell className="w-full">
-                      <Input
-                        aria-label={t('champs.titre')}
-                        disabled={!peutConfigurer}
-                        value={jour.libelle}
-                        onChange={(evenement) => changer(rang, { libelle: evenement.target.value })}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <input
-                        type="checkbox"
-                        aria-label={t('champs.chome')}
-                        disabled={!peutConfigurer}
-                        checked={jour.chome}
-                        onChange={(evenement) => changer(rang, { chome: evenement.target.checked })}
-                      />
-                    </TableCell>
+          {jours.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{t('jours.aucun')}</p>
+          ) : (
+            <div className="border-border-soft rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('champs.date')}</TableHead>
+                    <TableHead>{t('champs.titre')}</TableHead>
+                    <TableHead>{t('champs.chome')}</TableHead>
                     {peutConfigurer ? (
-                      <TableCell>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() =>
-                            setJours((liste) => liste.filter((_, index) => index !== rang))
-                          }
-                        >
-                          {t('actions.retirer')}
-                        </Button>
-                      </TableCell>
+                      <TableHead>
+                        <span className="sr-only">{t('colonnes.actions')}</span>
+                      </TableHead>
                     ) : null}
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+                </TableHeader>
+                <TableBody>
+                  {jours.map((jour, rang) => (
+                    <TableRow key={jour.id}>
+                      <TableCell>
+                        <Input
+                          type="date"
+                          className="w-40"
+                          aria-label={t('champs.date')}
+                          disabled={!peutConfigurer}
+                          value={jour.date}
+                          onChange={(evenement) => changer(rang, { date: evenement.target.value })}
+                        />
+                      </TableCell>
+                      <TableCell className="w-full">
+                        <Input
+                          aria-label={t('champs.titre')}
+                          disabled={!peutConfigurer}
+                          value={jour.libelle}
+                          onChange={(evenement) =>
+                            changer(rang, { libelle: evenement.target.value })
+                          }
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <input
+                          type="checkbox"
+                          aria-label={t('champs.chome')}
+                          disabled={!peutConfigurer}
+                          checked={jour.chome}
+                          onChange={(evenement) =>
+                            changer(rang, { chome: evenement.target.checked })
+                          }
+                        />
+                      </TableCell>
+                      {peutConfigurer ? (
+                        <TableCell>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() =>
+                              setJours((liste) => liste.filter((_, index) => index !== rang))
+                            }
+                          >
+                            {t('actions.retirer')}
+                          </Button>
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </div>
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onFerme}>
-            {t('actions.fermer')}
+            {peutConfigurer ? t('actions.annuler') : t('actions.fermer')}
           </Button>
           {peutConfigurer ? (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() =>
-                  setJours((liste) => [
-                    ...liste,
-                    { id: `nouveau-${crypto.randomUUID()}`, date: '', libelle: '', chome: true },
-                  ])
-                }
-              >
-                {t('jours.ajouter')}
-              </Button>
-              <Button
-                type="button"
-                disabled={actions.enCours || incomplet}
-                onClick={() => void enregistrer()}
-              >
-                {t('actions.enregistrer')}
-              </Button>
-            </>
+            <Button
+              type="button"
+              disabled={actions.enCours || incomplet}
+              onClick={() => void enregistrer()}
+            >
+              {t('actions.enregistrer')}
+            </Button>
           ) : null}
         </DialogFooter>
       </DialogContent>
