@@ -27,7 +27,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
-import { cn } from '@/lib/utils';
 import { BadgeStatut } from '@/components/ui/badge';
 import { cheminListe, dureesPossibles, enHeures, enJours, useActions, useListe } from './commun';
 
@@ -312,7 +311,7 @@ export function OngletTypes({
       />
 
       <Dialog open={edition !== null} onOpenChange={(ouvert) => !ouvert && setEdition(null)}>
-        <DialogContent closeLabel={t('dialogue.fermer')}>
+        <DialogContent className="max-w-4xl" closeLabel={t('dialogue.fermer')}>
           <DialogHeader>
             <DialogTitle>
               {edition?.type ? t('types.titreEdition') : t('types.titreCreation')}
@@ -664,7 +663,7 @@ function Bloc({
   );
 }
 
-/** Des couleurs prédéfinies, en carrés. Une ancienne couleur libre reste offerte. */
+/** Des couleurs nommées, avec leur pastille. Une ancienne couleur libre reste offerte. */
 function Palette({
   valeur,
   onChange,
@@ -674,33 +673,29 @@ function Palette({
 }): React.JSX.Element {
   const t = useTranslations('conges.parametres');
   const couleurs: readonly string[] = PALETTE_CONGES;
-  const offertes = couleurs.includes(valeur) ? couleurs : [valeur, ...couleurs];
 
   return (
-    <fieldset className="space-y-1.5">
-      <legend className="text-sm font-medium">{t('champs.couleur')}</legend>
-      <div className="flex flex-wrap gap-2">
-        {offertes.map((couleur, rang) => (
-          <label
-            key={couleur}
-            className={cn(
-              'has-focus-visible:ring-ring block size-8 cursor-pointer rounded-[3px] ring-offset-2 has-focus-visible:ring-2',
-              couleur === valeur && 'ring-foreground ring-2',
-            )}
-            style={{ backgroundColor: couleur }}
-          >
-            <input
-              type="radio"
-              name="type-couleur"
-              className="sr-only"
-              aria-label={t('champs.couleurNumero', { numero: rang + 1 })}
-              checked={couleur === valeur}
-              onChange={() => onChange(couleur)}
-            />
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <div className="flex items-end gap-2">
+      <FormField id="type-couleur" label={t('champs.couleur')} className="flex-1" required>
+        <Select value={valeur} onChange={(evenement) => onChange(evenement.target.value)}>
+          {couleurs.includes(valeur) ? null : (
+            <option value={valeur} data-couleur={valeur}>
+              {t('couleurs.actuelle')}
+            </option>
+          )}
+          {couleurs.map((couleur) => (
+            <option key={couleur} value={couleur} data-couleur={couleur}>
+              {t(`couleurs.${couleur.slice(1)}`)}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+      <span
+        aria-hidden="true"
+        className="border-border-soft size-10 shrink-0 rounded-md border"
+        style={{ backgroundColor: valeur }}
+      />
+    </div>
   );
 }
 
