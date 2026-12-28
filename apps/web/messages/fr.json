@@ -1103,7 +1103,6 @@
         "regularisationAutorisee": "Accepter une demande sur une période déjà passée",
         "nature": "Fonctionne comme",
         "aideNature": "Décide des réglages proposés ci-dessous.",
-        "couleurNumero": "Couleur {numero}",
         "acquisition": "Comment les droits s’acquièrent",
         "soitParAn": "Soit {jours} jours par an.",
         "plafondAnnuel": "Plafond, en jours par an",
@@ -1129,9 +1128,7 @@
         "archive": "Archivé.",
         "reactive": "Réactivé.",
         "supprime": "Supprimé.",
-        "versionCreee": "Nouvelle version enregistrée.",
-        "importe": "Calendrier national importé.",
-        "joursEnregistres": "Jours enregistrés."
+        "versionCreee": "Nouvelle version enregistrée."
       },
       "erreurs": {
         "saisie": "La saisie n'est pas valide.",
@@ -1195,13 +1192,33 @@
       },
       "jours": {
         "titre": "Jours fériés — {nom}",
-        "description": "L'import national amorce la liste ; chaque jour reste modifiable.",
+        "ajouterTitre": "Ajouter un jour férié",
+        "nom": "Nom du jour férié",
+        "du": "Du",
+        "au": "Au",
+        "aideAjout": "Pour une fête de plusieurs jours, indiquez aussi le dernier jour.",
+        "ajoutIncomplet": "Indiquez un nom et des dates qui se suivent, sur 31 jours au plus, ou videz ces champs.",
+        "dejaPrise": "Le {date} est déjà dans la liste.",
         "importer": "Importer l'année",
         "remplacer": "Remplacer l'année",
-        "ajouter": "Ajouter un jour",
+        "ajouter": "Ajouter",
         "aucun": "Aucun jour n'est enregistré.",
-        "sansCatalogue": "Aucun calendrier national n'est proposé pour le pays {pays} : saisissez les jours à la main.",
         "nonGeneres": "À saisir à la main, car leur date ne se calcule pas : {fetes}."
+      },
+      "couleurs": {
+        "actuelle": "Couleur actuelle",
+        "2563eb": "Bleu",
+        "0891b2": "Cyan",
+        "0d9488": "Turquoise",
+        "16a34a": "Vert",
+        "65a30d": "Vert olive",
+        "ca8a04": "Moutarde",
+        "ea580c": "Orange",
+        "dc2626": "Rouge",
+        "db2777": "Rose",
+        "9333ea": "Violet",
+        "4f46e5": "Indigo",
+        "475569": "Gris ardoise"
       },
       "natures": {
         "conge": "Un congé avec solde",
