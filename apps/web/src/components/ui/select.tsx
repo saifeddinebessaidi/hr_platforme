@@ -21,10 +21,16 @@ const MARGE = 8;
 interface Ligne {
   texte: string;
   inactive: boolean;
+  /** Pastille montrée devant le texte : `data-couleur` sur l'`<option>`. */
+  couleur: string | undefined;
 }
 
 const lignesDe = (select: HTMLSelectElement): Ligne[] =>
-  Array.from(select.options, (option) => ({ texte: option.text, inactive: option.disabled }));
+  Array.from(select.options, (option) => ({
+    texte: option.text,
+    inactive: option.disabled,
+    couleur: option.dataset['couleur'],
+  }));
 
 const sansAccent = (texte: string): string =>
   texte
@@ -308,7 +314,16 @@ function Liste({
             ligne.inactive && 'cursor-not-allowed opacity-50',
           )}
         >
-          <span className="min-w-0 break-words">{ligne.texte}</span>
+          <span className="flex min-w-0 items-center gap-2 break-words">
+            {ligne.couleur ? (
+              <span
+                aria-hidden="true"
+                className="size-4 shrink-0 rounded-[3px]"
+                style={{ backgroundColor: ligne.couleur }}
+              />
+            ) : null}
+            {ligne.texte}
+          </span>
           {rang === choisie ? (
             <Check aria-hidden="true" className="text-primary size-4 shrink-0" />
           ) : null}
