@@ -13,6 +13,7 @@ import {
 } from '@/lib/calendrier';
 import { dateFr } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { Select } from './select';
 
 /**
  * Champ de date en français, identique dans tous les navigateurs.
@@ -271,7 +272,7 @@ function Calendrier({
 
   const fleche =
     'hover:bg-muted grid size-9 place-items-center rounded-md disabled:opacity-40 disabled:hover:bg-transparent';
-  const liste = 'border-input bg-card h-9 rounded-md border px-1 text-sm capitalize';
+  const liste = 'h-9 w-auto px-1 capitalize';
 
   return (
     <div
@@ -293,7 +294,7 @@ function Calendrier({
           <ChevronLeft aria-hidden="true" className="size-4" />
         </button>
         <div className="flex gap-1">
-          <select
+          <Select
             aria-label={t('mois')}
             value={mois.slice(5)}
             onChange={(e) =>
@@ -306,8 +307,8 @@ function Calendrier({
                 {nomDuMois(numero)}
               </option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             aria-label={t('annee')}
             value={annee}
             onChange={(e) =>
@@ -322,7 +323,7 @@ function Calendrier({
                 </option>
               ),
             )}
-          </select>
+          </Select>
         </div>
         <button
           type="button"
