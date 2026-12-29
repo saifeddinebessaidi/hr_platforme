@@ -30,9 +30,7 @@ export async function CadreAuth({
       {/* Les slogans sont en anglais, tels que la marque les écrit. */}
       <aside className="from-primary to-chart-2 text-primary-foreground hidden w-1/2 flex-col justify-between bg-gradient-to-br p-12 lg:flex">
         <p className="flex items-center gap-3 font-semibold">
-          <span className="grid h-12 place-items-center rounded-lg bg-white px-2 text-slate-900">
-            <Logo className="h-8 w-auto" />
-          </span>
+          <Logo uni className="h-10 w-auto" />
           {tApplication('nom')}
         </p>
         <div lang="en" className="space-y-3">
