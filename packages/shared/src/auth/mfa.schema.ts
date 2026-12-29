@@ -44,7 +44,7 @@ export const TOTP_DRIFT_STEPS = 1;
 export const TOTP_SECRET_BYTES = 20;
 
 /** Nom affiché par l'application d'authentification au-dessus du compte. */
-export const TOTP_ISSUER = 'Plateforme RH';
+export const TOTP_ISSUER = 'PeopleX';
 
 // ---------------------------------------------------------------------------
 // Codes de secours (CA-4)
