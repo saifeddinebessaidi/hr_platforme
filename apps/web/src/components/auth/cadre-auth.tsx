@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import type * as React from 'react';
+import { Logo } from '@/components/common/logo';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 
 export interface CadreAuthProps {
@@ -29,11 +30,8 @@ export async function CadreAuth({
       {/* Les slogans sont en anglais, tels que la marque les écrit. */}
       <aside className="from-primary to-chart-2 text-primary-foreground hidden w-1/2 flex-col justify-between bg-gradient-to-br p-12 lg:flex">
         <p className="flex items-center gap-3 font-semibold">
-          <span
-            aria-hidden="true"
-            className="bg-primary-foreground/15 grid size-10 place-items-center rounded-lg font-bold"
-          >
-            {tApplication('monogramme')}
+          <span className="grid h-12 place-items-center rounded-lg bg-white px-2 text-slate-900">
+            <Logo className="h-8 w-auto" />
           </span>
           {tApplication('nom')}
         </p>
@@ -57,6 +55,7 @@ export async function CadreAuth({
         >
           <div className="w-full max-w-sm space-y-6">
             <div className="space-y-1 text-center">
+              <Logo className="mx-auto h-14 w-auto lg:hidden" />
               <p className="text-muted-foreground text-sm">{t('application')}</p>
               <h1 className="text-2xl font-semibold tracking-tight">{titre}</h1>
               {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
