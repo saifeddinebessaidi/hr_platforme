@@ -4,6 +4,7 @@ import { Menu, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { BoutonDeconnexion } from '@/components/auth/bouton-deconnexion';
+import { Logo } from '@/components/common/logo';
 import { Breadcrumbs, type Crumb } from '@/components/layout/breadcrumbs';
 import {
   FournisseurContexte,
@@ -57,12 +58,7 @@ export function AppShell({ breadcrumbs = [], children }: AppShellProps): React.J
           )}
         >
           <div className="flex h-16 shrink-0 items-center gap-3 px-5">
-            <span
-              aria-hidden="true"
-              className="from-primary to-chart-2 text-primary-foreground grid size-8 place-items-center rounded-lg bg-gradient-to-br text-sm font-bold shadow-sm"
-            >
-              {t('application.monogramme')}
-            </span>
+            <Logo className="h-7 w-auto shrink-0" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold">{t('application.nom')}</span>
               <NomEntreprise />
