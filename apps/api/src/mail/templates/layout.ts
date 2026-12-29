@@ -7,7 +7,7 @@
  * courriel qui ne s'affiche pas est un courriel qui n'est pas lu.
  */
 
-export const EXPEDITEUR_PAR_DEFAUT = 'Plateforme RH';
+export const EXPEDITEUR_PAR_DEFAUT = 'PeopleX';
 
 /**
  * Échappe une valeur avant insertion dans le HTML.
