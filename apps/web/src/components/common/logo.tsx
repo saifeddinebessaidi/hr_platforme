@@ -8,7 +8,14 @@ import type * as React from 'react';
  * dessin. Il est décoratif — le nom est toujours écrit à côté. Le même tracé
  * sert à l'icône d'onglet, `src/app/icon.svg`.
  */
-export function Logo({ className }: { className?: string }): React.JSX.Element {
+export function Logo({
+  className,
+  uni = false,
+}: {
+  className?: string;
+  /** D'une seule couleur, celle du texte : sur un fond coloré, le ruban s'y perdrait. */
+  uni?: boolean;
+}): React.JSX.Element {
   return (
     <svg viewBox="53 33 224 149" fill="none" aria-hidden="true" className={className}>
       <g stroke="currentColor" strokeWidth="16">
@@ -20,7 +27,7 @@ export function Logo({ className }: { className?: string }): React.JSX.Element {
           stroke="none"
         />
       </g>
-      <g className="text-brand" stroke="currentColor" strokeWidth="16">
+      <g className={uni ? undefined : 'text-brand'} stroke="currentColor" strokeWidth="16">
         <path d="M109.7 170C165 170 172 85 224 85C248 85 265 103 265 127.3" />
         <path
           d="M57.0 145.0L57.4 149.6L58.7 154.0L60.6 158.0L63.3 161.7L66.4 164.9L70.0 167.7L73.9 170.1L78.2 172.2L82.8 174.0L87.8 175.4L92.9 176.5L98.4 177.3L104.1 177.8L110.0 178.0L110.0 162.0L105.0 162.1L100.1 162.3L95.5 162.7L90.9 163.0L86.4 163.2L82.0 163.3L77.8 163.1L73.6 162.5L69.5 161.4L65.7 159.6L62.3 157.1L59.5 153.7L57.7 149.6L57.0 145.0Z"
