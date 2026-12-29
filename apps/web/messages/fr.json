@@ -1,11 +1,10 @@
 {
   "application": {
-    "nom": "Plateforme RH",
+    "nom": "PeopleX",
     "slogan": "Built for healthy growth",
     "sousSlogan": "Created for great teams",
-    "description": "Plateforme RH & Talent Intelligence",
-    "chargement": "Chargement en cours…",
-    "monogramme": "RH"
+    "description": "PeopleX — Plateforme RH & Talent Intelligence",
+    "chargement": "Chargement en cours…"
   },
   "champDate": {
     "exemple": "JJ/MM/AAAA",
@@ -203,7 +202,7 @@
     }
   },
   "connexion": {
-    "application": "Plateforme RH",
+    "application": "PeopleX",
     "titre": "Connexion",
     "entreprise": "Entreprise",
     "entrepriseAide": "Laisser vide pour un compte opérateur de la plateforme.",
