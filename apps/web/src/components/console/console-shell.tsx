@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type * as React from 'react';
 import { BoutonDeconnexion } from '@/components/auth/bouton-deconnexion';
+import { Logo } from '@/components/common/logo';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { cn } from '@/lib/utils';
 
@@ -42,6 +43,7 @@ export function ConsoleShell({ titre, children }: ConsoleShellProps): React.JSX.
       </a>
 
       <header className="border-border bg-background sticky top-0 z-30 flex h-14 items-center gap-3 border-b px-4">
+        <Logo className="h-6 w-auto shrink-0" />
         <span className="font-semibold">{titre}</span>
         <span className="border-border text-muted-foreground hidden rounded-full border px-2 py-0.5 text-xs sm:inline">
           {t('console.horsDonneesRh')}
