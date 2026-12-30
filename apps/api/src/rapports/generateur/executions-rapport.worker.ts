@@ -4,6 +4,8 @@ import { runWithAuthzScope, runWithoutAuthzScope } from '../../authz/authz-conte
 import { RoleAssignmentService } from '../../authz/role-assignment.service';
 import { ScopeService } from '../../authz/scope.service';
 import { createLogger } from '../../common/logger/logger';
+import { ReveilDeFile } from '../../common/taches/reveil-de-file';
+import { tachesDeFondActives } from '../../common/taches/taches-de-fond';
 import {
   requireTenantId,
   runWithTenant,
@@ -14,8 +16,6 @@ import { GenerateurRapportsService, relireDefinition } from './generateur.servic
 
 const logger = createLogger('rapports');
 
-/** Court : c'est quelqu'un qui attend devant son écran. */
-export const INTERVALLE_EXECUTIONS_RAPPORT_MS = 15 * 1000;
 /** Une exécution réclamée et restée en cours au-delà est une passe tuée. */
 export const DUREE_MAX_EXECUTION_MS = 60 * 60 * 1000;
 /** Par passe : une file chargée ne monopolise pas le processus. */
@@ -51,8 +51,13 @@ export interface RapportPassageExecutions {
  */
 @Injectable()
 export class ExecutionsRapportWorker implements OnModuleInit, OnModuleDestroy {
-  private minuterie: NodeJS.Timeout | undefined;
-  private enCours = false;
+  /**
+   * Réveillée par la demande : quelqu'un attend devant son écran.
+   * Une passe par base, la partagée puis chaque dédiée (`HRP-136`).
+   */
+  private readonly reveil = new ReveilDeFile(() =>
+    this.prisma.bases.pourChaque('ExecutionsRapportWorker', () => this.tick()),
+  );
 
   constructor(
     private readonly prisma: PrismaService,
@@ -63,29 +68,23 @@ export class ExecutionsRapportWorker implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     if (process.env['NODE_ENV'] === 'test') return;
-    this.minuterie = setInterval(
-      // Une passe par base, la partagée puis chaque dédiée (`HRP-136`).
-      () => void this.prisma.bases.pourChaque('ExecutionsRapportWorker', () => this.tick()),
-      INTERVALLE_EXECUTIONS_RAPPORT_MS,
-    );
-    this.minuterie.unref();
+    this.generateur.surMiseEnFile(() => this.reveil.signaler());
+    this.reveil.demarrer({ rattrapage: tachesDeFondActives() });
   }
 
   onModuleDestroy(): void {
-    if (this.minuterie) clearInterval(this.minuterie);
+    this.reveil.arreter();
   }
 
   private async tick(): Promise<void> {
-    if (this.enCours) return;
-    this.enCours = true;
     try {
-      await this.executer();
+      const { terminees, echecs } = await this.executer();
+      // Passe pleine : il en reste peut-être, la suite n'attend pas une heure.
+      if (terminees + echecs >= EXECUTIONS_PAR_PASSE) this.reveil.signaler();
     } catch (erreur) {
       logger.error('Échec d’un passage de la tâche des rapports composés', {
         error: (erreur as Error).message,
       });
-    } finally {
-      this.enCours = false;
     }
   }
 
