@@ -31,6 +31,9 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   await app.listen(env.API_PORT);
+  if (env.TACHES_DE_FOND === 'non') {
+    logger.warn('Tâches planifiées éteintes (TACHES_DE_FOND=non) : départs, congés, rappels…');
+  }
   logger.info(`API démarrée sur http://localhost:${env.API_PORT}/${API_PREFIX}`);
 }
 
