@@ -10,6 +10,7 @@ import { runWithoutAuthzScope } from '../authz/authz-context';
 import { AUDIT_ACTIONS, AUDIT_RESOURCES } from '../common/audit/audit-entry';
 import { AuditService } from '../common/audit/audit.service';
 import { createLogger } from '../common/logger/logger';
+import { tachesDeFondActives } from '../common/taches/taches-de-fond';
 import { requireTenantId, runWithTenant, runWithoutTenant } from '../common/tenant/tenant-context';
 import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -85,7 +86,7 @@ export class RappelsCongesWorker implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     // Les tests pilotent `executer` directement : une minuterie y rendrait
     // les résultats dépendants du temps réel.
-    if (process.env['NODE_ENV'] === 'test') return;
+    if (!tachesDeFondActives()) return;
 
     this.minuterie = setInterval(
       // Une passe par base, la partagée puis chaque dédiée (`HRP-136`).
