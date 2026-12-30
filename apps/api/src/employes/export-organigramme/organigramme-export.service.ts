@@ -9,6 +9,7 @@ import {
   type NoeudExportOrganigramme,
 } from '@hrp/shared';
 import { ApiException } from '../../common/errors/api-exception';
+import { requireTenantId } from '../../common/tenant/tenant-context';
 import { PrismaService } from '../../prisma/prisma.service';
 import { planifier, rendrePdf, rendreSvg, type Entete } from './rendu';
 
@@ -56,6 +57,9 @@ export class OrganigrammeExportService {
     const noeuds = await this.selection(query);
     const apercu = apercuExport(noeuds.length, query.format, query.miseEnPage);
     const entreprise = await this.prisma.db.tenant.findFirstOrThrow({
+      // `Tenant` n'est pas filtré par l'extension d'isolation : sans ce critère,
+      // c'est la première entreprise de la base qui répond.
+      where: { id: requireTenantId() },
       select: { name: true, defaultTimeZone: true },
     });
 
