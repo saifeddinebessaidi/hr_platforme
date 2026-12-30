@@ -10,6 +10,7 @@ import {
   type DestinataireRappel,
 } from '@hrp/shared';
 import { createLogger } from '../common/logger/logger';
+import { tachesDeFondActives } from '../common/taches/taches-de-fond';
 import { runWithTenant, runWithoutTenant } from '../common/tenant/tenant-context';
 import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -83,7 +84,7 @@ export class RappelsWorker implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     // Les tests pilotent `envoyerLesRappels` directement : une minuterie y
     // rendrait les résultats dépendants du temps réel.
-    if (process.env['NODE_ENV'] === 'test') return;
+    if (!tachesDeFondActives()) return;
 
     this.minuterie = setInterval(
       // Une passe par base, la partagée puis chaque dédiée (`HRP-136`).
