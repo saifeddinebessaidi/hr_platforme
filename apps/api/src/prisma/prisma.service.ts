@@ -27,7 +27,13 @@ const logger = createLogger('prisma');
  * `db.user` n'existe plus pour le compilateur.
  */
 function createClients(connectionString: string) {
-  const base = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  const base = new PrismaClient({
+    adapter: new PrismaPg({ connectionString }),
+    // Le défaut de Prisma (5 s) suppose une base voisine. Hébergée dans une autre
+    // région, chaque requête coûte un aller-retour, et la création d'une
+    // entreprise — une cinquantaine de requêtes — expirait avant sa fin.
+    transactionOptions: { maxWait: 10_000, timeout: 30_000 },
+  });
 
   /**
    * Écrit avec le client **brut**, et c'est voulu (HRP-026, CA-5) : la
