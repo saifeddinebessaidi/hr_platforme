@@ -27,6 +27,7 @@ import { AUDIT_ACTIONS, AUDIT_RESOURCES } from '../../common/audit/audit-entry';
 import { AuditService } from '../../common/audit/audit.service';
 import { ApiException } from '../../common/errors/api-exception';
 import { createLogger } from '../../common/logger/logger';
+import { tachesDeFondActives } from '../../common/taches/taches-de-fond';
 import {
   requireTenantId,
   runWithTenant,
@@ -105,7 +106,7 @@ export class RapportsPlanifiesWorker implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    if (process.env['NODE_ENV'] === 'test') return;
+    if (!tachesDeFondActives()) return;
     this.minuterie = setInterval(
       // Une passe par base, la partagée puis chaque dédiée (`HRP-136`).
       () => void this.prisma.bases.pourChaque('RapportsPlanifiesWorker', () => this.tick()),
