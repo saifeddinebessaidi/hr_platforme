@@ -36,6 +36,9 @@ export class AssistantService {
    */
   async profil(): Promise<ProfilEntreprise> {
     const ligne = await this.prisma.db.tenant.findFirstOrThrow({
+      // `Tenant` n'est pas filtré par l'extension d'isolation : sans ce critère,
+      // c'est la première entreprise de la base qui répond.
+      where: { id: requireTenantId() },
       select: { name: true, country: true, defaultTimeZone: true, currency: true },
     });
     return {
