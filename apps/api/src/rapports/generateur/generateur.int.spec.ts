@@ -1230,13 +1230,13 @@ describe('Générateur de rapports — HRP-132', () => {
     });
 
     it('ne lance pas deux passes à la fois, et survit à un passage en échec', async () => {
-      const tache = worker as unknown as { tick(): Promise<void> };
+      const { reveil } = worker as unknown as { reveil: { passer(): Promise<void> } };
       const espion = jest.spyOn(worker, 'executer');
       espion.mockRejectedValueOnce(new Error('base injoignable'));
-      await Promise.all([tache.tick(), tache.tick()]);
+      await Promise.all([reveil.passer(), reveil.passer()]);
       // La seconde passe a vu la première en cours et n'a rien lancé.
       expect(espion).toHaveBeenCalledTimes(1);
-      await tache.tick();
+      await reveil.passer();
       expect(espion).toHaveBeenCalledTimes(2);
       espion.mockRestore();
     });
