@@ -64,10 +64,17 @@ import { IndicateursService, aujourdhui } from '../indicateurs.service';
  */
 @Injectable()
 export class GenerateurRapportsService {
+  private prevenir: () => void = () => undefined;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly indicateurs: IndicateursService,
   ) {}
+
+  /** La tâche de fond s'abonne ici : elle dépend de ce service, jamais l'inverse. */
+  surMiseEnFile(prevenir: () => void): void {
+    this.prevenir = prevenir;
+  }
 
   catalogue(droits: EffectiveRights): readonly DomaineCatalogue[] {
     return catalogueGenerateur((permission) => droits.has(permission));
@@ -248,6 +255,7 @@ export class GenerateurRapportsService {
           select: SELECTION_EXECUTION_SANS_RESULTAT,
         }),
     );
+    this.prevenir();
     return vueExecution({ ...ligne, result: null });
   }
 
