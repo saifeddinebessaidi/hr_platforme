@@ -18,6 +18,10 @@ export const INTERVALLE_RAFRAICHISSEMENT_MS = 60_000;
  * ne coûte rien, et un WebSocket par onglet ouvert coûterait, lui, tout le
  * temps.
  *
+ * Un onglet **masqué n'interroge pas** : personne n'y lit le compteur, et un
+ * onglet oublié empêcherait la base hébergée de s'endormir. Il se met à jour
+ * dès qu'on y revient.
+ *
  * Un échec est **silencieux** : une pastille est un confort, et afficher une
  * erreur dans l'en-tête de chaque écran parce que le réseau a hoqueté serait
  * pire que de ne rien afficher.
@@ -40,11 +44,16 @@ export function PastilleNotifications(): React.JSX.Element {
     };
 
     relever();
-    const minuterie = setInterval(relever, INTERVALLE_RAFRAICHISSEMENT_MS);
+    const releverSiVisible = (): void => {
+      if (!document.hidden) relever();
+    };
+    const minuterie = setInterval(releverSiVisible, INTERVALLE_RAFRAICHISSEMENT_MS);
+    document.addEventListener('visibilitychange', releverSiVisible);
 
     return () => {
       actif = false;
       clearInterval(minuterie);
+      document.removeEventListener('visibilitychange', releverSiVisible);
     };
   }, []);
 
