@@ -122,10 +122,15 @@ export const serverEnvSchema = z.object({
     .regex(/^[0-9a-f]{64}$/i, { message: 'doit être 32 octets en hexadécimal (64 caractères)' }),
   /** Dossier du stockage local, relatif à la racine du dépôt. */
   STOCKAGE_DIR: z.string().min(1).default('.stockage'),
+  /**
+   * Tâches planifiées (départs, congés, rappels, rétention…). `non` par
+   * défaut : elles réveillent la base à heure fixe, ce qu'un hébergeur facture.
+   */
+  TACHES_DE_FOND: z.enum(['oui', 'non']).default('non'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4100),
   MAIL_TRANSPORT: mailTransportSchema.default('fichier'),
   /** Expéditeur affiché. Format `Nom <adresse>` ou adresse seule. */
-  MAIL_FROM: z.string().min(3).default('Plateforme RH <no-reply@plateforme-rh.local>'),
+  MAIL_FROM: z.string().min(3).default('PeopleX <no-reply@plateforme-rh.local>'),
   /** Dossier du transport `fichier`, relatif à la racine du dépôt. */
   MAIL_DEV_DIR: z.string().min(1).default('.mail-dev'),
   /**
