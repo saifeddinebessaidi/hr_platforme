@@ -1,13 +1,21 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { chiffrer } from '../common/crypto/secret-box';
 import { createLogger } from '../common/logger/logger';
 import { maskEmail } from '../common/logger/redact';
 import { runWithoutTenant } from '../common/tenant/tenant-context';
 import { PrismaService, type ScopedPrismaClient } from '../prisma/prisma.service';
+import { MailQueueWorker } from './mail-queue.worker';
 import type { PieceJointeCourriel } from './mail.types';
 import { renderTemplate, type TemplateKey, type TemplateVars } from './templates';
 
 const logger = createLogger('mail');
+
+/**
+ * Passes demandées quand le message naît dans la transaction d'un appelant :
+ * il n'est visible qu'après la validation, dont ce service ne sait rien. La
+ * dernière dépasse la plus longue transaction du produit (import, 120 s).
+ */
+const REVEILS_EN_TRANSACTION_MS = [2_000, 30_000, 150_000] as const;
 
 /**
  * Mise en file des courriels transactionnels (HRP-029).
@@ -46,7 +54,11 @@ export interface BulkRecipient<K extends TemplateKey> {
 
 @Injectable()
 export class MailService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    /** Absente quand le service est construit à la main, dans les tests. */
+    @Optional() private readonly file?: MailQueueWorker,
+  ) {}
 
   /** Met un message en file. Il part au prochain passage du travailleur. */
   async enqueue<K extends TemplateKey>(
@@ -118,6 +130,8 @@ export class MailService {
       }
       return crees;
     });
+
+    for (const delai of client ? REVEILS_EN_TRANSACTION_MS : [0]) this.file?.signaler(delai);
 
     logger.info('Courriels mis en file', {
       template,
