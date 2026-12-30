@@ -38,3 +38,7 @@ process.env['DATABASE_URL'] = baseDuTravailleur(gabarit);
 process.env['NODE_ENV'] = 'test';
 // Les suites éprouvent la résolution par sous-domaine sur ce domaine (`HRP-013`).
 process.env['DOMAINE_PLATEFORME'] = 'rh.exemple.tn';
+
+// Les suites qui arment une minuterie le font en quittant `NODE_ENV=test` : sans
+// ceci, l'interrupteur des tâches de fond, éteint par défaut, les ferait taire.
+process.env['TACHES_DE_FOND'] = 'oui';
