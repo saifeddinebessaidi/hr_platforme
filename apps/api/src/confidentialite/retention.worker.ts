@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { RapportRetention } from '@hrp/shared';
 import { createLogger } from '../common/logger/logger';
+import { tachesDeFondActives } from '../common/taches/taches-de-fond';
 import { runWithTenant, runWithoutTenant } from '../common/tenant/tenant-context';
 import { PrismaService } from '../prisma/prisma.service';
 import { RetentionService } from './retention.service';
@@ -50,7 +51,7 @@ export class RetentionWorker implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     // Les tests pilotent `passer` directement : une minuterie y rendrait les
     // résultats dépendants du temps réel.
-    if (process.env['NODE_ENV'] === 'test') return;
+    if (!tachesDeFondActives()) return;
 
     this.minuterie = setInterval(
       // Une passe par base, la partagée puis chaque dédiée (`HRP-136`).
