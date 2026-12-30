@@ -2,6 +2,8 @@ import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { dechiffrer } from '../common/crypto/secret-box';
 import { createLogger } from '../common/logger/logger';
 import { maskEmail } from '../common/logger/redact';
+import { ReveilDeFile } from '../common/taches/reveil-de-file';
+import { tachesDeFondActives } from '../common/taches/taches-de-fond';
 import { runWithoutTenant } from '../common/tenant/tenant-context';
 import { PrismaService } from '../prisma/prisma.service';
 import { MAIL_TRANSPORT, type MailTransport, type PieceJointeCourriel } from './mail.types';
@@ -11,9 +13,6 @@ const logger = createLogger('mail');
 
 /** Messages traités par passage. Borne la durée d'un cycle. */
 export const TAILLE_DE_LOT = 20;
-
-/** Intervalle entre deux passages. */
-export const INTERVALLE_MS = 15_000;
 
 /**
  * Travailleur de la file de courriels (HRP-029, CA-1).
@@ -25,9 +24,13 @@ export const INTERVALLE_MS = 15_000;
  */
 @Injectable()
 export class MailQueueWorker implements OnModuleInit, OnModuleDestroy {
-  private minuterie: NodeJS.Timeout | undefined;
-  /** Garde-fou : un passage lent ne doit pas en déclencher un second en parallèle. */
-  private enCours = false;
+  /**
+   * Réveillée par la mise en file, jamais par une interrogation en boucle.
+   * Une passe par base, la partagée puis chaque dédiée (`HRP-136`).
+   */
+  private readonly reveil = new ReveilDeFile(() =>
+    this.prisma.bases.pourChaque('MailQueueWorker', () => this.tick()),
+  );
 
   constructor(
     private readonly prisma: PrismaService,
@@ -39,36 +42,32 @@ export class MailQueueWorker implements OnModuleInit, OnModuleDestroy {
     // rendrait les résultats dépendants du temps réel.
     if (process.env['NODE_ENV'] === 'test') return;
 
-    this.minuterie = setInterval(
-      // Une passe par base, la partagée puis chaque dédiée (`HRP-136`).
-      () => void this.prisma.bases.pourChaque('MailQueueWorker', () => this.tick()),
-      INTERVALLE_MS,
-    );
-    // `unref` : la file ne doit pas retenir le processus à l'arrêt.
-    this.minuterie.unref();
+    this.reveil.demarrer({ rattrapage: tachesDeFondActives() });
     logger.info('Travailleur de la file de courriels démarré', {
       transport: this.transport.name,
-      intervalleMs: INTERVALLE_MS,
     });
   }
 
   onModuleDestroy(): void {
-    if (this.minuterie) clearInterval(this.minuterie);
+    this.reveil.arreter();
+  }
+
+  /** Un message vient d'entrer en file : une passe part dans `delaiMs`. */
+  signaler(delaiMs = 0): void {
+    this.reveil.signaler(delaiMs);
   }
 
   private async tick(): Promise<void> {
-    if (this.enCours) return;
-    this.enCours = true;
     try {
-      await this.processPending();
+      const { envoyes, echoues } = await this.processPending();
+      // Lot plein : il en reste peut-être, la suite n'attend pas une heure.
+      if (envoyes + echoues >= TAILLE_DE_LOT) this.reveil.signaler();
     } catch (erreur) {
-      // Une anomalie du cycle ne doit pas arrêter la minuterie : le prochain
+      // Une anomalie du cycle ne doit pas arrêter la file : le prochain
       // passage réessaiera.
       logger.error('Échec d’un passage de la file de courriels', {
         error: (erreur as Error).message,
       });
-    } finally {
-      this.enCours = false;
     }
   }
 
@@ -178,6 +177,7 @@ export class MailQueueWorker implements OnModuleInit, OnModuleDestroy {
     };
 
     if (suivante) {
+      this.reveil.signaler(suivante.getTime() - now.getTime());
       logger.warn('Envoi de courriel reporté', { ...champs, prochaineTentative: suivante });
     } else {
       // Abandon : c'est la seule issue qui demande une intervention humaine,
