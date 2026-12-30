@@ -168,6 +168,21 @@ describe('Pastille de l’en-tête (CA-1)', () => {
     expect(apiFetch).toHaveBeenCalledTimes(2);
   });
 
+  it('n’interroge pas depuis un onglet masqué, et se met à jour au retour', async () => {
+    apiFetch.mockResolvedValue(page([], 1));
+    const masque = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    render(<PastilleNotifications />);
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(1));
+
+    await vi.advanceTimersByTimeAsync(INTERVALLE_RAFRAICHISSEMENT_MS * 3);
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+
+    masque.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    masque.mockRestore();
+  });
+
   it('reste silencieuse quand l’API échoue : une pastille est un confort', async () => {
     apiFetch.mockRejectedValue(new Error('réseau'));
     render(<PastilleNotifications />);
